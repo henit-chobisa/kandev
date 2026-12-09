@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import type { AddPanelOptions, DockviewApi } from "dockview-react";
 import { prTaskKey } from "@/components/github/pr-utils";
-import { mrTaskKey } from "@/components/gitlab/mr-detail-panel";
+import { mrTaskKey } from "@/components/gitlab/mr-utils";
 import { useAppStore, useAppStoreApi } from "@/components/state-provider";
 import { getPrimaryTaskPR, useTaskPR } from "@/hooks/domains/github/use-task-pr";
 import { t } from "@/lib/i18n";

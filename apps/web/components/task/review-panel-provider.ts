@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAppStore } from "@/components/state-provider";
-import { mrTaskKey } from "@/components/gitlab/mr-detail-panel";
+import { mrTaskKey } from "@/components/gitlab/mr-utils";
 import { prTaskKey } from "@/components/github/pr-utils";
 import { usePluginRegistry, type PluginReviewProviderRegistration } from "@/lib/plugins/registry";
 import type { ReviewItemSummary } from "@/lib/plugins/types";

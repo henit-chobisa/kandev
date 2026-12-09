@@ -151,3 +151,54 @@ func TestHandlerDoesNotFallBackToSPAShellForMissingServiceWorker(t *testing.T) {
 		t.Fatalf("status = %d, want %d (a worker URL must never answer with the HTML shell)", resp.Code, http.StatusNotFound)
 	}
 }
+
+func TestHandlerServesPrecompressedAssets(t *testing.T) {
+	t.Parallel()
+
+	handler := NewHandler(fstest.MapFS{
+		"index.html":           {Data: []byte("<html></html>")},
+		"assets/app-1.js":      {Data: []byte("plain")},
+		"assets/app-1.js.br":   {Data: []byte("brotli")},
+		"assets/app-1.js.gz":   {Data: []byte("gzip")},
+		"assets/only-gz.js":    {Data: []byte("plain")},
+		"assets/only-gz.js.gz": {Data: []byte("gzip")},
+		"fonts/a.woff2":        {Data: []byte("font")},
+	})
+
+	cases := []struct {
+		name, path, accept, wantBody, wantEncoding string
+	}{
+		{"brotli preferred", "/assets/app-1.js", "gzip, deflate, br", "brotli", "br"},
+		{"gzip when brotli refused", "/assets/app-1.js", "gzip, br;q=0", "gzip", "gzip"},
+		{"gzip only sibling", "/assets/only-gz.js", "br, gzip", "gzip", "gzip"},
+		{"identity without accept", "/assets/app-1.js", "", "plain", ""},
+		{"no sibling stays plain", "/fonts/a.woff2", "br, gzip", "font", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			if tc.accept != "" {
+				req.Header.Set("Accept-Encoding", tc.accept)
+			}
+			resp := httptest.NewRecorder()
+			handler.ServeHTTP(resp, req)
+
+			if got := resp.Body.String(); got != tc.wantBody {
+				t.Fatalf("body = %q, want %q", got, tc.wantBody)
+			}
+			if got := resp.Header().Get("Content-Encoding"); got != tc.wantEncoding {
+				t.Fatalf("Content-Encoding = %q, want %q", got, tc.wantEncoding)
+			}
+			if got := resp.Header().Get("Vary"); got != "Accept-Encoding" {
+				t.Fatalf("Vary = %q, want Accept-Encoding", got)
+			}
+			if got := resp.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+				t.Fatalf("Cache-Control = %q", got)
+			}
+			if tc.path != "/fonts/a.woff2" && resp.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
+				t.Fatalf("Content-Type = %q", resp.Header().Get("Content-Type"))
+			}
+		})
+	}
+}

@@ -1,3 +1,4 @@
+import { keepIfSameBox, startVisibleInterval } from "@/lib/visible-interval";
 import {
   useCallback,
   useEffect,
@@ -257,7 +258,7 @@ export function useMonacoWalkthroughRange({
           return;
         }
         const editorDom = editor.getDomNode();
-        setBox(measured.box);
+        setBox((prev) => keepIfSameBox(prev, measured.box));
         if (!isWalkthroughAnchorTargetVisible(editorDom, measured.viewportRect)) {
           clearWalkthroughEditorAnchor(anchorKey);
           return;
@@ -281,14 +282,14 @@ export function useMonacoWalkthroughRange({
     const layoutSub = editor.onDidLayoutChange(update);
     const resizeObserver = new ResizeObserver(update);
     resizeObserver.observe(area);
-    const visibilityInterval = window.setInterval(update, 150);
+    const stopVisibilityPoll = startVisibleInterval(update, 150);
     window.addEventListener("resize", update);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       scrollSub.dispose();
       layoutSub.dispose();
       resizeObserver.disconnect();
-      window.clearInterval(visibilityInterval);
+      stopVisibilityPoll();
       window.removeEventListener("resize", update);
       clearWalkthroughEditorAnchor(anchorKey);
     };

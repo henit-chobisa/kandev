@@ -37,7 +37,7 @@ import { useFeature } from "@/hooks/domains/features/use-feature";
 import { useTaskCanvases } from "@/hooks/domains/task/use-task-canvases";
 import { activateCanvasPanel, isDiscoverableTaskCanvas } from "./dockview-canvas-activation";
 import { canvasPresentationUserId } from "@/lib/canvas-presentation-storage";
-import { mrTaskKey } from "@/components/gitlab/mr-detail-panel";
+import { mrTaskKey } from "@/components/gitlab/mr-utils";
 import { RepositoryScriptsMenuItems } from "./repository-scripts-menu";
 import { SessionReopenMenuItems } from "./session-reopen-menu";
 import { TerminalReopenMenuItems } from "./terminal-reopen-menu";

@@ -270,29 +270,43 @@ func TestConversationDeliverySendsCoverageOnlyForIrrelevantMutation(t *testing.T
 	}
 }
 
-func TestConversationDeliveryResetsIncompleteReceipt(t *testing.T) {
-	hub := NewHub(ws.NewDispatcher(), testLogger())
-	client := NewClient("conversation-client", authn.Identity{UserID: "user-1"}, nil, hub, testLogger())
-	hub.clients[client] = true
-	client.conversationSubscriptions["scope-1"] = conversationSubscription{
-		ScopeID: "scope-1", SessionID: "session-1", ConsumerKind: conversationConsumerCore,
-		UserID: "user-1", Epoch: "epoch-1",
-	}
-	hub.BroadcastConversationMutation(&models.ConversationMutationReceipt{
-		SessionID: "session-1", BaseRevision: 2, Revision: 4,
-		Complete: false,
-	})
+func TestConversationDeliveryResets(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		data               any
+		wantBase, wantRevn string
+	}{
+		{"incomplete receipt keeps its revisions", &models.ConversationMutationReceipt{
+			SessionID: "session-1", BaseRevision: 2, Revision: 4, Complete: false,
+		}, "2", "4"},
+		{"receipt-less commit carries the source revision", map[string]any{"session_id": "session-1"}, "11", "11"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hub := NewHub(ws.NewDispatcher(), testLogger())
+			hub.SetConversationSourceReader(conversationSourceFixture{
+				revision: models.ConversationRevision{Exists: true, Revision: 11},
+			})
+			client := NewClient("conversation-client", authn.Identity{UserID: "user-1"}, nil, hub, testLogger())
+			hub.clients[client] = true
+			client.conversationSubscriptions["scope-1"] = conversationSubscription{
+				ScopeID: "scope-1", SessionID: "session-1", ConsumerKind: conversationConsumerCore,
+				UserID: "user-1", Epoch: "epoch-1",
+			}
+			hub.BroadcastConversationMutation(tc.data)
 
-	var frame ws.Message
-	if err := json.Unmarshal(<-client.send, &frame); err != nil {
-		t.Fatalf("decode reset frame: %v", err)
-	}
-	var payload conversationChangedPayload
-	if err := json.Unmarshal(frame.Payload, &payload); err != nil {
-		t.Fatalf("decode reset payload: %v", err)
-	}
-	if !payload.Reset || len(payload.Operations) != 0 {
-		t.Fatalf("reset payload = %+v", payload)
+			var frame ws.Message
+			if err := json.Unmarshal(<-client.send, &frame); err != nil {
+				t.Fatalf("decode reset frame: %v", err)
+			}
+			var payload conversationChangedPayload
+			if err := json.Unmarshal(frame.Payload, &payload); err != nil {
+				t.Fatalf("decode reset payload: %v", err)
+			}
+			if !payload.Reset || len(payload.Operations) != 0 ||
+				payload.BaseRevision != tc.wantBase || payload.Revision != tc.wantRevn {
+				t.Fatalf("reset payload = %+v", payload)
+			}
+		})
 	}
 }
 

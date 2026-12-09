@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { useOpenedOnce } from "@/hooks/use-opened-once";
 
 import Link from "@/components/routing/app-link";
 import { useTranslation } from "react-i18next";
@@ -23,8 +24,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@kandev/ui/dropdown-menu";
-import { ImproveKandevDialog } from "@/components/improve-kandev-dialog";
-import { ReleaseNotesDialog } from "@/components/release-notes/release-notes-dialog";
 import { useAppStore } from "@/components/state-provider";
 import { useReleaseNotes } from "@/hooks/use-release-notes";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -182,6 +181,17 @@ function SidebarConnectionFallback({
   return <SidebarConnectionWarning collapsed={collapsed} severity={severity} />;
 }
 
+// Lazy, and mounted from the first open on, so the editor and markdown they
+// render load only when a dialog opens and still animate closed.
+const ImproveKandevDialog = lazy(() =>
+  import("@/components/improve-kandev-dialog").then((m) => ({ default: m.ImproveKandevDialog })),
+);
+const ReleaseNotesDialog = lazy(() =>
+  import("@/components/release-notes/release-notes-dialog").then((m) => ({
+    default: m.ReleaseNotesDialog,
+  })),
+);
+
 function SidebarFooterDialogs({
   improveOpen,
   onImproveOpenChange,
@@ -195,15 +205,19 @@ function SidebarFooterDialogs({
   onTaskCreated: (task: { id: string }, meta?: { autoFocus?: boolean }) => void;
   releaseNotes: ReturnType<typeof useReleaseNotes>;
 }) {
+  const improveMounted = useOpenedOnce(improveOpen);
+  const releaseNotesMounted = useOpenedOnce(releaseNotes.dialogOpen);
   return (
-    <>
-      <ImproveKandevDialog
-        open={improveOpen}
-        onOpenChange={onImproveOpenChange}
-        workspaceId={workspaceId}
-        onSuccess={onTaskCreated}
-      />
-      {releaseNotes.hasNotes && (
+    <Suspense fallback={null}>
+      {improveMounted && (
+        <ImproveKandevDialog
+          open={improveOpen}
+          onOpenChange={onImproveOpenChange}
+          workspaceId={workspaceId}
+          onSuccess={onTaskCreated}
+        />
+      )}
+      {releaseNotes.hasNotes && releaseNotesMounted && (
         <ReleaseNotesDialog
           open={releaseNotes.dialogOpen}
           onOpenChange={releaseNotes.closeDialog}
@@ -211,7 +225,7 @@ function SidebarFooterDialogs({
           latestVersion={releaseNotes.latestVersion}
         />
       )}
-    </>
+    </Suspense>
   );
 }
 

@@ -6,18 +6,8 @@ import {
 } from "@/hooks/journey-metadata-resources";
 /* eslint-disable max-lines -- route dispatch and its bootstrap remain one public boundary */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { GitHubPageClient } from "@/app/github/github-page-client";
-import { GitLabPageClient } from "@/app/gitlab/gitlab-page-client";
-import { JiraPageClient } from "@/app/jira/jira-page-client";
-import { LinearPageClient } from "@/app/linear/linear-page-client";
-import { StatsPageClient } from "@/app/stats/stats-page-client";
-import { TokenUsageRoute } from "@/app/stats/token-usage-route";
 import type { RangeKey } from "@/app/stats/stats-utils";
-import { TasksPageClient } from "@/app/tasks/tasks-page-client";
 import { TasksWorkspaceError } from "@/app/tasks/tasks-workspace-error";
-import { AutomationDetailPage } from "@/components/runs/automation-detail-page";
-import { RunsListPage } from "@/components/runs/runs-list-page";
-import { RunsPageClient } from "@/components/runs/runs-page-client";
 import {
   AUTOMATIONS_HREF,
   LEGACY_RUNS_PREFIX,
@@ -41,7 +31,6 @@ import {
   PluginErrorBoundary,
   PluginRouteFallback,
 } from "@/components/plugins/plugin-error-boundary";
-import { PluginPageFrame } from "@/components/plugins/plugin-page";
 import { safeDecodePathSegment } from "@/lib/routing/path";
 import {
   mapWorkflowItem,
@@ -50,7 +39,6 @@ import {
   readActiveWorkspaceCookie,
 } from "@/lib/routing/route-bootstrap";
 import { resolveActiveId } from "@/lib/ssr/resolve-active-id";
-import { KanbanRoute } from "./kanban-route";
 import { mapUserSettingsResponse } from "@/lib/ssr/user-settings";
 import {
   classifyWorkspaceContextReadError,
@@ -63,16 +51,61 @@ import type {
   Workflow,
   WorkflowStep,
 } from "@/lib/types/http";
-import { TaskDetailRoute } from "./task-detail-route";
-import { CanvasRoute } from "./canvas-route";
-import { CoordinatorRoute } from "./coordinator-route";
-import { NeedsYouInboxRoute } from "./needs-you-inbox-route";
 import { AuthRouteRedirect, RouteLoading } from "./spa-route-chrome";
+import { ChunkLoading } from "@/components/chunk-loading";
 import { NEEDS_YOU_INBOX_HREF } from "@/lib/navigation/needs-you-inbox-destination";
 import { generateUUID } from "@/lib/utils";
 import { canUseTasksListBootData, type TasksListMetadataReady } from "@/lib/tasks/tasks-list-query";
 import { isIntegratedControlPath } from "@/lib/navigation/integrated-control";
 import { resolveTopLevelRoute } from "./spa-top-level-routes";
+// Every route renders from its own chunk, so the entry carries only the shell
+// and a route loads the editors and renderers it uses when it is shown.
+const GitHubPageClient = lazy(() =>
+  import("@/app/github/github-page-client").then((m) => ({ default: m.GitHubPageClient })),
+);
+const GitLabPageClient = lazy(() =>
+  import("@/app/gitlab/gitlab-page-client").then((m) => ({ default: m.GitLabPageClient })),
+);
+const JiraPageClient = lazy(() =>
+  import("@/app/jira/jira-page-client").then((m) => ({ default: m.JiraPageClient })),
+);
+const LinearPageClient = lazy(() =>
+  import("@/app/linear/linear-page-client").then((m) => ({ default: m.LinearPageClient })),
+);
+const StatsPageClient = lazy(() =>
+  import("@/app/stats/stats-page-client").then((m) => ({ default: m.StatsPageClient })),
+);
+const TokenUsageRoute = lazy(() =>
+  import("@/app/stats/token-usage-route").then((m) => ({ default: m.TokenUsageRoute })),
+);
+const TasksPageClient = lazy(() =>
+  import("@/app/tasks/tasks-page-client").then((m) => ({ default: m.TasksPageClient })),
+);
+const AutomationDetailPage = lazy(() =>
+  import("@/components/runs/automation-detail-page").then((m) => ({
+    default: m.AutomationDetailPage,
+  })),
+);
+const RunsListPage = lazy(() =>
+  import("@/components/runs/runs-list-page").then((m) => ({ default: m.RunsListPage })),
+);
+const RunsPageClient = lazy(() =>
+  import("@/components/runs/runs-page-client").then((m) => ({ default: m.RunsPageClient })),
+);
+const PluginPageFrame = lazy(() =>
+  import("@/components/plugins/plugin-page").then((m) => ({ default: m.PluginPageFrame })),
+);
+const KanbanRoute = lazy(() => import("./kanban-route").then((m) => ({ default: m.KanbanRoute })));
+const TaskDetailRoute = lazy(() =>
+  import("./task-detail-route").then((m) => ({ default: m.TaskDetailRoute })),
+);
+const CanvasRoute = lazy(() => import("./canvas-route").then((m) => ({ default: m.CanvasRoute })));
+const CoordinatorRoute = lazy(() =>
+  import("./coordinator-route").then((m) => ({ default: m.CoordinatorRoute })),
+);
+const NeedsYouInboxRoute = lazy(() =>
+  import("./needs-you-inbox-route").then((m) => ({ default: m.NeedsYouInboxRoute })),
+);
 const IntegratedControlPage = lazy(() =>
   import("@/components/integrated-control/integrated-control-page").then((mod) => ({
     default: mod.IntegratedControlPage,
@@ -362,7 +395,11 @@ export function SpaRoutes({ routeData }: { routeData?: BootRouteData }) {
       </Suspense>
     );
   }
-  return <StandardSpaRoutes route={route} routeData={routeData && { ...routeData, tasksPage }} />;
+  return (
+    <Suspense fallback={<ChunkLoading />}>
+      <StandardSpaRoutes route={route} routeData={routeData && { ...routeData, tasksPage }} />
+    </Suspense>
+  );
 }
 
 function useTasksBootPage(route: SpaRoute, tasksPage: BootRouteData["tasksPage"]) {

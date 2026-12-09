@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { resolveAgentStatusConfig } from "./agent-status";
+import { resolveAgentStatusConfig, RunningElapsed } from "./agent-status";
 
 describe("resolveAgentStatusConfig", () => {
   it("keeps the status spinner after the foreground settles while background work remains", () => {
@@ -32,5 +34,21 @@ describe("resolveAgentStatusConfig", () => {
     expect(resolveAgentStatusConfig("RUNNING", true, false)).toMatchObject({
       labelKey: "task:agentIsRunning",
     });
+  });
+});
+
+describe("RunningElapsed", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("ticks the elapsed time in the leaf from the turn start", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:05Z"));
+    render(createElement(RunningElapsed, { startedAt: "2026-01-01T00:00:00Z" }));
+    expect(screen.getByText("5s")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByText("8s")).toBeTruthy();
   });
 });

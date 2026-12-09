@@ -1,5 +1,6 @@
 "use client";
 
+import { startVisibleInterval } from "@/lib/visible-interval";
 import {
   useEffect,
   useRef,
@@ -152,11 +153,11 @@ function useVisibleWalkthroughAnchor() {
       }
     };
     check();
-    const interval = window.setInterval(check, 150);
+    const stopPoll = startVisibleInterval(check, 150);
     window.addEventListener("resize", check);
     window.addEventListener("scroll", check, true);
     return () => {
-      window.clearInterval(interval);
+      stopPoll();
       window.removeEventListener("resize", check);
       window.removeEventListener("scroll", check, true);
     };

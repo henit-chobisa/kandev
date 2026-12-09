@@ -50,7 +50,7 @@ import { MentionMenu } from "@/components/task/chat/mention-menu";
 import type { ContextItem, ImageContextItem, FileAttachmentContextItem } from "@/lib/types/context";
 import type { TaskFormInputsHandle } from "@/components/task-create-dialog-types";
 import type { RichTextInputHandle } from "@/components/task/chat/rich-text-input";
-import { TaskPromptReferenceEditor } from "@/components/task-prompt-reference-editor";
+import { TaskPromptReferenceEditor } from "@/components/task-prompt-reference-editor-lazy";
 import type { TaskCreateLaunchPreview } from "@/components/task-create-dialog-launch-preview";
 import { composeLaunchPreviewPrompt } from "@/components/task-create-dialog-launch-preview";
 import {

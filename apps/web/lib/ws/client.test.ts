@@ -1388,6 +1388,76 @@ describe("ordered core session validation", () => {
     expect(projected).not.toHaveBeenCalled();
     subscription.unsubscribe();
   });
+  it("resumes ordered frames from the revision a reset carries", async () => {
+    const { client, socket } = connectClient({ conversationProtocol: "v2" });
+    const projected = vi.fn();
+    let finishRecovery: (value: boolean) => void = () => {};
+    const recover = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishRecovery = resolve;
+        }),
+    );
+    client.on("session.message.added", projected);
+    const subscription = client.subscribeSessionWithReady("sess-1");
+    const v2Request = socket.sent.find(
+      (message) => message.action === "session.conversation.subscribe",
+    );
+    if (!v2Request) throw new Error("No source conversation subscribe request was sent");
+    const scopeID = (v2Request.payload as { scope_id: string }).scope_id;
+    socket.receive({
+      id: v2Request.id,
+      type: "response",
+      payload: {
+        success: true,
+        protocol_version: 2,
+        scope_id: scopeID,
+        session_id: "sess-1",
+        epoch: "epoch-1",
+        revision: "0",
+      },
+    });
+    const legacyRequest = socket.sent.find((message) => message.action === "session.subscribe");
+    if (!legacyRequest) throw new Error("No session subscribe request was sent");
+    socket.receive({ id: legacyRequest.id, type: "response", payload: { success: true } });
+    await subscription.ready;
+    client.registerCoreSessionRecovery("sess-1", recover);
+    expect(client.hasLiveCoreConversation("sess-1")).toBe(true);
+
+    const changed = (payload: Record<string, unknown>) =>
+      socket.receive({
+        type: "notification",
+        action: "session.conversation.changed",
+        payload: {
+          protocol_version: 2,
+          scope_id: scopeID,
+          session_id: "sess-1",
+          epoch: "epoch-1",
+          ...payload,
+        },
+      });
+    changed({ base_revision: "5", revision: "5", reset: true, operations: [] });
+    await vi.waitFor(() => expect(recover).toHaveBeenCalledTimes(1));
+    expect(client.hasLiveCoreConversation("sess-1")).toBe(false);
+    finishRecovery(true);
+    await vi.waitFor(() => expect(client.hasLiveCoreConversation("sess-1")).toBe(true));
+
+    changed({
+      base_revision: "5",
+      revision: "6",
+      operations: [
+        {
+          kind: "upsert",
+          entity: "message",
+          id: "message-6",
+          message: { id: "message-6", session_id: "sess-1" },
+        },
+      ],
+    });
+    expect(projected).toHaveBeenCalledTimes(1);
+    expect(recover).toHaveBeenCalledTimes(1);
+    subscription.unsubscribe();
+  });
   it.each(["missed", "delivered", "closed"])(
     "checks idle source revisions with %s updates",
     async (outcome) => {

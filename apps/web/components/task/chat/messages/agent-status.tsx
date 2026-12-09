@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useVisibleInterval } from "@/lib/visible-interval";
 import { IconAlertCircle, IconAlertTriangle } from "@tabler/icons-react";
 import type { Message, TaskSessionState } from "@/lib/types/http";
 import { useSessionTurn } from "@/hooks/domains/session/use-session-turn";
@@ -103,49 +104,21 @@ function calculateTurnDurationFromMessages(messages: Message[]): string | null {
   return formatDuration(durationSeconds);
 }
 
+function elapsedSince(startedAt: string): number {
+  return Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
+}
+
 /**
- * Hook to track elapsed time while agent is running.
- * Uses the turn's started_at timestamp to calculate elapsed time, so it persists across page refreshes.
+ * Elapsed time of the running turn, from its started_at so it survives a
+ * reload. The 1 s tick lives here, in the leaf, and pauses while the tab is
+ * hidden, so the status row around it does not re-render every second.
  */
-function useRunningTimer(isRunning: boolean, turnStartedAt: string | null) {
-  const [elapsedSeconds, setElapsedSeconds] = useState(() => {
-    if (!isRunning || !turnStartedAt) return 0;
-    return Math.floor((Date.now() - new Date(turnStartedAt).getTime()) / 1000);
-  });
-
-  useEffect(() => {
-    if (!isRunning || !turnStartedAt) {
-      return;
-    }
-
-    const startTime = new Date(turnStartedAt).getTime();
-
-    const updateElapsed = () => {
-      const elapsed = Math.floor((Date.now() - startTime) / 1000);
-      setElapsedSeconds(elapsed);
-    };
-
-    // Update in the interval callback (not synchronously in effect)
-    const interval = setInterval(updateElapsed, 1000);
-
-    // Also update once immediately, but in the next tick to avoid sync update
-    const timeoutId = setTimeout(updateElapsed, 0);
-
-    return () => {
-      clearInterval(interval);
-      clearTimeout(timeoutId);
-    };
-  }, [isRunning, turnStartedAt]);
-
-  // Keep showing elapsed time while isRunning, even if turnStartedAt was cleared
-  const displaySeconds = isRunning ? elapsedSeconds : 0;
-
-  // Format as Xs or XmXs
-  const formatted = useMemo(() => {
-    return formatDuration(displaySeconds);
-  }, [displaySeconds]);
-
-  return { elapsedSeconds: displaySeconds, formatted };
+export function RunningElapsed({ startedAt }: { startedAt: string }) {
+  const [, setTick] = useState(0);
+  useVisibleInterval(() => setTick((tick) => tick + 1), 1000);
+  const seconds = elapsedSince(startedAt);
+  if (seconds <= 0) return null;
+  return <span className="text-muted-foreground/60 tabular-nums">{formatDuration(seconds)}</span>;
 }
 
 function useActiveTurn(sessionId: string | null) {
@@ -199,21 +172,17 @@ function AgentWarningStatus({ config }: { config: { label: string } }) {
 
 function AgentRunningStatus({
   config,
-  elapsedSeconds,
-  runningDuration,
+  turnStartedAt,
 }: {
   config: { label: string };
-  elapsedSeconds: number;
-  runningDuration: string;
+  turnStartedAt: string | null;
 }) {
   return (
     <div className="py-2" role="status" aria-label={config.label}>
       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
         {config.label}
         <GridSpinner className="text-muted-foreground" />
-        {elapsedSeconds > 0 && (
-          <span className="text-muted-foreground/60 tabular-nums">{runningDuration}</span>
-        )}
+        {turnStartedAt && <RunningElapsed startedAt={turnStartedAt} />}
       </span>
     </div>
   );
@@ -227,10 +196,7 @@ function useAgentStatusData(
 ) {
   const { lastTurnDuration, isActive: isTurnActive } = useSessionTurn(sessionId);
   const activeTurn = useActiveTurn(sessionId);
-  const { formatted: runningDuration, elapsedSeconds } = useRunningTimer(
-    isRunning,
-    activeTurn?.started_at ?? null,
-  );
+  const turnStartedAt = isRunning ? (activeTurn?.started_at ?? null) : null;
   const fallbackDuration = useMemo(() => {
     if (lastTurnDuration) return null;
     return calculateTurnDurationFromMessages(messages);
@@ -238,7 +204,7 @@ function useAgentStatusData(
   const displayDuration = activityDisplay
     ? null
     : (lastTurnDuration?.formatted ?? fallbackDuration);
-  return { isTurnActive, runningDuration, elapsedSeconds, displayDuration };
+  return { isTurnActive, turnStartedAt, displayDuration };
 }
 
 function renderActiveStatus(
@@ -252,13 +218,7 @@ function renderActiveStatus(
     case "warning":
       return <AgentWarningStatus config={config} />;
     case "spinner":
-      return (
-        <AgentRunningStatus
-          config={config}
-          elapsedSeconds={runningData.elapsedSeconds}
-          runningDuration={runningData.runningDuration}
-        />
-      );
+      return <AgentRunningStatus config={config} turnStartedAt={runningData.turnStartedAt} />;
     default:
       return null;
   }

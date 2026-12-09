@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { RightSidePanel } from "@/components/right-side-panel";
@@ -26,10 +35,15 @@ import {
   usePageContext,
   type WorkspacePageRoute,
 } from "./use-page-context";
+import { ChunkLoading } from "@/components/chunk-loading";
 import { useCopilotPanelWidth } from "./use-copilot-panel-width";
 import { useTaskHasWalkthrough } from "./use-task-has-walkthrough";
 import { WorkspaceCopilotLauncher } from "./workspace-copilot-launcher";
-import { WorkspaceCopilotPanel } from "./workspace-copilot-panel";
+
+// Lazy so the copilot transcript loads only once the panel opens.
+const WorkspaceCopilotPanel = lazy(() =>
+  import("./workspace-copilot-panel").then((m) => ({ default: m.WorkspaceCopilotPanel })),
+);
 
 function toPageRoute(route: ReturnType<typeof useResolvedSpaRoute>): WorkspacePageRoute | null {
   if (route.kind === "kanban" || route.kind === "needsYouInbox") return { kind: route.kind };
@@ -182,18 +196,20 @@ function EnabledHost({ children }: HostProps) {
         main={children}
       >
         {active && workspaceId && (
-          <WorkspaceCopilotPanel
-            key={active.id}
-            store={store}
-            workspaceId={workspaceId}
-            coordinator={active}
-            coordinators={coordinators ?? []}
-            context={context}
-            routeKey={routeKey}
-            onClose={closePanel}
-            onSwitch={switchTo}
-            onGone={handleGone}
-          />
+          <Suspense fallback={<ChunkLoading />}>
+            <WorkspaceCopilotPanel
+              key={active.id}
+              store={store}
+              workspaceId={workspaceId}
+              coordinator={active}
+              coordinators={coordinators ?? []}
+              context={context}
+              routeKey={routeKey}
+              onClose={closePanel}
+              onSwitch={switchTo}
+              onGone={handleGone}
+            />
+          </Suspense>
         )}
       </RightSidePanel>
       {eligible && active === null && (

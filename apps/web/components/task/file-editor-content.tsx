@@ -1,14 +1,21 @@
 "use client";
 
-import { memo, useCallback, useEffect, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useState } from "react";
 import { useEditorProvider } from "@/hooks/use-editor-resolver";
 import { useHtmlPreviewPublisher } from "@/hooks/use-html-preview-publisher";
-import { MonacoCodeEditor } from "@/components/editors/monaco/monaco-code-editor";
 import { CodeMirrorCodeEditor } from "@/components/editors/codemirror/codemirror-code-editor";
 import { useDockviewStore } from "@/lib/state/dockview-store";
 import type { FilePreviewKind } from "@/lib/utils/file-types";
 import { HtmlPreviewContent } from "./html-preview-content";
 import { MarkdownPreviewContent } from "./markdown-preview-content";
+import { ChunkLoading } from "@/components/chunk-loading";
+
+// Lazy so Monaco loads only when a file opens in the Monaco provider.
+const MonacoCodeEditor = lazy(() =>
+  import("@/components/editors/monaco/monaco-code-editor").then((m) => ({
+    default: m.MonacoCodeEditor,
+  })),
+);
 
 export type FileEditorContentProps = {
   path: string;
@@ -111,11 +118,13 @@ export const FileEditorContent = memo(function FileEditorContent(props: FileEdit
   return (
     <div className="h-full min-h-0" data-testid="file-editor-content">
       {provider === "monaco" ? (
-        <MonacoCodeEditor
-          {...props}
-          onPreviewHtml={props.previewKind === "html" ? publishCurrentHtmlPreview : undefined}
-          isPublishingHtmlPreview={htmlPreview.isPublishing}
-        />
+        <Suspense fallback={<ChunkLoading />}>
+          <MonacoCodeEditor
+            {...props}
+            onPreviewHtml={props.previewKind === "html" ? publishCurrentHtmlPreview : undefined}
+            isPublishingHtmlPreview={htmlPreview.isPublishing}
+          />
+        </Suspense>
       ) : (
         <CodeMirrorCodeEditor
           {...props}

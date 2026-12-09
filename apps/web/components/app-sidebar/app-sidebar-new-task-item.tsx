@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import dynamic from "@/lib/routing/client-dynamic";
+import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { useRouter } from "@/lib/routing/client-router";
 import { IconMessageCircle, IconSquarePlus, IconTerminal2 } from "@tabler/icons-react";
 import type { Icon as TablerIcon } from "@tabler/icons-react";
@@ -10,7 +11,6 @@ import { useAppStore } from "@/components/state-provider";
 import { useInOffice } from "@/hooks/use-in-office";
 import { useQuickChatLauncher } from "@/hooks/use-quick-chat-launcher";
 import { useQuickTerminalLauncher } from "@/hooks/use-quick-terminal-launcher";
-import { TaskCreateDialog } from "@/components/task-create-dialog";
 import { IMPROVE_KANDEV_WORKSPACE_NAME } from "@/components/improve-kandev-dialog-model";
 import { linkToTask } from "@/lib/links";
 import type { Task } from "@/lib/types/http";
@@ -27,6 +27,10 @@ import { AppSidebarNavItem } from "./app-sidebar-nav-item";
 // The Office "New issue" dialog only renders on `/office` routes, but this item
 // lives in the global sidebar (every page). Lazy-load it so its office-only
 // dependencies aren't shipped in the bundle for non-office routes.
+// The create-task editor loads on the first open, not with the sidebar.
+const TaskCreateDialog = dynamic(() =>
+  import("@/components/task-create-dialog").then((m) => m.TaskCreateDialog),
+);
 const NewTaskDialog = dynamic(
   () => import("@/app/office/components/new-task-dialog").then((m) => m.NewTaskDialog),
   { ssr: false },
@@ -109,7 +113,8 @@ function RoutedNewTaskDialog({
   steps,
   onRegularTaskCreated,
 }: RoutedNewTaskDialogProps) {
-  if (!workspaceId) return null;
+  const mounted = useOpenedOnce(open);
+  if (!workspaceId || !mounted) return null;
   if (inOffice) {
     return <NewTaskDialog open={open} onOpenChange={onOpenChange} />;
   }

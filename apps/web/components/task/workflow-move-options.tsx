@@ -19,7 +19,7 @@ import {
   DrawerTitle,
 } from "@kandev/ui/drawer";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
-import { TaskPromptReferenceEditor } from "@/components/task-prompt-reference-editor";
+import { TaskPromptReferenceEditor } from "@/components/task-prompt-reference-editor-lazy";
 import { useTouchDrawer } from "@/hooks/use-compact-task-chrome";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";

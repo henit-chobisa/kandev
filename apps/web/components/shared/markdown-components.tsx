@@ -16,6 +16,9 @@ import remarkBreaks from "remark-breaks";
 import remarkGemoji from "remark-gemoji";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+// KaTeX styles travel with the only module that renders math, so a chunk that
+// loads this module loads them before its first render.
+import "katex/dist/katex.min.css";
 import { InlineCode } from "@/components/task/chat/messages/inline-code";
 import { CodeBlock } from "@/components/task/chat/messages/code-block";
 import { MermaidBlock } from "@/components/shared/mermaid-block";

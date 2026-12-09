@@ -128,6 +128,15 @@ export function shouldRunMessageBackfill(params: {
   );
 }
 
+/**
+ * The running poll covers a missed frame only. A live v2 conversation stream
+ * detects gaps itself (ordered revisions plus server checks) and recovers.
+ */
+export function shouldPollRunningMessages(sessionId: string, inFlight: boolean): boolean {
+  if (inFlight || document.visibilityState === "hidden") return false;
+  return !getWebSocketClient()?.hasLiveCoreConversation(sessionId);
+}
+
 const debug = createDebugLogger("messages:fetch");
 
 function summarizeMessages(messages: Message[]): {
@@ -695,7 +704,7 @@ function useRunningMessageBackfill(
     const generation = sessionFetchGenerationRef.current;
     let inFlight = false;
     const sync = () => {
-      if (inFlight || document.visibilityState === "hidden") return;
+      if (!shouldPollRunningMessages(taskSessionId, inFlight)) return;
       inFlight = true;
       debug("running backfill", { sessionId: taskSessionId });
       fetchAndStoreMessages(

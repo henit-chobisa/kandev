@@ -116,9 +116,16 @@ func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 		w.Header().Set("Content-Type", contentType)
 	}
 	h.setAssetHeaders(w, name)
-	seeker, ok := file.(io.ReadSeeker)
+	body, modTime := file, stat.ModTime()
+	if encoded, encodedStat, ok := h.openEncoded(w, r, name); ok {
+		defer func() {
+			_ = encoded.Close()
+		}()
+		body, modTime = encoded, encodedStat.ModTime()
+	}
+	seeker, ok := body.(io.ReadSeeker)
 	if !ok {
-		data, readErr := io.ReadAll(file)
+		data, readErr := io.ReadAll(body)
 		if readErr != nil {
 			http.Error(w, i18n.T(i18n.FromRequest(r), "webapp.assetReadFailed"), http.StatusInternalServerError)
 			return true
@@ -126,7 +133,7 @@ func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 		_, _ = w.Write(data)
 		return true
 	}
-	http.ServeContent(w, r, stat.Name(), stat.ModTime(), seeker)
+	http.ServeContent(w, r, path.Base(name), modTime, seeker)
 	return true
 }
 

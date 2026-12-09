@@ -41,7 +41,7 @@ import { MRCIPopover } from "./mr-ci-popover";
 import { useDockviewStore } from "@/lib/state/dockview-store";
 import type { ReviewPanelOptions } from "@/lib/state/dockview-panel-actions";
 import { reviewItemId } from "@/components/task/review-selection";
-import { mrTaskKey } from "./mr-detail-panel";
+import { mrTaskKey } from "./mr-utils";
 import { useTranslation } from "react-i18next";
 import { MRStatusIcon } from "./mr-task-icon";
 import { useHoverPopover } from "@/hooks/domains/github/use-hover-popover";

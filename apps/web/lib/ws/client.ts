@@ -150,6 +150,28 @@ function needsCoreConversationRecovery(
   return !parsed.valid || parsed.payload.scope_id !== stream.conversationScopeId;
 }
 
+/**
+ * A reset names the source revision its recovery must reach. The server stamps
+ * receipt-less resets with the revision it read after the commit, so recovery
+ * resumes from that revision instead of the stale applied one.
+ */
+function coreConversationRecoveryTarget(
+  parsed: ParsedCoreConversationChange,
+  stream: CoreSessionStream,
+): string {
+  const applied = stream.conversationAppliedRevision ?? "0";
+  const { payload } = parsed;
+  if (
+    payload.reset !== true ||
+    payload.epoch !== stream.conversationEpoch ||
+    !isDecimalRevision(payload.revision) ||
+    BigInt(payload.revision) <= BigInt(applied)
+  ) {
+    return applied;
+  }
+  return payload.revision;
+}
+
 function hasCoreConversationRevisionGap(
   payload: ConversationChangedPayload,
   stream: CoreSessionStream,
@@ -869,6 +891,20 @@ export class WebSocketClient {
     };
   }
 
+  /** True while the v2 conversation stream for the session is applying frames in order. */
+  hasLiveCoreConversation(sessionId: string): boolean {
+    const stream = this.coreSessionStreams.get(sessionId);
+    return (
+      this.reconnectOptions.conversationProtocol === "v2" &&
+      this.status === "connected" &&
+      stream !== undefined &&
+      stream.ready &&
+      stream.conversationEpoch !== undefined &&
+      !stream.needsHydration &&
+      !stream.projectionPaused
+    );
+  }
+
   retryCoreSessionRecovery(sessionId: string): Promise<boolean> | undefined {
     const stream = this.coreSessionStreams.get(sessionId);
     if (!stream?.needsHydration) return undefined;
@@ -963,7 +999,7 @@ export class WebSocketClient {
       this.beginCoreConversationRecovery(
         sessionId,
         stream,
-        stream.conversationAppliedRevision ?? "0",
+        coreConversationRecoveryTarget(parsed, stream),
       );
       return;
     }

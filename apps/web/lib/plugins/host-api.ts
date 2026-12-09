@@ -109,13 +109,7 @@ import { Textarea } from "@kandev/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@kandev/ui/tooltip";
 import { cn } from "@kandev/ui/utils";
 import { Combobox } from "@/components/combobox";
-import { RichTextEditor, RichTextReadOnly } from "@/components/editors/tiptap/rich-text-editor";
 import { PageTopbar } from "@/components/page-topbar";
-import { TaskCreateDialog } from "@/components/task-create-dialog";
-import {
-  PromptMentionText as NativePromptMentionText,
-  usePromptMentionNames,
-} from "@/components/task/chat/messages/prompt-mention-components";
 import { ChangeRequestList, ChangeRequestRow } from "@/components/integrations/change-request-list";
 import type { ChangeRequestDetailProps } from "@/components/integrations/change-request-detail";
 import { IntegrationStartTaskMenu } from "@/components/integrations/integration-start-task-menu";
@@ -135,7 +129,6 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { useSettingsSaveContributor } from "@/components/settings/settings-save-provider";
 import { WorkspaceScopedSection } from "@/components/integrations/workspace-scoped-section";
-import { WorkspaceAgentChat as NativeWorkspaceAgentChat } from "@/components/plugins/workspace-agent-chat";
 import {
   WorkspaceTaskStatus as NativeWorkspaceTaskStatus,
   WorkspaceTaskUsage as NativeWorkspaceTaskUsage,
@@ -153,6 +146,13 @@ import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import { reviewItemId } from "@/components/task/review-selection";
 import { useDockviewStore } from "@/lib/state/dockview-store";
 import { PluginSettingsRowAdapter } from "./host-settings-row";
+import {
+  PromptMentionText as PluginPromptMentionText,
+  RichTextEditor,
+  RichTextReadOnly,
+  TaskCreateDialog,
+  WorkspaceAgentChat as NativeWorkspaceAgentChat,
+} from "./host-lazy-components";
 import { pluginModalManager } from "./modal-manager";
 import { pluginRegistry } from "./registry";
 import { readResolvedTheme, subscribeToThemeChanges } from "./theme";
@@ -203,21 +203,6 @@ function PluginChangeRequestDetail(props: ChangeRequestDetailProps) {
     },
     React.createElement(LazyChangeRequestDetail, props),
   );
-}
-
-function PluginPromptMentionText({
-  text,
-  interactive = false,
-}: {
-  text: string;
-  interactive?: boolean;
-}) {
-  const promptNames = usePromptMentionNames();
-  return React.createElement(NativePromptMentionText, {
-    text,
-    promptNames,
-    focusable: interactive,
-  });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { keepIfSameBox, startVisibleInterval } from "@/lib/visible-interval";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { EditorView } from "@codemirror/view";
 import { useAppStore } from "@/components/state-provider";
@@ -112,7 +113,7 @@ export function useCodeMirrorWalkthroughRange({
           clearWalkthroughEditorAnchor(anchorKey);
           return;
         }
-        setBox(measured.box);
+        setBox((prev) => keepIfSameBox(prev, measured.box));
         if (!isWalkthroughAnchorTargetVisible(view.dom, measured.viewportRect)) {
           clearWalkthroughEditorAnchor(anchorKey);
           return;
@@ -134,13 +135,13 @@ export function useCodeMirrorWalkthroughRange({
     update();
     const resizeObserver = new ResizeObserver(update);
     resizeObserver.observe(area);
-    const visibilityInterval = window.setInterval(update, 150);
+    const stopVisibilityPoll = startVisibleInterval(update, 150);
     view.scrollDOM.addEventListener("scroll", update);
     window.addEventListener("resize", update);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       resizeObserver.disconnect();
-      window.clearInterval(visibilityInterval);
+      stopVisibilityPoll();
       view.scrollDOM.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       clearWalkthroughEditorAnchor(anchorKey);

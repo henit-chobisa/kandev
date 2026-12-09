@@ -1,12 +1,13 @@
 "use client";
 
 import { IconClockHour4 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Link from "@/components/routing/app-link";
 import { settingsActionClassName } from "@/components/settings/settings-control";
 import { useOptionalAppStore } from "@/components/state-provider";
 import { formatRelativeTime } from "@/lib/utils";
+import { useVisibleInterval } from "@/lib/visible-interval";
 import type { TaskStatusSummaryLaunchQueue } from "@/lib/types/task-status-summary";
 import {
   buildLaunchQueueViewModel,
@@ -77,11 +78,7 @@ export function LaunchQueueStatus({
   const connected = useOptionalAppStore((state) => state.connection.status === "connected", true);
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    if (!queue) return;
-    const interval = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(interval);
-  }, [queue]);
+  useVisibleInterval(() => setNow(Date.now()), 1_000, Boolean(queue));
 
   const view = buildLaunchQueueViewModel(queue, {
     now,

@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAppStore } from "@/components/state-provider";
 import { useSettingsData } from "@/hooks/domains/settings/use-settings-data";
 import { useQuickChatResync } from "@/hooks/use-quick-chat-resync";
 import { getWebSocketClient } from "@/lib/ws/connection";
 import { restoreQuickChatLauncherFocus } from "./quick-chat-focus";
-import { QuickChatModal } from "./quick-chat-modal";
+
+// Lazy so the chat transcript and composer load only once quick chat opens.
+const QuickChatModal = lazy(() =>
+  import("./quick-chat-modal").then((m) => ({ default: m.QuickChatModal })),
+);
 
 // SSR-safe client mount detection without useEffect setState
 const emptySubscribe = () => () => {};
@@ -117,7 +121,11 @@ export function QuickChatProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       {/* Only render modal on client side and if we have a workspace */}
-      {mounted && workspaceId && <QuickChatModal workspaceId={workspaceId} />}
+      {mounted && workspaceId && (
+        <Suspense fallback={null}>
+          <QuickChatModal workspaceId={workspaceId} />
+        </Suspense>
+      )}
     </>
   );
 }

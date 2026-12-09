@@ -16,6 +16,7 @@ const mockWebSocketClient = {
   retryCoreSessionRecovery: vi.fn(
     (_sessionId: string) => undefined as Promise<boolean> | undefined,
   ),
+  hasLiveCoreConversation: vi.fn((_sessionId: string) => false),
 };
 let registeredCoreRecovery: (() => Promise<boolean>) | undefined;
 const WINDOW_TEST_TIMESTAMP = "2026-08-30T09:00:00Z";
@@ -121,6 +122,7 @@ import {
   hasUserPromptInActiveTurn,
   isTurnSettleTransition,
   shouldRunMessageBackfill,
+  shouldPollRunningMessages,
   shouldRetryUnknownSessionSubscription,
   nextFetchSeq,
   commitFetchSeq,
@@ -249,6 +251,17 @@ describe("running message backfill guards", () => {
         messages,
       }),
     ).toBe(false);
+  });
+});
+
+describe("running message poll", () => {
+  it.each([
+    { name: "polls when the conversation stream is not live", live: false, inFlight: false, want: true },
+    { name: "skips while the conversation stream is live", live: true, inFlight: false, want: false },
+    { name: "skips while a poll is in flight", live: false, inFlight: true, want: false },
+  ])("$name", ({ live, inFlight, want }) => {
+    mockWebSocketClient.hasLiveCoreConversation.mockReturnValueOnce(live);
+    expect(shouldPollRunningMessages("sess-1", inFlight)).toBe(want);
   });
 });
 

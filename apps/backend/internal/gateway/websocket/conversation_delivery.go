@@ -239,7 +239,12 @@ func (h *Hub) BroadcastConversationMutation(data any) {
 	if sessionID == "" {
 		return
 	}
-	for _, client := range h.conversationRecipients(sessionID) {
+	recipients := h.conversationRecipients(sessionID)
+	resetRevision := ""
+	if receipt == nil && len(recipients) > 0 {
+		resetRevision = h.readResetRevision(sessionID)
+	}
+	for _, client := range recipients {
 		client.mu.RLock()
 		subscriptions := make([]conversationSubscription, 0, len(client.conversationSubscriptions))
 		for _, subscription := range client.conversationSubscriptions {
@@ -250,9 +255,30 @@ func (h *Hub) BroadcastConversationMutation(data any) {
 		client.mu.RUnlock()
 		for _, subscription := range subscriptions {
 			payload := h.conversationChanged(subscription, receipt, hasReceipt)
+			if payload.Reset && payload.Revision == "" && resetRevision != "" &&
+				subscription.ConsumerKind == conversationConsumerCore {
+				payload.BaseRevision, payload.Revision = resetRevision, resetRevision
+			}
 			h.sendConversationPayload(client, subscription, payload)
 		}
 	}
+}
+
+// readResetRevision reads the source revision after a receipt-less commit. A
+// core reset stamped with it lets the client resume ordered frames from that
+// revision once its recovery read lands, instead of from the stale applied one.
+func (h *Hub) readResetRevision(sessionID string) string {
+	h.mu.RLock()
+	reader := h.conversationSourceReader
+	h.mu.RUnlock()
+	if reader == nil {
+		return ""
+	}
+	revision, err := reader.ReadConversationRevision(h.DispatchContext(), sessionID)
+	if err != nil || !revision.Exists {
+		return ""
+	}
+	return formatRevision(revision.Revision)
 }
 
 func (h *Hub) conversationRecipients(sessionID string) []*Client {

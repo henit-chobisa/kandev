@@ -46,6 +46,7 @@ import {
 } from "@/lib/api/domains/gitlab-api";
 import type { GitLabMRIdentity } from "@/lib/api/domains/gitlab-api";
 import { normalizeGitLabOrigin } from "@/lib/gitlab-identity";
+import { mrTaskKey } from "./mr-utils";
 import { isMRDraft } from "@/lib/gitlab-merge-state";
 import { openExternalLink } from "@/lib/desktop/external-links";
 import { setPanelTitle } from "@/lib/layout/panel-portal-manager";
@@ -60,13 +61,10 @@ import { SubscriptionToggle } from "./subscription-toggle";
 import { useTranslation } from "react-i18next";
 import { controlSizingClassName } from "@kandev/ui/control-sizing";
 
-type MRKeyInput = Pick<TaskMR, "host" | "project_path" | "mr_iid">;
 const EMPTY_LABELS: string[] = [];
 type RunMRAction = ReturnType<typeof useMRActions>["run"];
 
-export function mrTaskKey(mr: MRKeyInput): string {
-  return `${normalizeGitLabOrigin(mr.host)}|${mr.project_path}|${mr.mr_iid}`;
-}
+export { mrTaskKey };
 
 export function isOpenMRState(state: string): boolean {
   return state === "open" || state === "opened";
