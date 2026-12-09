@@ -139,7 +139,9 @@ func TestHandleOpenPanel(t *testing.T) {
 			if tc.lister != nil {
 				h.SetTaskPRLister(tc.lister)
 			}
-			resp, err := h.handleOpenPanel(tc.ctx, makeWSMessage(t, ws.ActionMCPOpenPanel, tc.payload))
+			d := ws.NewDispatcher()
+			h.RegisterHandlers(d)
+			resp, err := d.Dispatch(tc.ctx, makeWSMessage(t, ws.ActionMCPOpenPanel, tc.payload))
 			require.NoError(t, err)
 			if tc.wantCode != "" {
 				assertWSError(t, resp, tc.wantCode)
