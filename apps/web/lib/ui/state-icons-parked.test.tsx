@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import { isValidElement, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { TooltipProvider } from "@kandev/ui/tooltip";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { RunningIcon } from "@/components/running-icon";
 import {
   IconCheck,
   IconCircleCheck,
   IconCircleFilled,
-  IconLoader,
-  IconLoader2,
   IconMessageQuestion,
   IconShieldQuestion,
 } from "@tabler/icons-react";
@@ -16,14 +14,10 @@ import { getSessionStateIcon, getTaskStateIcon } from "./state-icons";
 
 function iconType(node: ReactNode) {
   if (!isValidElement(node)) throw new Error("Expected React element");
-  if (node.type === CompositorSpin) {
-    return iconType((node.props as { children: ReactNode }).children);
-  }
   return node.type;
 }
 
-const SPIN_CLASS = "animate-spin";
-const SPIN_SELECTOR = `.${SPIN_CLASS}`;
+const RUNNING_SELECTOR = "[data-running-icon]";
 
 describe("getTaskStateIcon — parked on background work", () => {
   // AC-23/AC-59: parkedOnBackgroundWork renders the same tooltip-carrying
@@ -73,12 +67,12 @@ describe("getTaskStateIcon — parked on background work", () => {
           parkedOnBackgroundWork: true,
         }),
       ),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
     const bg = getTaskStateIcon("REVIEW", undefined, {
       foregroundActivity: "background",
       parkedOnBackgroundWork: true,
     });
-    expect(iconType(bg)).toBe(IconLoader);
+    expect(iconType(bg)).toBe(RunningIcon);
   });
 
   it("outranks a stale WAITING_FOR_INPUT coarse task state (no explicit pending flag)", () => {
@@ -96,9 +90,9 @@ describe("getSessionStateIcon — parked on background work (AC-51/52)", () => {
     const icon = getSessionStateIcon("WAITING_FOR_INPUT", undefined, {
       parkedOnBackgroundWork: true,
     });
-    expect(iconType(icon)).toBe(IconLoader2);
+    expect(iconType(icon)).toBe(RunningIcon);
     const { container } = render(<>{icon}</>);
-    expect(container.querySelector(SPIN_SELECTOR)).not.toBeNull();
+    expect(container.querySelector(RUNNING_SELECTOR)).not.toBeNull();
   });
 
   it("reads identically to a live foregroundActivity=background session", () => {

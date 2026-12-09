@@ -156,20 +156,11 @@ test.describe("Office agent run detail", () => {
     await expect
       .poll(() =>
         runningIcon.evaluate((element) => ({
-          tagName: element.tagName,
-          wrapperAnimated: element.classList.contains("animate-spin"),
-          promoted: element.classList.contains("will-change-transform"),
-          svgCount: element.querySelectorAll("svg").length,
-          svgAnimated: element.querySelector("svg")?.classList.contains("animate-spin") ?? false,
+          runningIcon: element.hasAttribute("data-running-icon"),
+          fadingCore: element.querySelector(".running-icon-core") !== null,
         })),
       )
-      .toEqual({
-        tagName: "SPAN",
-        wrapperAnimated: true,
-        promoted: true,
-        svgCount: 1,
-        svgAnimated: false,
-      });
+      .toEqual({ runningIcon: true, fadingCore: true });
   });
 
   test("run detail renders header, sidebar highlight, conversation, and events", async ({

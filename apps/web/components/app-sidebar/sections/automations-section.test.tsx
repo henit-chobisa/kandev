@@ -299,7 +299,7 @@ describe("AutomationsSection live running state", () => {
       const runningIndicator = await screen.findByTestId(
         `sidebar-automation-running-${AUTOMATION_ID}`,
       );
-      expect(runningIndicator.classList).toContain("animate-spin");
+      expect(runningIndicator.hasAttribute("data-running-icon")).toBe(true);
       expect(runningIndicator.getAttribute("aria-hidden")).toBe("true");
       expect(screen.getByText("Running.")).toBeTruthy();
 

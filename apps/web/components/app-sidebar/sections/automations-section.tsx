@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { IconBolt, IconListDetails, IconLoader2 } from "@tabler/icons-react";
+import { IconBolt, IconListDetails } from "@tabler/icons-react";
+import { RunningIcon } from "@/components/running-icon";
 import Link from "@/components/routing/app-link";
 import { useAppStore } from "@/components/state-provider";
 import { buildAutomationRows } from "@/components/runs/automation-rows";
@@ -69,9 +70,8 @@ function AutomationRowLink({ row, active }: { row: AutomationRow; active: boolea
       )}
     >
       {state === "running" ? (
-        <IconLoader2
-          className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-500"
-          aria-hidden="true"
+        <RunningIcon
+          className="h-3.5 w-3.5 shrink-0 text-blue-500"
           data-testid={`sidebar-automation-running-${automation.id}`}
         />
       ) : (

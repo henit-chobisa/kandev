@@ -1,8 +1,8 @@
 "use client";
 
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
-import { IconChevronDown, IconLoader2 } from "@tabler/icons-react";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { IconChevronDown } from "@tabler/icons-react";
+import { RunningIcon } from "@/components/running-icon";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@kandev/ui/collapsible";
 import { useAppStore } from "@/components/state-provider";
 import { selectOfficeAgentProfiles } from "@/lib/state/slices/office/selectors";
@@ -107,9 +107,7 @@ function writePersistedCollapsed(sessionId: string, collapsed: boolean): void {
 function StateGlyph({ isLive, isTerminal }: { isLive: boolean; isTerminal: boolean }) {
   if (isLive) {
     return (
-      <CompositorSpin className="h-3 w-3 text-primary shrink-0" data-testid="session-state-running">
-        <IconLoader2 className="size-full" />
-      </CompositorSpin>
+      <RunningIcon className="h-3 w-3 text-primary shrink-0" data-testid="session-state-running" />
     );
   }
   return (

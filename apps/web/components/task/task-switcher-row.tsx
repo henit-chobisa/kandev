@@ -157,6 +157,13 @@ function useTaskRowUnreadDot(
   });
 }
 
+function isOnLastStep(
+  steps: readonly { id: string }[] | undefined,
+  stepId: string | null | undefined,
+): boolean {
+  return !!stepId && steps?.at(-1)?.id === stepId;
+}
+
 function TaskRowItem({
   task,
   isSubTask,
@@ -188,7 +195,6 @@ function TaskRowItem({
     unreadDotHideDelayMs,
     displayedSessionId,
   );
-  const stepId = task.workflowStepId;
 
   return (
     <TaskItem
@@ -246,7 +252,8 @@ function TaskRowItem({
       agentErrorMessage={task.agentErrorMessage}
       hasUnreadMessages={hasUnreadMessages}
       isSubTask={isSubTask}
-      isOnLastWorkflowStep={!!stepId && taskSteps?.at(-1)?.id === stepId}
+      isOnLastWorkflowStep={isOnLastStep(taskSteps, task.workflowStepId)}
+      workflowSteps={taskSteps}
       depth={depth}
       subtaskCount={subtaskToggle?.subtaskCount}
       subtasksCollapsed={subtaskToggle?.subtasksCollapsed}

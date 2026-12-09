@@ -14,7 +14,8 @@ afterEach(() => {
 const STEP_TITLE = "In Progress";
 const STEP: WorkflowStep = { id: "step-1", title: STEP_TITLE, color: "#888" };
 const ICON_CHECK = ".tabler-icon-check";
-const ICON_LOADER2 = ".tabler-icon-loader-2";
+const ICON_GENERATING = "[data-running-icon]:not(.text-violet-500)";
+const ICON_BACKGROUND = "[data-running-icon].text-violet-500";
 
 function makeTask(foregroundActivity?: ForegroundActivity | null): Task {
   return {
@@ -81,27 +82,27 @@ describe("Graph2UnassignedStepMarker — tooltip", () => {
 });
 
 describe("Graph2StepNode — task-level background-running affordance", () => {
-  it("shows the background spinner (IconLoader) for a background-running task, not the done check", () => {
+  it("shows the violet background running icon for a background-running task, not the done check", () => {
     const { container } = renderCurrentNode("background");
     // idle foreground + live background work reads as
-    // background-running (segmented IconLoader), never the done check — even when
+    // background-running (violet running icon), never the done check — even when
     // the coarse task state is COMPLETED.
-    expect(container.querySelector(".tabler-icon-loader")).not.toBeNull();
+    expect(container.querySelector(ICON_BACKGROUND)).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
-    // Distinct by SHAPE from the generating spinner (IconLoader2), not hue alone.
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    // Distinct by hue from the blue generating icon.
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 
-  it("shows the generating spinner (IconLoader2) when any session is generating", () => {
+  it("shows the generating running icon when any session is generating", () => {
     const { container } = renderCurrentNode("generating");
-    expect(container.querySelector(ICON_LOADER2)).not.toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
   });
 
   it("falls through to the coarse done check when no session is active", () => {
     const { container } = renderCurrentNode(null);
     expect(container.querySelector(ICON_CHECK)).not.toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 });
 
@@ -187,14 +188,14 @@ describe("Graph2StepNode — waiting-for-input variants", () => {
     const { container } = renderWaitingNode("clarification");
     expect(container.querySelector(".tabler-icon-message-question")).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 
   it("shows the shield-question for a pending permission, distinct from done and running", () => {
     const { container } = renderWaitingNode("permission");
     expect(container.querySelector(".tabler-icon-shield-question")).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 });
 

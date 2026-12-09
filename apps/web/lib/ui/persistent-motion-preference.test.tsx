@@ -1,6 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
 import { GridSpinner } from "@/components/grid-spinner";
 
 const originalVisibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
@@ -68,7 +67,6 @@ function motionEnvironment(reduced: boolean) {
 
 for (const [name, Component, effects] of [
   ["grid", GridSpinner, 9],
-  ["spin", CompositorSpin, 1],
 ] as const) {
   describe(`${name} motion preference`, () => {
     it("starts static, resumes normal motion, cancels on reduce, and removes listeners", () => {
@@ -167,22 +165,3 @@ it("keeps hidden grid CSS fallback paused across preference changes", () => {
   }
 });
 
-it("reads spin timing from CSS when a presentation class changes", () => {
-  const env = motionEnvironment(false);
-  try {
-    const view = render(<CompositorSpin className="opacity-50" />);
-    vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
-      const inline = (element as HTMLElement).style.animation;
-      return {
-        animationDuration: inline === "none" ? "0s" : "1.3s",
-      } as CSSStyleDeclaration;
-    });
-    view.rerender(<CompositorSpin className="opacity-75" />);
-    expect(env.animate).toHaveBeenLastCalledWith(
-      expect.anything(),
-      expect.objectContaining({ duration: 1300 }),
-    );
-  } finally {
-    env.restore();
-  }
-});

@@ -21,7 +21,7 @@ import type {
   TaskStatusSummaryLaunchQueue,
   TaskStatusSummaryQuotaWait,
 } from "@/lib/types/task-status-summary";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { RunningIcon } from "@/components/running-icon";
 import { cn } from "@/lib/utils";
 import {
   WaitingReasonTaskIcon,
@@ -33,6 +33,7 @@ import {
 type IconConfig = {
   Icon: ComponentType<{ className?: string }>;
   className: string;
+  /** Renders the shared RunningIcon in `className`'s colour; `Icon` is then unused. */
   animated?: boolean;
   /**
    * Set when the config stands for a wait reason (lib/ui/waiting-reason)
@@ -99,28 +100,18 @@ const SESSION_BACKGROUND_ICON: IconConfig = {
   animated: true,
 };
 
-// The task-level generating affordance — the established running spinner
-// (IconLoader2, smooth arc). Rendered when the task-level MOST-ACTIVE-WINS
-// aggregate is "generating"; kept identical to the existing card spinner so the
-// generating look is unchanged.
+// The task-level generating affordance: the shared RunningIcon in blue.
+// Rendered when the task-level MOST-ACTIVE-WINS aggregate is "generating".
 const TASK_GENERATING_ICON: IconConfig = {
   Icon: IconLoader2,
   className: STYLE_LOADING,
   animated: true,
 };
 
-// The task-level background-running affordance:
-// spawned background work is running while the foreground turns are idle. It is a
-// violet segmented spinner (IconLoader) — distinct from the generating spinner
-// (IconLoader2, a blue smooth arc) by BOTH shape AND hue, and from the done check
-// (IconCheck, green) by shape, motion, AND hue. The compact scanning surfaces
-// (board card, task-list row, graph/swimlane node) are dense, so the extra hue
-// separation makes background read apart from generating at a glance, while the
-// shape difference still carries the distinction in a grayscale/desaturated scan
-// Violet is otherwise unused by the task states (blue =
-// generating/loading, green = done, yellow = waiting, red = error), so it reads as
-// its own "still working in the background" state; the motion (a spinner) keeps it
-// from ever being mistaken for the done check.
+// The task-level background-running affordance: spawned background work is
+// running while the foreground turns are idle. It is the shared RunningIcon in
+// violet, apart from the blue generating icon by hue. Violet is otherwise unused
+// by the task states, and the fading core keeps it apart from the done check.
 const TASK_BACKGROUND_ICON: IconConfig = {
   Icon: IconLoader,
   className: "text-violet-500",
@@ -158,7 +149,7 @@ const TASK_AUTO_START_FAILED_ICON: IconConfig = {
 // special-cased, but IconConfig requires them.
 const TASK_PARKED_ICON: IconConfig = {
   Icon: IconCircleDashed,
-  className: "text-violet-500 animate-spin",
+  className: "text-violet-500",
 };
 
 // The task-level workspace-orphaned affordance: this task inherits an
@@ -302,10 +293,9 @@ export function BackgroundWorkTaskIcon() {
           tabIndex={0}
           className="mt-[1px] flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-1"
         >
-          <IconCircleDashed
-            aria-hidden="true"
+          <RunningIcon
             data-testid="task-state-background-running"
-            className="h-3.5 w-3.5 shrink-0 animate-spin text-violet-500"
+            className="h-3.5 w-3.5 shrink-0 text-violet-500"
           />
         </span>
       </TooltipTrigger>
@@ -517,11 +507,7 @@ function renderConfiguredIcon(config: IconConfig, className?: string) {
   if (!config.animated) {
     return <config.Icon className={wrapperClassName} />;
   }
-  return (
-    <CompositorSpin className={wrapperClassName}>
-      <config.Icon className="size-full" />
-    </CompositorSpin>
-  );
+  return <RunningIcon className={wrapperClassName} />;
 }
 
 export function getTaskStateIcon(

@@ -4,13 +4,11 @@ import { render } from "@testing-library/react";
 import { TooltipProvider } from "@kandev/ui/tooltip";
 import {
   IconCheck,
-  IconLoader,
-  IconLoader2,
   IconMessageQuestion,
   IconShieldQuestion,
 } from "@tabler/icons-react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { RunningIcon } from "@/components/running-icon";
 import { renderSubagentCountChip, renderTaskStatusIcon } from "./kanban-card-content";
 import { AutoStartFailedTaskIcon, WorkspaceOrphanedTaskIcon } from "@/lib/ui/state-icons";
 import type { Task } from "./kanban-card";
@@ -28,9 +26,6 @@ function task(overrides: Partial<Task>): Task {
 
 function iconType(node: ReactNode) {
   if (!isValidElement(node)) throw new Error("Expected React element");
-  if (node.type === CompositorSpin) {
-    return iconType((node.props as { children: ReactNode }).children);
-  }
   return node.type;
 }
 
@@ -44,7 +39,7 @@ describe("renderTaskStatusIcon — task-level activity aggregate", () => {
       false,
       false,
     );
-    expect(iconType(node)).toBe(IconLoader);
+    expect(iconType(node)).toBe(RunningIcon);
     expect(iconType(node)).not.toBe(IconCheck);
   });
 
@@ -55,7 +50,7 @@ describe("renderTaskStatusIcon — task-level activity aggregate", () => {
       false,
       false,
     );
-    expect(iconType(node)).toBe(IconLoader2);
+    expect(iconType(node)).toBe(RunningIcon);
   });
 
   it("renders nothing for a resting done task with no activity", () => {
@@ -69,7 +64,7 @@ describe("renderTaskStatusIcon — task-level activity aggregate", () => {
       false,
       false,
     );
-    expect(iconType(node)).toBe(IconLoader2);
+    expect(iconType(node)).toBe(RunningIcon);
   });
 });
 
@@ -135,7 +130,7 @@ describe("renderTaskStatusIcon — parked on background work", () => {
       false,
       false,
     );
-    expect(iconType(node)).toBe(IconLoader2);
+    expect(iconType(node)).toBe(RunningIcon);
   });
 });
 
@@ -144,14 +139,14 @@ describe("renderTaskStatusIcon — waiting-for-input variants", () => {
     const node = renderTaskStatusIcon(task({ state: "REVIEW" }), false, true, false);
     expect(iconType(node)).toBe(IconMessageQuestion);
     expect(iconType(node)).not.toBe(IconCheck);
-    expect(iconType(node)).not.toBe(IconLoader2);
+    expect(iconType(node)).not.toBe(RunningIcon);
   });
 
   it("shows the shield-question for a pending permission, distinct from done and running", () => {
     const node = renderTaskStatusIcon(task({ state: "WAITING_FOR_INPUT" }), false, false, true);
     expect(iconType(node)).toBe(IconShieldQuestion);
     expect(iconType(node)).not.toBe(IconCheck);
-    expect(iconType(node)).not.toBe(IconLoader2);
+    expect(iconType(node)).not.toBe(RunningIcon);
   });
 
   it("keeps the needs-me icon when a mid-turn prompt coincides with the running spinner", () => {
@@ -192,7 +187,7 @@ describe("renderTaskStatusIcon — auto-start failed", () => {
       false,
     );
     expect(iconType(node)).toBe(AutoStartFailedTaskIcon);
-    expect(iconType(node)).not.toBe(IconLoader2);
+    expect(iconType(node)).not.toBe(RunningIcon);
   });
 
   it("shows the triangle over the launch spinner for a session-less IN_PROGRESS task", () => {
@@ -203,7 +198,7 @@ describe("renderTaskStatusIcon — auto-start failed", () => {
       false,
     );
     expect(iconType(node)).toBe(AutoStartFailedTaskIcon);
-    expect(iconType(node)).not.toBe(IconLoader2);
+    expect(iconType(node)).not.toBe(RunningIcon);
   });
 
   it("keeps the terminal done check over a lingering auto-start-failed marker", () => {
@@ -258,7 +253,7 @@ describe("renderTaskStatusIcon — workspace orphaned", () => {
       false,
     );
     expect(iconType(node)).toBe(WorkspaceOrphanedTaskIcon);
-    expect(iconType(node)).not.toBe(IconLoader2);
+    expect(iconType(node)).not.toBe(RunningIcon);
   });
 
   it("shows the marker over the launch spinner for a session-less SCHEDULING task", () => {
@@ -269,7 +264,7 @@ describe("renderTaskStatusIcon — workspace orphaned", () => {
       false,
     );
     expect(iconType(node)).toBe(WorkspaceOrphanedTaskIcon);
-    expect(iconType(node)).not.toBe(IconLoader2);
+    expect(iconType(node)).not.toBe(RunningIcon);
   });
 
   it("prefers auto-start-failed over workspace-orphaned when both are set", () => {

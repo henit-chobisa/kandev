@@ -48,9 +48,8 @@ describe("TopbarWorkingIndicator", () => {
     expect(screen.getByText("Working")).toBeTruthy();
     // E2E hook: a more specific data-testid only present while live.
     expect(screen.getByTestId("topbar-working-active")).toBeTruthy();
-    const spinner = container.querySelector(".animate-spin");
-    expect(spinner?.tagName).toBe("SPAN");
-    expect(spinner?.querySelector("svg")?.classList.contains("animate-spin")).toBe(false);
+    const spinner = container.querySelector("[data-running-icon]");
+    expect(spinner?.querySelector(".running-icon-core")).not.toBeNull();
   });
 
   it("drops the spinner when an office session goes RUNNING → IDLE", () => {

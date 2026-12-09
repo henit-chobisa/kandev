@@ -58,6 +58,25 @@ describe("TaskItemTrailing diff stats", () => {
   );
 });
 
+describe("TaskItemTrailing with diff stats on the meta line", () => {
+  it("floats only the task menu so the title keeps the row width", () => {
+    render(
+      <TaskItemTrailing
+        trailing="git_changes"
+        diffStats={{ additions: 3, deletions: 1 }}
+        menuOpen={false}
+        effectiveMenuOpen={false}
+        diffStatsInMeta
+      />,
+    );
+
+    expect(screen.queryByTestId("sidebar-task-diff-stats")).toBeNull();
+    const overlay = screen.getByTestId("sidebar-task-actions-overlay");
+    expect(overlay.className).toContain("absolute");
+    expect(overlay.contains(screen.getByRole("button", { name: taskActionsName }))).toBe(true);
+  });
+});
+
 describe("TaskItemTrailing relative time", () => {
   it("renders a compact value with the full relative time as its accessible name", () => {
     const relativeTimeValue = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();

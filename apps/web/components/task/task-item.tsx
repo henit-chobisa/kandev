@@ -37,6 +37,8 @@ import {
 import { TaskItemTrailing, type DiffStats } from "./task-item-trailing";
 import { TaskStateIcon } from "./task-state-icon";
 import { useIsTitleTruncated } from "@/hooks/use-is-title-truncated";
+import { classifyTask } from "./task-classify";
+import { TaskItemStepTrack, type StepTrackStep } from "./task-item-step-track";
 
 type TaskItemProps = {
   title: string;
@@ -96,6 +98,8 @@ type TaskItemProps = {
   isSubTask?: boolean;
   /** Whether the task is currently on the final ordered step of its workflow. */
   isOnLastWorkflowStep?: boolean;
+  /** The task's workflow steps in order; drives the step track on active rows. */
+  workflowSteps?: StepTrackStep[];
   /**
    * Nesting depth in the sidebar tree (0 = root). Drives left indentation so
    * arbitrarily deep subtask trees read as a hierarchy. Falls back to
@@ -173,12 +177,14 @@ function taskItemRowClassName(
   isRoot: boolean,
   hasDetails: boolean,
 ): string {
+  // The selected row is a card; unselected rows keep a clear border of the
+  // same width so selecting a row never shifts its content.
   const rowSurfaceClass = isSelected
-    ? "bg-primary/15 hover:bg-primary/20"
-    : "bg-transparent hover:bg-foreground/[0.05]";
+    ? "border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+    : "border-transparent bg-transparent hover:bg-foreground/[0.05]";
 
   return cn(
-    "group relative mx-2 my-0.5 flex w-[calc(100%-1rem)] gap-2 rounded-md py-2 pr-2 text-left text-sm outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-ring",
+    "group relative mx-2 my-0.5 flex w-[calc(100%-1rem)] gap-2 rounded-[8px] border py-2 pr-2 text-left text-sm outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-ring",
     hasDetails ? "items-start" : "items-center",
     "transition-colors duration-75",
     rowSurfaceClass,
@@ -251,6 +257,9 @@ type TaskItemContentProps = {
   comparisonUnavailable?: boolean;
   resolvedTaskRow: ResolvedTaskRowPresentation;
   relativeTime?: string;
+  diffStats?: DiffStats;
+  menuOpen: boolean;
+  stepTrackSteps?: StepTrackStep[];
 };
 
 function TaskItemContent({
@@ -278,6 +287,9 @@ function TaskItemContent({
   comparisonUnavailable,
   resolvedTaskRow,
   relativeTime,
+  diffStats,
+  menuOpen,
+  stepTrackSteps,
 }: TaskItemContentProps) {
   const { t } = useTranslation();
   return (
@@ -336,6 +348,15 @@ function TaskItemContent({
           showRelativeTime={resolvedTaskRow.showRelativeTime}
           showRepository={resolvedTaskRow.showRepository}
           showPullRequestNumber={resolvedTaskRow.showPullRequestNumber}
+          diffStats={diffStatsInMeta(resolvedTaskRow) ? diffStats : undefined}
+          menuOpen={menuOpen}
+        />
+      )}
+      {stepTrackSteps && (
+        <TaskItemStepTrack
+          steps={stepTrackSteps}
+          currentStepId={workflowStepId}
+          primarySessionId={primarySessionId}
         />
       )}
     </div>
@@ -375,8 +396,23 @@ function TaskItemActions({
       relativeTime={relativeTime}
       taskId={taskId}
       prInfo={prInfo}
+      diffStatsInMeta={diffStatsInMeta(resolvedTaskRow)}
     />
   );
+}
+
+/** With row details on, git changes sit on the meta line instead of trailing. */
+function diffStatsInMeta(resolvedTaskRow: ResolvedTaskRowPresentation): boolean {
+  return resolvedTaskRow.detailsEnabled && resolvedTaskRow.trailing === "git_changes";
+}
+
+/** The step track shows only while the task's agent session is active. */
+function activeStepTrackSteps(
+  sessionState: TaskItemProps["sessionState"],
+  state: TaskItemProps["state"],
+  workflowSteps: StepTrackStep[] | undefined,
+): StepTrackStep[] | undefined {
+  return classifyTask(sessionState, state) === "in_progress" ? workflowSteps : undefined;
 }
 
 // eslint-disable-next-line max-lines-per-function
@@ -432,6 +468,7 @@ export const TaskItem = memo(function TaskItem({
   quotaWait,
   waitReason,
   isOnLastWorkflowStep = false,
+  workflowSteps,
   taskRowPresentation,
 }: TaskItemProps) {
   const effectiveMenuOpen = menuOpen || isDeleting === true;
@@ -441,6 +478,7 @@ export const TaskItem = memo(function TaskItem({
   const taskColor = useTaskColor(taskId);
   const manualColor = manualTaskColorPresentation(taskColor);
   const indent = computeRowIndent(resolveRowDepth(depth, isSubTask));
+  const stepTrackSteps = activeStepTrackSteps(sessionState, state, workflowSteps);
 
   return (
     <div
@@ -509,6 +547,9 @@ export const TaskItem = memo(function TaskItem({
         comparisonUnavailable={comparisonUnavailable}
         resolvedTaskRow={resolvedTaskRow}
         relativeTime={relativeTime}
+        diffStats={diffStats}
+        menuOpen={effectiveMenuOpen}
+        stepTrackSteps={stepTrackSteps}
       />
       <TaskItemActions
         archiveConfirmation={archiveConfirmation}

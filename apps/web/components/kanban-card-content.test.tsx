@@ -103,14 +103,12 @@ describe("KanbanCardBody — priority indicator", () => {
 });
 
 describe("Kanban task status motion", () => {
-  it("animates the fallback running status on an HTML wrapper", () => {
+  it("draws the fallback running status with the shared running icon", () => {
     const { container } = render(<>{renderTaskStatusIcon(TASK, true, false, false)}</>);
-    const animated = container.querySelector(".animate-spin");
+    const icon = container.querySelector("[data-running-icon]");
 
-    expect(animated?.tagName).toBe("SPAN");
-    const svg = animated?.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.classList.contains("animate-spin")).toBe(false);
+    expect(icon?.querySelector(".running-icon-core")).not.toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
   });
 });
 

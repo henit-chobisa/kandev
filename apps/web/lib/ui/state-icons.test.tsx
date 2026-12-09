@@ -1,14 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isValidElement, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { TooltipProvider } from "@kandev/ui/tooltip";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { RunningIcon } from "@/components/running-icon";
 import {
   IconCheck,
   IconCircleCheck,
   IconCircleFilled,
-  IconLoader,
-  IconLoader2,
   IconMessageQuestion,
   IconShieldQuestion,
   IconX,
@@ -21,15 +19,11 @@ import {
 } from "./state-icons";
 import { WaitingReasonTaskIcon } from "./waiting-reason";
 
-const WILL_CHANGE_TRANSFORM = "will-change-transform";
 const SPIN_CLASS = "animate-spin";
-const SPIN_SELECTOR = `.${SPIN_CLASS}`;
+const RUNNING_SELECTOR = "[data-running-icon]";
 
 function iconType(node: ReactNode) {
   if (!isValidElement(node)) throw new Error("Expected React element");
-  if (node.type === CompositorSpin) {
-    return iconType((node.props as { children: ReactNode }).children);
-  }
   return node.type;
 }
 
@@ -39,47 +33,15 @@ function iconClassName(node: ReactNode): string {
 }
 
 describe("getTaskStateIcon", () => {
-  it("uses a compositor transform animation when Web Animations are available", () => {
-    const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
-    const animate = vi.fn(() => ({ cancel: vi.fn() }) as unknown as Animation);
-    Object.defineProperty(HTMLElement.prototype, "animate", {
-      configurable: true,
-      value: animate,
-    });
-
-    try {
-      const { container } = render(
-        <TooltipProvider>{getTaskStateIcon("IN_PROGRESS")}</TooltipProvider>,
-      );
-      const wrapper = container.querySelector(SPIN_SELECTOR) as HTMLElement;
-
-      expect(wrapper.style.animation).toBe("none");
-      expect(animate).toHaveBeenCalledWith(
-        [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }],
-        expect.objectContaining({ duration: 1_000, easing: "linear", iterations: Infinity }),
-      );
-    } finally {
-      if (originalAnimate) {
-        Object.defineProperty(HTMLElement.prototype, "animate", originalAnimate);
-      } else {
-        Reflect.deleteProperty(HTMLElement.prototype, "animate");
-      }
-    }
-  });
-});
-
-describe("getTaskStateIcon", () => {
-  it("animates an HTML wrapper while keeping the status SVG static", () => {
+  it("draws the shared fading running icon for an in-progress task", () => {
     const { container } = render(
       <TooltipProvider>{getTaskStateIcon("IN_PROGRESS")}</TooltipProvider>,
     );
-    const animated = container.querySelector(SPIN_SELECTOR);
+    const icon = container.querySelector(RUNNING_SELECTOR);
 
-    expect(animated?.tagName).toBe("SPAN");
-    expect(animated?.classList.contains(WILL_CHANGE_TRANSFORM)).toBe(true);
-    const svg = animated?.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.classList.contains(SPIN_CLASS)).toBe(false);
+    expect(icon?.tagName.toLowerCase()).toBe("svg");
+    expect(icon?.querySelector(".running-icon-core")).not.toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
   });
 
   it("uses the question icon for waiting-for-input task state", () => {
@@ -123,7 +85,7 @@ describe("getTaskStateIcon", () => {
           foregroundActivity: "generating",
         }),
       ),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
     expect(
       iconType(
         getTaskStateIcon("WAITING_FOR_INPUT", undefined, {
@@ -131,7 +93,7 @@ describe("getTaskStateIcon", () => {
           foregroundActivity: "background",
         }),
       ),
-    ).toBe(IconLoader);
+    ).toBe(RunningIcon);
   });
 });
 
@@ -220,7 +182,7 @@ describe("getTaskStateIcon — waiting-for-input variants", () => {
       iconType(
         getTaskStateIcon("WAITING_FOR_INPUT", undefined, { foregroundActivity: "generating" }),
       ),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
   });
 
   it("lets background activity win over a coarse waiting state without pending input", () => {
@@ -228,25 +190,26 @@ describe("getTaskStateIcon — waiting-for-input variants", () => {
       iconType(
         getTaskStateIcon("WAITING_FOR_INPUT", undefined, { foregroundActivity: "background" }),
       ),
-    ).toBe(IconLoader);
+    ).toBe(RunningIcon);
   });
 });
 
 describe("getTaskStateIcon — task-level activity tri-state", () => {
-  //  (a) generating → the established running spinner (IconLoader2)
-  //  (b) background → a distinct spinner (IconLoader), NEVER the done check
+  //  (a) generating → the shared running icon, blue
+  //  (b) background → the shared running icon, violet; NEVER the done check
   //  (c) done       → the coarse check (IconCheck)
   it("(a) generating shows the running spinner even when the coarse state is done", () => {
     // Most-active-wins: a generating session outranks a finished primary that
     // would otherwise render the done check.
     expect(
       iconType(getTaskStateIcon("COMPLETED", undefined, { foregroundActivity: "generating" })),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
   });
 
   it("(b) background shows a working spinner — never the done check — over a done coarse state", () => {
     const bg = getTaskStateIcon("COMPLETED", undefined, { foregroundActivity: "background" });
-    expect(iconType(bg)).toBe(IconLoader);
+    expect(iconType(bg)).toBe(RunningIcon);
+    expect(iconClassName(bg)).toContain("text-violet-500");
     expect(iconType(bg)).not.toBe(IconCheck);
   });
 
@@ -266,16 +229,15 @@ describe("getTaskStateIcon — task-level activity tri-state", () => {
     // aggregate can only ever soften to working, never harden to done.
     const missingUndefined = getTaskStateIcon("IN_PROGRESS", undefined);
     const missingNull = getTaskStateIcon("IN_PROGRESS", undefined, { foregroundActivity: null });
-    expect(iconType(missingUndefined)).toBe(IconLoader2);
+    expect(iconType(missingUndefined)).toBe(RunningIcon);
     expect(iconType(missingUndefined)).not.toBe(IconCheck);
-    expect(iconType(missingNull)).toBe(IconLoader2);
+    expect(iconType(missingNull)).toBe(RunningIcon);
     expect(iconType(missingNull)).not.toBe(IconCheck);
   });
 
-  it("distinguishes background from BOTH generating and done by icon SHAPE, not hue alone", () => {
-    // Icon TYPE (glyph) differs for all three, so the reading survives a
-    // grayscale/desaturated scan for color-vision-deficient operators
-    // The affordance remains distinguishable without color.
+  it("draws generating and background with the shared running icon, apart from done by SHAPE", () => {
+    // Every running state uses the one fading RunningIcon; generating and
+    // background differ by hue (next test). Done stays a different glyph.
     const generating = iconType(
       getTaskStateIcon("IN_PROGRESS", undefined, { foregroundActivity: "generating" }),
     );
@@ -283,9 +245,9 @@ describe("getTaskStateIcon — task-level activity tri-state", () => {
       getTaskStateIcon("IN_PROGRESS", undefined, { foregroundActivity: "background" }),
     );
     const done = iconType(getTaskStateIcon("COMPLETED", undefined, { foregroundActivity: null }));
-    expect(background).not.toBe(generating);
-    expect(background).not.toBe(done);
-    expect(generating).not.toBe(done);
+    expect(background).toBe(RunningIcon);
+    expect(generating).toBe(RunningIcon);
+    expect(done).not.toBe(RunningIcon);
   });
 
   it("also separates background from generating and done by HUE on the compact surfaces", () => {
@@ -340,7 +302,7 @@ describe("getTaskStateIcon — status markers", () => {
           interrupted: true,
         }),
       ),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
     expect(
       iconType(
         getTaskStateIcon("REVIEW", undefined, {
@@ -348,7 +310,7 @@ describe("getTaskStateIcon — status markers", () => {
           interrupted: true,
         }),
       ),
-    ).toBe(IconLoader);
+    ).toBe(RunningIcon);
     expect(
       iconType(
         getTaskStateIcon("REVIEW", undefined, { hasPendingClarification: true, interrupted: true }),
@@ -393,7 +355,7 @@ describe("getTaskStateIcon — status markers", () => {
           autoStartFailed: true,
         }),
       ),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
     expect(
       iconType(
         getTaskStateIcon("REVIEW", undefined, {
@@ -434,33 +396,22 @@ describe("getSessionStateIcon — fine-grained busy tri-state", () => {
     );
   });
 
-  it("animates a STARTING session on an HTML wrapper", () => {
+  it("draws a STARTING session with the shared running icon", () => {
     const { container } = render(<>{getSessionStateIcon("STARTING")}</>);
-    const animated = container.querySelector(SPIN_SELECTOR);
-
-    expect(animated?.tagName).toBe("SPAN");
-    expect(animated?.classList.contains(WILL_CHANGE_TRANSFORM)).toBe(true);
-    const svg = animated?.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.classList.contains(SPIN_CLASS)).toBe(false);
+    expect(container.querySelector(RUNNING_SELECTOR)).not.toBeNull();
   });
 
   it("(b) shows a working spinner — never the done checkmark — while background work runs", () => {
     const b = getSessionStateIcon("WAITING_FOR_INPUT", undefined, {
       foregroundActivity: "background",
     });
-    expect(iconType(b)).toBe(IconLoader2);
+    expect(iconType(b)).toBe(RunningIcon);
     expect(iconType(b)).not.toBe(IconCircleCheck);
     const { container } = render(<>{b}</>);
-    const animated = container.querySelector(SPIN_SELECTOR);
-    expect(animated).not.toBeNull();
-    expect(animated?.tagName).toBe("SPAN");
-    const svg = animated?.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.classList.contains(SPIN_CLASS)).toBe(false);
+    expect(container.querySelector(RUNNING_SELECTOR)).not.toBeNull();
   });
 
-  it("(b) shares (a)'s hue while shape and motion distinguish them", () => {
+  it("(b) shares (a)'s hue for session-level activity", () => {
     const a = iconClassName(
       getSessionStateIcon("RUNNING", undefined, { foregroundActivity: "generating" }),
     );
@@ -479,12 +430,9 @@ describe("getSessionStateIcon — fine-grained busy tri-state", () => {
     ).toBe(IconCircleCheck);
   });
 
-  it("distinguishes background-running from BOTH generating and done by icon SHAPE, not hue alone", () => {
-    // the three affordances must be separable in a
-    // grayscale/desaturated scan. Asserting the icon *component* (shape) differs
-    // — independent of className/hue — guarantees the distinction survives for
-    // color-vision-deficient operators. This locks getSessionStateIcon as the
-    // single source every session surface calls for all three states.
+  it("keeps background, generating and done sessions apart by icon SHAPE", () => {
+    // getSessionStateIcon is the single source every session surface calls:
+    // background is the shared RunningIcon, generating the static dot, done its own glyph.
     const generating = iconType(
       getSessionStateIcon("RUNNING", undefined, { foregroundActivity: "generating" }),
     );
@@ -492,8 +440,9 @@ describe("getSessionStateIcon — fine-grained busy tri-state", () => {
       getSessionStateIcon("RUNNING", undefined, { foregroundActivity: "background" }),
     );
     const done = iconType(getSessionStateIcon("COMPLETED"));
-    expect(background).not.toBe(generating);
-    expect(background).not.toBe(done);
+    expect(background).toBe(RunningIcon);
+    expect(generating).not.toBe(RunningIcon);
+    expect(done).not.toBe(RunningIcon);
     expect(generating).not.toBe(done);
   });
 });
@@ -557,7 +506,7 @@ describe("getSessionStateIcon — waiting-for-input variants", () => {
           hasPendingPermission: true,
         }),
       ),
-    ).toBe(IconLoader2);
+    ).toBe(RunningIcon);
     expect(
       iconType(
         getSessionStateIcon("COMPLETED", undefined, {

@@ -222,10 +222,8 @@ describe("SessionTimelineEntry — office (multi-agent)", () => {
     );
     expect(screen.getByText(/working/)).toBeTruthy();
     const spinner = screen.getByTestId("session-state-running");
-    expect(spinner.tagName).toBe("SPAN");
-    const spinnerSvg = spinner.querySelector("svg");
-    expect(spinnerSvg).not.toBeNull();
-    expect(spinnerSvg?.classList.contains("animate-spin")).toBe(false);
+    expect(spinner.hasAttribute("data-running-icon")).toBe(true);
+    expect(spinner.querySelector(".running-icon-core")).not.toBeNull();
     // Embed visible because expanded by default while live.
     expect(screen.getByTestId(EMBED_TID)).toBeTruthy();
   });

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { IconChevronDown, IconLoader2 } from "@tabler/icons-react";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { IconChevronDown } from "@tabler/icons-react";
+import { RunningIcon } from "@/components/running-icon";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@kandev/ui/collapsible";
 import { useSessionMessages } from "@/hooks/domains/session/use-session-messages";
 import { MessageRenderer } from "@/components/task/chat/message-renderer";
@@ -74,9 +74,7 @@ export function AgentTurnPanel({
     <Collapsible open={open} onOpenChange={setOpen} className="mt-2">
       <CollapsibleTrigger className="flex items-center gap-2 w-full py-1 text-xs text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
         {isLive ? (
-          <CompositorSpin className="h-3 w-3 text-primary shrink-0">
-            <IconLoader2 className="size-full" />
-          </CompositorSpin>
+          <RunningIcon className="h-3 w-3 text-primary shrink-0" />
         ) : (
           <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40 shrink-0" />
         )}

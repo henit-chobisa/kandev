@@ -23,11 +23,10 @@ const RUNNING_PHASE = "running";
 const YELLOW_SPINNER_CLASS = "text-yellow-500";
 const VIOLET_SPINNER_CLASS = "text-violet-500";
 const PREPARING_SPINNER_CLASS = "text-muted-foreground/40";
-const SPIN_CLASS = "animate-spin";
-const SLOW_SPIN_CLASS = "[animation-duration:2s]";
 const TASK_ACTIONS_LABEL = "Task actions";
 const PR_ICON_TEST_ID = "pr-task-icon-t1";
 const MR_ICON_TEST_ID = "mr-task-icon-t1";
+const RUNNING_ICON_ATTR = "data-running-icon";
 
 afterEach(() => cleanup());
 
@@ -112,8 +111,7 @@ function expectPreparingSpinner(): void {
   const icon = screen.getByTestId(RUNNING_ICON_TEST_ID);
   expect(icon.getAttribute(DATA_LOADING_PHASE)).toBe(PREPARING_PHASE);
   expect(icon.classList.contains(PREPARING_SPINNER_CLASS)).toBe(true);
-  expect(icon.classList.contains(SPIN_CLASS)).toBe(true);
-  expect(icon.classList.contains(SLOW_SPIN_CLASS)).toBe(true);
+  expect(icon.hasAttribute(RUNNING_ICON_ATTR)).toBe(true);
 }
 
 describe("TaskItem status icon states", () => {
@@ -212,7 +210,7 @@ describe("TaskItem status icon fallbacks", () => {
     const icon = screen.getByTestId(RUNNING_ICON_TEST_ID);
     expect(icon.getAttribute(DATA_LOADING_PHASE)).toBe(RUNNING_PHASE);
     expect(icon.classList.contains(YELLOW_SPINNER_CLASS)).toBe(true);
-    expect(icon.classList.contains(SPIN_CLASS)).toBe(true);
+    expect(icon.hasAttribute(RUNNING_ICON_ATTR)).toBe(true);
   });
 
   it("does not show preparing spinner for a review task whose session transiently hits STARTING", () => {
@@ -228,7 +226,7 @@ describe("TaskItem status icon fallbacks", () => {
     const icon = screen.getByTestId(RUNNING_ICON_TEST_ID);
     expect(icon.getAttribute(DATA_LOADING_PHASE)).toBe(RUNNING_PHASE);
     expect(icon.classList.contains(YELLOW_SPINNER_CLASS)).toBe(true);
-    expect(icon.classList.contains(SPIN_CLASS)).toBe(true);
+    expect(icon.hasAttribute(RUNNING_ICON_ATTR)).toBe(true);
     expect(icon.classList.contains(PREPARING_SPINNER_CLASS)).toBe(false);
   });
 
@@ -392,7 +390,7 @@ describe("TaskItem background-running indicator", () => {
 
     const icon = screen.getByTestId(BACKGROUND_ICON_TEST_ID);
     expect(icon.classList.contains(VIOLET_SPINNER_CLASS)).toBe(true);
-    expect(icon.classList.contains(SPIN_CLASS)).toBe(true);
+    expect(icon.hasAttribute(RUNNING_ICON_ATTR)).toBe(true);
     expect(icon.parentElement?.getAttribute("tabindex")).toBe("0");
     expect(icon.parentElement?.classList.contains("focus-visible:ring-2")).toBe(true);
     expect(screen.getByLabelText("Background work is running")).not.toBeNull();

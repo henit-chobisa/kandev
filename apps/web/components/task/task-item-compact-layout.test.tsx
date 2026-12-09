@@ -40,10 +40,7 @@ describe("TaskItem compact layout", () => {
     );
 
     const spinner = screen.getByTestId("task-state-running");
-    expect(spinner.tagName).toBe("SPAN");
-    expect(spinner.classList.contains("animate-spin")).toBe(true);
-    const spinnerSvg = spinner.querySelector("svg");
-    expect(spinnerSvg).not.toBeNull();
-    expect(spinnerSvg?.classList.contains("animate-spin")).toBe(false);
+    expect(spinner.hasAttribute("data-running-icon")).toBe(true);
+    expect(spinner.querySelector(".running-icon-core")).not.toBeNull();
   });
 });

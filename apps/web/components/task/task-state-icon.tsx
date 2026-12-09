@@ -6,7 +6,7 @@ import {
   IconProgressCheck,
   IconShieldQuestion,
 } from "@tabler/icons-react";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { RunningIcon } from "@/components/running-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import type { ForegroundActivity, TaskSessionState, TaskState } from "@/lib/types/http";
@@ -77,17 +77,14 @@ function withAccessibleLabel(node: ReactNode, label?: string) {
 function BackgroundWorkTaskIcon({ showTooltip = true }: { showTooltip?: boolean }) {
   const { t } = useTranslation();
   const spinner = (
-    <CompositorSpin
-      aria-hidden="true"
+    <RunningIcon
       data-testid="task-state-background-running"
       className={
         showTooltip
           ? "h-3.5 w-3.5 shrink-0 text-violet-500"
           : "mt-[1px] h-3.5 w-3.5 shrink-0 text-violet-500"
       }
-    >
-      <IconCircleDashed className="size-full" />
-    </CompositorSpin>
+    />
   );
   if (!showTooltip) return spinner;
   return (
@@ -113,16 +110,7 @@ function TaskRunningIcon({
   phase: "running" | "preparing";
   className: string;
 }) {
-  return (
-    <CompositorSpin
-      aria-hidden="true"
-      data-testid="task-state-running"
-      data-loading-phase={phase}
-      className={className}
-    >
-      <IconCircleDashed className="size-full" />
-    </CompositorSpin>
-  );
+  return <RunningIcon data-testid="task-state-running" phase={phase} className={className} />;
 }
 
 function TaskReviewIcon({
@@ -162,14 +150,11 @@ function TaskReadyIcon({ accessibleLabel }: Pick<TaskStateIconProps, "accessible
 
 function PendingRemovalTaskIcon() {
   return (
-    <CompositorSpin
-      aria-hidden="true"
+    <RunningIcon
       data-testid="task-state-removal-pending"
       data-legacy-testid="task-state-archive-pending"
       className="mt-[1px] h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
-    >
-      <IconCircleDashed className="size-full" />
-    </CompositorSpin>
+    />
   );
 }
 
@@ -324,7 +309,7 @@ function TaskSessionStateIcon({
     return withAccessibleLabel(
       <TaskRunningIcon
         phase="preparing"
-        className="mt-[1px] h-3.5 w-3.5 shrink-0 text-muted-foreground/40 [animation-duration:2s]"
+        className="mt-[1px] h-3.5 w-3.5 shrink-0 text-muted-foreground/40"
       />,
       accessibleLabel,
     );

@@ -56,7 +56,7 @@ export async function expectCompositorMotionPaused(target: Locator) {
 export async function expectReducedStatusMotion(page: import("@playwright/test").Page) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const targets = page.locator(
-    ".spinner-grid-cube, [data-compositor-spin], [data-compositor-pulse]",
+    ".spinner-grid-cube, [data-running-icon] .running-icon-core, [data-compositor-pulse]",
   );
   await expect.poll(() => targets.count()).toBeGreaterThan(0);
   await expect

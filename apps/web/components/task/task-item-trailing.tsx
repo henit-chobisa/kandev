@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export type DiffStats = { additions: number; deletions: number };
 
-function hasDiffStats(diffStats?: DiffStats): diffStats is DiffStats {
+export function hasDiffStats(diffStats?: DiffStats): diffStats is DiffStats {
   return Boolean(diffStats?.additions || diffStats?.deletions);
 }
 
@@ -28,6 +28,62 @@ function DiffStatsRight({ diffStats, menuOpen }: { diffStats: DiffStats; menuOpe
   );
 }
 
+/**
+ * Diff counts on the row's meta line, pushed to its right edge. The task menu
+ * overlays this spot on hover, so the counts fade out while it shows.
+ */
+export function DiffStatsMeta({
+  diffStats,
+  menuOpen,
+}: {
+  diffStats?: DiffStats;
+  menuOpen: boolean;
+}) {
+  if (!hasDiffStats(diffStats)) return null;
+  return (
+    <span
+      data-testid="sidebar-task-diff-stats"
+      className={cn(
+        "mobile-task-diff-stats ml-auto shrink-0 pl-1 tabular-nums transition-opacity duration-100",
+        menuOpen ? "opacity-0" : "[@media(hover:hover)]:group-hover:opacity-0",
+      )}
+    >
+      {diffStats.additions > 0 && <span className="text-[#2f7a3d]">+{diffStats.additions}</span>}
+      {diffStats.additions > 0 && diffStats.deletions > 0 && " "}
+      {diffStats.deletions > 0 && <span className="text-[#c2413a]">-{diffStats.deletions}</span>}
+    </span>
+  );
+}
+
+/**
+ * With the diff counts on the meta line, the menu floats over the row's right
+ * edge so the title keeps the full row width. Without counts it also shows on
+ * row focus, like the trailing slot it replaces.
+ */
+function MetaActionsOverlay({
+  menuOpen,
+  effectiveMenuOpen,
+  rowFocus,
+}: {
+  menuOpen: boolean;
+  effectiveMenuOpen: boolean;
+  rowFocus: boolean;
+}) {
+  return (
+    <div
+      data-testid="sidebar-task-actions-overlay"
+      className="mobile-task-actions-overlay absolute right-1.5 top-[22px] z-10 flex items-center"
+    >
+      <TaskMenuButton
+        visible={effectiveMenuOpen}
+        expanded={menuOpen}
+        rowFocus={rowFocus}
+        alwaysVisibleOnTouch
+      />
+    </div>
+  );
+}
+
 export function TaskItemTrailing({
   trailing,
   diffStats,
@@ -36,6 +92,7 @@ export function TaskItemTrailing({
   relativeTime,
   taskId,
   prInfo,
+  diffStatsInMeta = false,
 }: {
   trailing: SidebarTaskRowTrailing;
   diffStats?: DiffStats;
@@ -44,9 +101,24 @@ export function TaskItemTrailing({
   relativeTime?: string;
   taskId?: string;
   prInfo?: { number: number; state: string; aggregateState?: string };
+  /**
+   * The meta line already shows the diff counts. The menu then floats over
+   * the row's right edge so the title keeps the full row width.
+   */
+  diffStatsInMeta?: boolean;
 }) {
   const compactRelativeTime = formatSidebarElapsedTime(relativeTime ?? "");
   const accessibleRelativeTime = formatRelativeTime(relativeTime ?? "");
+
+  if (trailing === "git_changes" && diffStatsInMeta) {
+    return (
+      <MetaActionsOverlay
+        menuOpen={menuOpen}
+        effectiveMenuOpen={effectiveMenuOpen}
+        rowFocus={!hasDiffStats(diffStats)}
+      />
+    );
+  }
 
   if (trailing === "git_changes" && hasDiffStats(diffStats)) {
     return (

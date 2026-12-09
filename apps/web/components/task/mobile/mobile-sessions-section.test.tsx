@@ -230,19 +230,14 @@ describe("MobileSessionsPicker activity precedence", () => {
     const svgClass = (el: HTMLElement) => el.querySelector("svg")?.getAttribute("class") ?? "";
 
     // background-running: the shared spinner, in motion, and a label that says so.
-    expect(svgClass(bg)).toContain("tabler-icon-loader-2");
-    const spinner = bg.querySelector(".animate-spin");
-    expect(spinner).not.toBeNull();
-    expect(spinner?.tagName).toBe("SPAN");
-    const spinnerSvg = spinner?.querySelector("svg");
-    expect(spinnerSvg).not.toBeNull();
-    expect(spinnerSvg?.classList.contains("animate-spin")).toBe(false);
+    const spinner = bg.querySelector("[data-running-icon]");
+    expect(spinner?.querySelector(".running-icon-core")).not.toBeNull();
     expect(bg.textContent).toMatch(/background/i);
 
     // Distinct from generating: a static solid dot, no spin — a different SHAPE,
     // so the two read apart even desaturated.
     expect(svgClass(gen)).toContain("tabler-icon-circle-filled");
-    expect(svgClass(gen)).not.toContain("animate-spin");
+    expect(gen.querySelector("[data-running-icon]")).toBeNull();
     expect(svgClass(bg)).not.toContain("tabler-icon-circle-filled");
 
     // Never a done check: distinct from a finished session, which shows the check.
@@ -300,7 +295,6 @@ describe("MobileSessionsPicker activity precedence", () => {
   });
 });
 
-const BACKGROUND_SPINNER_CLASS = "tabler-icon-loader-2";
 
 describe("MobileSessionsPicker parked-on-background-work (AC-51/52)", () => {
   it("renders parked-on-background-work identically to a live background substate", () => {
@@ -318,8 +312,8 @@ describe("MobileSessionsPicker parked-on-background-work (AC-51/52)", () => {
     fireEvent.click(screen.getByTestId(PILL_TESTID));
 
     const state = screen.getByTestId(SESSION_BG_STATE_TESTID);
-    expect(state.querySelector("svg")?.getAttribute("class")).toContain(BACKGROUND_SPINNER_CLASS);
-    expect(state.querySelector(".animate-spin")).not.toBeNull();
+    expect(state.querySelector("svg")?.hasAttribute("data-running-icon")).toBe(true);
+    expect(state.querySelector("[data-running-icon]")).not.toBeNull();
     expect(state.textContent).toMatch(/background/i);
   });
 

@@ -14,6 +14,7 @@ import {
   SIDEBAR_TASK_ROW_DETAIL_KEYS,
   type SidebarTaskRowDetail,
 } from "@/lib/state/slices/ui/sidebar-task-row-presentation";
+import { DiffStatsMeta, hasDiffStats, type DiffStats } from "./task-item-trailing";
 
 /** Debug-overlay-only poll-mode legend. Labels resolve through `t()` so the
  * pseudo-locale stays complete; the row itself is gated behind `isDebugUI()`. */
@@ -185,6 +186,7 @@ function hasStatsToRender({
   queuedCount,
   wipQueue,
   launchQueue,
+  diffStats,
 }: {
   hasRelativeTime: boolean;
   hasRepository: boolean;
@@ -193,6 +195,7 @@ function hasStatsToRender({
   queuedCount?: number;
   wipQueue?: WipQueueStatus;
   launchQueue?: TaskStatusSummaryLaunchQueue | null;
+  diffStats?: DiffStats;
 }): boolean {
   return Boolean(
     hasRelativeTime ||
@@ -201,14 +204,15 @@ function hasStatsToRender({
     pollMode ||
     queuedCount ||
     wipQueue ||
-    launchQueue,
+    launchQueue ||
+    hasDiffStats(diffStats),
   );
 }
 
 /**
  * The sidebar row's metadata line: relative last-update time, repository, PR number,
- * queued-prompt mail badge, WIP queue icon, and (debug UI only) the session
- * poll-mode letter.
+ * queued-prompt mail badge, WIP queue icon, (debug UI only) the session
+ * poll-mode letter, and the git diff counts pushed to the right edge.
  */
 export function TaskItemStatsRow({
   updatedAt,
@@ -222,6 +226,8 @@ export function TaskItemStatsRow({
   showRelativeTime = true,
   showRepository = true,
   showPullRequestNumber = true,
+  diffStats,
+  menuOpen = false,
 }: {
   updatedAt?: string;
   /** Repository the task belongs to; already resolved to a slug or name. */
@@ -235,6 +241,9 @@ export function TaskItemStatsRow({
   showRelativeTime?: boolean;
   showRepository?: boolean;
   showPullRequestNumber?: boolean;
+  /** Git diff counts; set only when the row's trailing setting is git changes. */
+  diffStats?: DiffStats;
+  menuOpen?: boolean;
 }) {
   const pollMode = useAppStore((s) =>
     isDebugUI() && primarySessionId
@@ -254,6 +263,7 @@ export function TaskItemStatsRow({
       queuedCount,
       wipQueue,
       launchQueue,
+      diffStats,
     })
   ) {
     return null;
@@ -280,6 +290,7 @@ export function TaskItemStatsRow({
         pollMode={pollMode}
         config={pollMode ? POLL_MODE_CONFIG[pollMode] : null}
       />
+      <DiffStatsMeta diffStats={diffStats} menuOpen={menuOpen} />
     </span>
   );
 }

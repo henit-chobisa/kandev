@@ -15,7 +15,6 @@ const DATA_LOADING_PHASE = "data-loading-phase";
 const RUNNING_PHASE = "running";
 const YELLOW_SPINNER_CLASS = "text-yellow-500";
 const VIOLET_SPINNER_CLASS = "text-violet-500";
-const SPIN_CLASS = "animate-spin";
 
 afterEach(() => cleanup());
 
@@ -46,7 +45,7 @@ describe("TaskItem parked-on-background-work indicator", () => {
 
     const icon = screen.getByTestId(BACKGROUND_ICON_TEST_ID);
     expect(icon.classList.contains(VIOLET_SPINNER_CLASS)).toBe(true);
-    expect(icon.classList.contains(SPIN_CLASS)).toBe(true);
+    expect(icon.hasAttribute("data-running-icon")).toBe(true);
     expect(screen.getByLabelText("Background work is running")).not.toBeNull();
     expect(screen.queryByTestId(TURN_FINISHED_ICON_TEST_ID)).toBeNull();
   });

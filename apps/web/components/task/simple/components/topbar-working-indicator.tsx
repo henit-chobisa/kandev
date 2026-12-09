@@ -1,7 +1,6 @@
 "use client";
 
-import { IconLoader2 } from "@tabler/icons-react";
-import { CompositorSpin } from "@kandev/ui/compositor-spin";
+import { RunningIcon } from "@/components/running-icon";
 import { useChatMotion } from "@/hooks/use-chat-motion";
 import { useAppStore } from "@/components/state-provider";
 import { selectLiveSessionForTask } from "@/lib/state/slices/session/selectors";
@@ -41,9 +40,7 @@ export function TopbarWorkingIndicator({ taskId }: TopbarWorkingIndicatorProps) 
       aria-label={t("task:scrollToActiveSession")}
       data-testid="topbar-working-indicator"
     >
-      <CompositorSpin className="h-3.5 w-3.5">
-        <IconLoader2 className="size-full" />
-      </CompositorSpin>
+      <RunningIcon className="h-3.5 w-3.5" />
       <span data-testid="topbar-working-active">{t("task:working3")}</span>
     </button>
   );

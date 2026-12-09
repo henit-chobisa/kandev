@@ -89,11 +89,11 @@ test.describe("Sidebar spinner clears when a session settles", () => {
     await expect
       .poll(async () =>
         runningStatus.evaluate((element) => ({
-          tagName: element.tagName,
-          svgAnimated: element.querySelector("svg")?.classList.contains("animate-spin") ?? false,
+          runningIcon: element.hasAttribute("data-running-icon"),
+          fadingCore: element.querySelector(".running-icon-core") !== null,
         })),
       )
-      .toEqual({ tagName: "SPAN", svgAnimated: false });
+      .toEqual({ runningIcon: true, fadingCore: true });
 
     await waitForSessionWaitingForInput(
       apiClient,

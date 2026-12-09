@@ -14,7 +14,8 @@ afterEach(() => {
 
 const STEPS: WorkflowStep[] = [{ id: "step-1", title: "In Progress", color: "#888" }];
 const ICON_CHECK = ".tabler-icon-check";
-const ICON_LOADER2 = ".tabler-icon-loader-2";
+const ICON_GENERATING = "[data-running-icon]:not(.text-violet-500)";
+const ICON_BACKGROUND = "[data-running-icon].text-violet-500";
 
 function makeTask(foregroundActivity?: ForegroundActivity | null): Task {
   return {
@@ -42,26 +43,26 @@ function renderSwimlane(foregroundActivity?: ForegroundActivity | null) {
 }
 
 describe("SwimlaneGraphContent — task-level background-running affordance", () => {
-  it("shows the background spinner (IconLoader) for a background-running task chip, not the done check", () => {
+  it("shows the violet background running icon for a background-running task chip, not the done check", () => {
     const { container } = renderSwimlane("background");
     // the swimlane task chip reflects the task-level
-    // aggregate — background-running (IconLoader), never a done check for a task
+    // aggregate — background-running (violet running icon), never a done check for a task
     // still doing background work, even when the coarse state is COMPLETED.
-    expect(container.querySelector(".tabler-icon-loader")).not.toBeNull();
+    expect(container.querySelector(ICON_BACKGROUND)).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 
-  it("shows the generating spinner (IconLoader2) when a session is generating", () => {
+  it("shows the generating running icon when a session is generating", () => {
     const { container } = renderSwimlane("generating");
-    expect(container.querySelector(ICON_LOADER2)).not.toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
   });
 
   it("falls through to the coarse done check when no session is active", () => {
     const { container } = renderSwimlane(null);
     expect(container.querySelector(ICON_CHECK)).not.toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 });
 
@@ -94,14 +95,14 @@ describe("SwimlaneGraphContent — waiting-for-input variants", () => {
     const { container } = renderWaiting("clarification");
     expect(container.querySelector(".tabler-icon-message-question")).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 
   it("shows the shield-question for a pending permission, distinct from done and running", () => {
     const { container } = renderWaiting("permission");
     expect(container.querySelector(".tabler-icon-shield-question")).not.toBeNull();
     expect(container.querySelector(ICON_CHECK)).toBeNull();
-    expect(container.querySelector(ICON_LOADER2)).toBeNull();
+    expect(container.querySelector(ICON_GENERATING)).toBeNull();
   });
 });
 
