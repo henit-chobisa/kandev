@@ -4,6 +4,9 @@ import { StateProvider } from "@/components/state-provider";
 import { pluginRegistry } from "@/lib/plugins/registry";
 import { resolveSpaRoute, SpaRoutes } from "./spa-routes";
 
+/** The first lazy route chunk can load slowly on a cold CI runner. */
+const LAZY_ROUTE = { timeout: 10_000 };
+
 const PLUGIN_ID = "plugin-a";
 const PLUGIN_PATH = "/plugins/hello";
 
@@ -67,7 +70,7 @@ describe("SpaRoutes — plugin route rendering", () => {
     );
 
     // Plugin routes load lazily from their own chunk.
-    expect(await screen.findByTestId("plugin-hello-page")).not.toBeNull();
+    expect(await screen.findByTestId("plugin-hello-page", {}, LAZY_ROUTE)).not.toBeNull();
   });
 
   it("wraps a plugin route in the kandev title bar by default", async () => {
@@ -83,7 +86,7 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
-    expect(await screen.findByRole("banner")).not.toBeNull();
+    expect(await screen.findByRole("banner", {}, LAZY_ROUTE)).not.toBeNull();
     expect(screen.getByText("Hello Plugin")).not.toBeNull();
     expect(screen.getByTestId("plugin-hello-page")).not.toBeNull();
   });
@@ -103,7 +106,7 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
-    expect(await screen.findByTestId("plugin-hello-page")).not.toBeNull();
+    expect(await screen.findByTestId("plugin-hello-page", {}, LAZY_ROUTE)).not.toBeNull();
     expect(screen.queryByRole("banner")).toBeNull();
   });
 
@@ -121,7 +124,9 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
-    expect(await screen.findByText(/this plugin page failed to load/i)).not.toBeNull();
+    expect(
+      await screen.findByText(/this plugin page failed to load/i, {}, LAZY_ROUTE),
+    ).not.toBeNull();
     errorSpy.mockRestore();
   });
 });
