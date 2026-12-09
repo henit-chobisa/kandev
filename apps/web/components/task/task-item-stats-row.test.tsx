@@ -8,7 +8,11 @@ vi.mock("@/components/state-provider", () => ({
     selector({ sessionPollMode: { bySessionId: {} } }),
 }));
 
-vi.mock("@/lib/config", () => ({ isDebugUI: () => false }));
+// task-item-trailing reads the rest of the config module at load.
+vi.mock("@/lib/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config")>()),
+  isDebugUI: () => false,
+}));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({

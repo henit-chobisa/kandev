@@ -14,6 +14,11 @@ const SKIP_TEST_ID = "workflow-move-skip-step-prompt";
 const INSTRUCTIONS_TEST_ID = "workflow-move-instructions";
 const SUBMIT_TEST_ID = "workflow-move-submit";
 
+// Production loads the prompt editor lazily; the tests use it eagerly.
+vi.mock(
+  "@/components/task-prompt-reference-editor-lazy",
+  () => import("@/components/task-prompt-reference-editor"),
+);
 vi.mock("@/hooks/use-compact-task-chrome", () => ({
   useTouchDrawer: () => touchMocks.enabled,
 }));

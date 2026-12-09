@@ -212,7 +212,8 @@ describe("WorkspaceCopilotHost opening and choosing", () => {
     mount();
     await waitFor(() => expect(launcher()).not.toBeNull());
     fireEvent.click(launcher()!);
-    expect(panelCoordinator()).toBe("c-1");
+    // The panel loads lazily on its first open.
+    await waitFor(() => expect(panelCoordinator()).toBe("c-1"));
     expect(launcher()).toBeNull();
     await waitFor(() => expect(mocks.listCoordinators).toHaveBeenCalledTimes(2));
   });

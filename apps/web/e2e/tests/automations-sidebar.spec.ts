@@ -161,7 +161,7 @@ test.describe("Automations section in the app sidebar", () => {
 
     const runningIndicator = row.getByTestId(`sidebar-automation-running-${automation.id}`);
     await expect(runningIndicator).toBeVisible();
-    await expect(runningIndicator).toHaveClass(/animate-spin/);
+    await expect(runningIndicator).toHaveAttribute("data-running-icon", "");
     await expect(runningIndicator).toHaveAttribute("aria-hidden", "true");
     await expect(row.getByText("Running.")).toBeAttached();
     await expect(testPage).toHaveURL(urlBeforeRun);

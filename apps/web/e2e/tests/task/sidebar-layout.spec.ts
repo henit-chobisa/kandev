@@ -555,14 +555,14 @@ test.describe("Sidebar layout — active task highlight", () => {
     await session.waitForLoad();
 
     // The task row for the active task should have the selected styling
-    // TaskItem applies bg-primary/10 and a left border when isSelected=true
+    // TaskItem draws the selected row as a card (bg-card) when isSelected=true
     const activeRow = session.sidebar
       .locator("[data-testid='sidebar-task-item']")
       .filter({ hasText: "Highlight Task A" });
     await expect(activeRow).toBeVisible({ timeout: 10_000 });
 
     // The selected row has a specific class pattern from isSelected — check for it
-    // isSelected applies `bg-primary/10` which becomes part of the element's class
-    await expect(activeRow).toHaveClass(/bg-primary/, { timeout: 5_000 });
+    // isSelected applies `bg-card`, which becomes part of the element's class
+    await expect(activeRow).toHaveClass(/bg-card/, { timeout: 5_000 });
   });
 });

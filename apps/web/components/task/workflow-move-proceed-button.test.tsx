@@ -30,6 +30,11 @@ const { previewMock, previewRevisionMock, TERRA_MODEL } = vi.hoisted(() => {
     previewRevisionMock: vi.fn(() => "revision-1"),
   };
 });
+// Production loads the prompt editor lazily; the tests use it eagerly.
+vi.mock(
+  "@/components/task-prompt-reference-editor-lazy",
+  () => import("@/components/task-prompt-reference-editor"),
+);
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   previewWorkflowMove: previewMock,

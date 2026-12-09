@@ -7,6 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@kandev/ui/tooltip";
 import { WorkflowMoveOptionsForm } from "./workflow-move-options";
 
+// Production loads the prompt editor lazily; the tests use it eagerly.
+vi.mock(
+  "@/components/task-prompt-reference-editor-lazy",
+  () => import("@/components/task-prompt-reference-editor"),
+);
 vi.mock("@/hooks/domains/settings/use-custom-prompts", () => ({
   useCustomPrompts: () => ({
     prompts: [{ id: "review", name: "review-checklist", content: "Check the tests." }],

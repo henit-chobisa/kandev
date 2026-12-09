@@ -150,7 +150,7 @@ test.describe("mobile: parked on background work", () => {
     await expect(sheet).toBeVisible({ timeout: 5_000 });
     const row = sheet.getByTestId(`mobile-session-row-${sessionId}`);
     await expect(row).toBeVisible({ timeout: 10_000 });
-    await expect(row.locator(".tabler-icon-loader-2")).toBeVisible({ timeout: 10_000 });
+    await expect(row.locator("svg[data-running-icon]")).toBeVisible({ timeout: 10_000 });
 
     // AC-34: a concurrent pending clarification outranks the parked reading
     // — the row must switch to the message-question icon, not stay on the
@@ -176,6 +176,6 @@ test.describe("mobile: parked on background work", () => {
     await expect(refreshedRow.locator(".tabler-icon-message-question")).toBeVisible({
       timeout: 10_000,
     });
-    await expect(refreshedRow.locator(".tabler-icon-loader-2")).toHaveCount(0);
+    await expect(refreshedRow.locator("svg[data-running-icon]")).toHaveCount(0);
   });
 });

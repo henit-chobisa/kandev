@@ -53,7 +53,7 @@ describe("SpaRoutes — plugin route rendering", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("renders the registered plugin component inside the app shell for a matching path", () => {
+  it("renders the registered plugin component inside the app shell for a matching path", async () => {
     function HelloPage() {
       return <div data-testid="plugin-hello-page">Hello from plugin</div>;
     }
@@ -66,10 +66,11 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
-    expect(screen.getByTestId("plugin-hello-page")).not.toBeNull();
+    // Plugin routes load lazily from their own chunk.
+    expect(await screen.findByTestId("plugin-hello-page")).not.toBeNull();
   });
 
-  it("wraps a plugin route in the kandev title bar by default", () => {
+  it("wraps a plugin route in the kandev title bar by default", async () => {
     function HelloPage() {
       return <div data-testid="plugin-hello-page" />;
     }
@@ -82,12 +83,12 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
-    expect(screen.getByRole("banner")).not.toBeNull();
+    expect(await screen.findByRole("banner")).not.toBeNull();
     expect(screen.getByText("Hello Plugin")).not.toBeNull();
     expect(screen.getByTestId("plugin-hello-page")).not.toBeNull();
   });
 
-  it("renders the route full-bleed when it opts out via topbar: false", () => {
+  it("renders the route full-bleed when it opts out via topbar: false", async () => {
     function HelloPage() {
       return <div data-testid="plugin-hello-page" />;
     }
@@ -102,11 +103,11 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
+    expect(await screen.findByTestId("plugin-hello-page")).not.toBeNull();
     expect(screen.queryByRole("banner")).toBeNull();
-    expect(screen.getByTestId("plugin-hello-page")).not.toBeNull();
   });
 
-  it("renders a fallback instead of white-screening when the plugin route component throws", () => {
+  it("renders a fallback instead of white-screening when the plugin route component throws", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     function ThrowingPage(): never {
       throw new Error("boom");
@@ -120,7 +121,7 @@ describe("SpaRoutes — plugin route rendering", () => {
       </StateProvider>,
     );
 
-    expect(screen.getByText(/this plugin page failed to load/i)).not.toBeNull();
+    expect(await screen.findByText(/this plugin page failed to load/i)).not.toBeNull();
     errorSpy.mockRestore();
   });
 });

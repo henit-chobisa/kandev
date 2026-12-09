@@ -38,6 +38,11 @@ const { appStoreState, moveTaskMock, previewWorkflowMoveMock } = vi.hoisted(() =
   },
 }));
 
+// Production loads the prompt editor lazily; the tests use it eagerly.
+vi.mock(
+  "@/components/task-prompt-reference-editor-lazy",
+  () => import("@/components/task-prompt-reference-editor"),
+);
 vi.mock("@/lib/api", () => ({
   moveTask: moveTaskMock,
   previewWorkflowMove: previewWorkflowMoveMock,

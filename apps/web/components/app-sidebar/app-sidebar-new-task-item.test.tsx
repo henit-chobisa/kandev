@@ -141,6 +141,12 @@ import { requestNewTaskCreation } from "@/lib/desktop/new-task-request";
 const OFFICE_DIALOG_TESTID = "office-new-task-dialog";
 const REGULAR_DIALOG_TESTID = "regular-task-create-dialog";
 
+/** The dialogs load lazily and mount on their first open. */
+async function openDialog(testId = REGULAR_DIALOG_TESTID) {
+  act(() => requestNewTaskCreation());
+  return screen.findByTestId(testId);
+}
+
 function setImproveWorkspaceActive() {
   state.workspaces.activeId = "ws-improve";
   state.workspaces.items = [
@@ -194,30 +200,30 @@ describe("AppSidebarNewTaskItem dialog routing", () => {
     expect(screen.getByTestId(CREATE_TASK_TEST_ID).querySelector("kbd")).toBeNull();
   });
 
-  it("opens a queued New Task request after its listener remounts", () => {
+  it("opens a queued New Task request after its listener remounts", async () => {
     act(() => requestNewTaskCreation());
 
     renderItem(false);
 
-    expect(screen.getByTestId(REGULAR_DIALOG_TESTID).dataset.open).toBe("true");
+    expect((await screen.findByTestId(REGULAR_DIALOG_TESTID)).dataset.open).toBe("true");
   });
 
-  it("opens its existing task-create flow for a shared New Task request", () => {
+  it("opens its existing task-create flow for a shared New Task request", async () => {
     renderItem(false);
 
     act(() => requestNewTaskCreation());
 
-    expect(screen.getByTestId(REGULAR_DIALOG_TESTID).dataset.open).toBe("true");
+    expect((await screen.findByTestId(REGULAR_DIALOG_TESTID)).dataset.open).toBe("true");
   });
 
-  it("uses the regular task-create dialog when office is disabled", () => {
+  it("uses the regular task-create dialog when office is disabled", async () => {
     officeEnabled = false;
     renderItem(false);
-    expect(screen.getByTestId(REGULAR_DIALOG_TESTID)).toBeTruthy();
+    expect(await openDialog()).toBeTruthy();
     expect(screen.queryByTestId(OFFICE_DIALOG_TESTID)).toBeNull();
   });
 
-  it("uses the regular dialog on a kanban workspace even with office enabled", () => {
+  it("uses the regular dialog on a kanban workspace even with office enabled", async () => {
     // The bug: office-on alone routed to the Office dialog in Kanban mode.
     // Gating is on the active workspace, so a kanban workspace keeps the
     // Kanban dialog no matter which route it is reached from.
@@ -225,7 +231,7 @@ describe("AppSidebarNewTaskItem dialog routing", () => {
     workspaceMode = "kanban";
     pathname = "/office";
     renderItem(false);
-    expect(screen.getByTestId(REGULAR_DIALOG_TESTID)).toBeTruthy();
+    expect(await openDialog()).toBeTruthy();
     expect(screen.queryByTestId(OFFICE_DIALOG_TESTID)).toBeNull();
   });
 
@@ -234,8 +240,7 @@ describe("AppSidebarNewTaskItem dialog routing", () => {
     workspaceMode = "office";
     pathname = "/settings";
     renderItem(false);
-    // NewTaskDialog is lazy-loaded by the SPA dynamic adapter, so it resolves asynchronously.
-    expect(await screen.findByTestId(OFFICE_DIALOG_TESTID)).toBeTruthy();
+    expect(await openDialog(OFFICE_DIALOG_TESTID)).toBeTruthy();
     expect(screen.queryByTestId(REGULAR_DIALOG_TESTID)).toBeNull();
   });
 
@@ -268,9 +273,9 @@ describe("AppSidebarNewTaskItem dialog routing", () => {
     expect(mocks.setImproveDialogOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the regular dialog in a non-improve workspace", () => {
+  it("keeps the regular dialog in a non-improve workspace", async () => {
     renderItem(false);
-    expect(screen.getByTestId(REGULAR_DIALOG_TESTID)).toBeTruthy();
+    expect(await openDialog()).toBeTruthy();
     expect(mocks.setImproveDialogOpen).not.toHaveBeenCalled();
   });
 });
@@ -480,47 +485,47 @@ describe("AppSidebarNewTaskItem sidebar-workspace-actions plugin slot", () => {
 });
 
 describe("AppSidebarNewTaskItem creation success", () => {
-  it("focuses the created task after regular sidebar task creation succeeds", () => {
+  it("focuses the created task after regular sidebar task creation succeeds", async () => {
     renderItem(false);
-    screen.getByTestId(REGULAR_DIALOG_TESTID).click();
+    (await openDialog()).click();
     expect(mocks.setActiveTask).toHaveBeenCalledWith("t-new");
     expect(mocks.setActiveSession).not.toHaveBeenCalled();
     expect(mocks.routerPush).toHaveBeenCalledWith("/t/t-new");
   });
 
-  it("focuses the created session after starting a sidebar task with an agent", () => {
+  it("focuses the created session after starting a sidebar task with an agent", async () => {
     mocks.dialogTaskSessionId = "s-new";
     renderItem(false);
-    screen.getByTestId(REGULAR_DIALOG_TESTID).click();
+    (await openDialog()).click();
     expect(mocks.setActiveSession).toHaveBeenCalledWith("t-new", "s-new");
     expect(mocks.setActiveTask).not.toHaveBeenCalled();
     expect(mocks.routerPush).toHaveBeenCalledWith("/t/t-new");
   });
 
-  it("does not push twice when the regular task dialog already navigates", () => {
+  it("does not push twice when the regular task dialog already navigates", async () => {
     mocks.dialogWillNavigate = true;
     renderItem(false);
-    screen.getByTestId(REGULAR_DIALOG_TESTID).click();
+    (await openDialog()).click();
     expect(mocks.setActiveTask).toHaveBeenCalledWith("t-new");
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
-  it("focuses the created session without pushing when the dialog already navigates", () => {
+  it("focuses the created session without pushing when the dialog already navigates", async () => {
     mocks.dialogTaskSessionId = "s-new";
     mocks.dialogWillNavigate = true;
     renderItem(false);
-    screen.getByTestId(REGULAR_DIALOG_TESTID).click();
+    (await openDialog()).click();
     expect(mocks.setActiveSession).toHaveBeenCalledWith("t-new", "s-new");
     expect(mocks.setActiveTask).not.toHaveBeenCalled();
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 });
 
-it("retains the current task after background sidebar creation", () => {
+it("retains the current task after background sidebar creation", async () => {
   mocks.dialogAutoFocus = false;
   mocks.dialogTaskSessionId = "s-new";
   renderItem(false);
-  screen.getByTestId(REGULAR_DIALOG_TESTID).click();
+  (await openDialog()).click();
   expect(mocks.setActiveTask).not.toHaveBeenCalled();
   expect(mocks.setActiveSession).not.toHaveBeenCalled();
   expect(mocks.routerPush).not.toHaveBeenCalled();

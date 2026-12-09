@@ -151,7 +151,7 @@ beforeEach(() => {
 // together (e.g. a prop-name typo passing parked_on_background_work through
 // would still pass the pure predicate tests, but produce no icon here).
 describe("SessionReopenMenuItems icon rendering (AC-51/52)", () => {
-  it("renders the shared background spinner for a parked-on-background-work session", () => {
+  it("renders the shared running icon for a parked-on-background-work session", () => {
     mocks.sessions = [
       session("sess-parked", { parked_on_background_work: true } as Partial<TaskSession>),
     ];
@@ -159,9 +159,9 @@ describe("SessionReopenMenuItems icon rendering (AC-51/52)", () => {
     renderMenu();
 
     const row = screen.getByTestId("reopen-session-sess-parked");
-    const svgClass = row.querySelector("svg")?.getAttribute("class") ?? "";
-    expect(svgClass).toContain("tabler-icon-loader-2");
-    expect(row.querySelector(".animate-spin")).not.toBeNull();
+    const icon = row.querySelector("svg[data-running-icon]");
+    expect(icon?.querySelector(".running-icon-core")).not.toBeNull();
+    expect(row.querySelector(".animate-spin")).toBeNull();
   });
 
   it("renders no state icon for a plain waiting session with nothing pending", () => {

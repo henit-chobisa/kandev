@@ -17,10 +17,10 @@ export async function expectActiveTaskRow(row: Locator): Promise<void> {
 
   expect(visualState.backgroundColor).not.toBe("transparent");
   expect(visualState.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(visualState.borderTopWidth).toBe("0px");
-  expect(visualState.borderBottomWidth).toBe("0px");
-  expect(visualState.borderLeftWidth).toBe("0px");
-  expect(visualState.borderRightWidth).toBe("0px");
+  expect(visualState.borderTopWidth).toBe("1px");
+  expect(visualState.borderBottomWidth).toBe("1px");
+  expect(visualState.borderLeftWidth).toBe("1px");
+  expect(visualState.borderRightWidth).toBe("1px");
 }
 
 export async function expectActiveTaskRowWithoutColor(row: Locator): Promise<void> {
