@@ -3,15 +3,24 @@
 import { TaskTitleHoverCard } from "@/components/task/task-title-hover-card";
 import { useIsTitleTruncated } from "@/hooks/use-is-title-truncated";
 import type { Task } from "@/components/kanban-card";
+import { cn } from "@/lib/utils";
 
 /** The kanban card's title, optionally wrapped in the full-title/subtasks hover card. */
-export function CardTitle({ task, enableTitleHover }: { task: Task; enableTitleHover?: boolean }) {
+export function CardTitle({
+  task,
+  enableTitleHover,
+  className,
+}: {
+  task: Task;
+  enableTitleHover?: boolean;
+  className?: string;
+}) {
   const { ref, isTruncated } = useIsTitleTruncated<HTMLParagraphElement>(task.title);
   const title = (
     <p
       ref={ref}
       data-testid="task-card-title"
-      className="text-sm font-medium leading-tight line-clamp-1 min-w-0"
+      className={cn("text-sm font-medium leading-tight line-clamp-1 min-w-0", className)}
     >
       {task.title}
     </p>

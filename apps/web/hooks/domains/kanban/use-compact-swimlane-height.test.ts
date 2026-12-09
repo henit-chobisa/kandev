@@ -28,7 +28,7 @@ describe("compact swimlane sizing", () => {
     expect(result.current.columnHeight).toBe("max(12.5rem, 220px)");
   });
 
-  it("freezes during drag and applies pending heights after cancellation", () => {
+  it("freezes during drag with room for the drop slot and applies pending heights after cancellation", () => {
     const { result, rerender } = renderHook(
       ({ dragging }) => useCompactSwimlaneHeight(true, steps, dragging),
       { initialProps: { dragging: false } },
@@ -36,7 +36,7 @@ describe("compact swimlane sizing", () => {
     act(() => result.current.onNaturalHeightChange!("a", 270));
     rerender({ dragging: true });
     act(() => result.current.onNaturalHeightChange!("a", 350));
-    expect(result.current.columnHeight).toBe("max(12.5rem, 270px)");
+    expect(result.current.columnHeight).toBe("max(12.5rem, 346px)");
     rerender({ dragging: false });
     expect(result.current.columnHeight).toBe("max(12.5rem, 350px)");
   });

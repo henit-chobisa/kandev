@@ -16,6 +16,8 @@ export type ViewContentProps = {
   steps: WorkflowStep[];
   moveTargetSteps: WorkflowStep[];
   tasks: Task[];
+  /** Id of the workflow's last step by position, from all steps including hidden ones. */
+  lastStepId?: string | null;
   onPreviewTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
   onEditTask: (task: Task) => void;

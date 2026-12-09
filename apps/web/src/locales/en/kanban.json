@@ -134,5 +134,17 @@
   "selectTasks": "Select tasks",
   "cancelTaskSelection": "Cancel selection",
   "groupTasksIntoSectionsByWorkflowStep": "Group tasks into sections by workflow step, workflow, repository, plugin-provided values, or none.",
-  "graph": "Graph"
+  "graph": "Graph",
+  "homeBoard.needYou_one": "{{count}} needs you",
+  "homeBoard.needYou_other": "{{count}} need you",
+  "homeBoard.agentWorking_one": "{{count}} agent working",
+  "homeBoard.agentWorking_other": "{{count}} agents working",
+  "homeBoard.nextNeedsYou": "Needs you",
+  "homeBoard.agentIsWorking": "{{agent}} is working",
+  "homeBoard.agentFallback": "Agent",
+  "homeBoard.chipNeedsYou": "Needs you",
+  "homeBoard.chipAgentWorking": "Agent working",
+  "homeBoard.chipDone": "Done",
+  "homeBoard.nothingHere": "Nothing here",
+  "homeBoard.checks": "{{passing}} of {{total}} checks"
 }

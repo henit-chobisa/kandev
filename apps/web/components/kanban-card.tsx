@@ -50,6 +50,8 @@ export interface KanbanCardProps {
   onCardKeyDown?: (event: React.KeyboardEvent, task: Task) => void;
   /** Whether this card is the one currently picked up for a keyboard reorder. */
   isPickedUpForReorder?: boolean;
+  /** The card sits on its workflow's last step. */
+  isLastStep?: boolean;
 }
 
 /**
@@ -88,6 +90,43 @@ export function dispatchKanbanCardClick(
   handlers.onClick?.(task);
 }
 
+function KanbanCardConfirmations({
+  task,
+  menu,
+  presentation,
+  isArchiving,
+  onArchive,
+}: Pick<KanbanCardProps, "task" | "presentation" | "isArchiving" | "onArchive"> & {
+  menu: KanbanCardMenuState;
+}) {
+  return (
+    <>
+      <TaskDetachConfirmationSurface
+        taskId={task.id}
+        open={menu.showDetachConfirm}
+        anchorRef={menu.detachAnchorRef}
+        focusReturnRef={menu.detachFocusReturnRef}
+        taskTitle={task.title}
+        sharesParentWorkspace={task.workspaceMode === "inherit_parent"}
+        onOpenChange={menu.setShowDetachConfirm}
+        onConfirm={menu.handleDetachConfirm}
+      />
+      <TaskArchiveConfirmation
+        open={menu.showArchiveConfirm}
+        anchorRef={menu.archiveAnchorRef}
+        focusReturnRef={menu.archiveFocusReturnRef}
+        taskTitle={task.title}
+        taskId={task.id}
+        executorType={task.primaryExecutorType}
+        isArchiving={isArchiving}
+        forceDialog={presentation === "mobile"}
+        onOpenChange={menu.setShowArchiveConfirm}
+        onConfirm={({ cascade }) => onArchive?.(task, { cascade })}
+      />
+    </>
+  );
+}
+
 function KanbanCardFrame({
   task,
   presentation,
@@ -106,6 +145,7 @@ function KanbanCardFrame({
   onOpenFullPage,
   onKeyDown,
   isPickedUpForReorder,
+  isLastStep,
 }: Pick<
   KanbanCardProps,
   | "task"
@@ -120,6 +160,7 @@ function KanbanCardFrame({
   | "onToggleSelect"
   | "onOpenFullPage"
   | "isPickedUpForReorder"
+  | "isLastStep"
 > & {
   draggable: ReturnType<typeof useDraggable>;
   menu: KanbanCardMenuState;
@@ -160,30 +201,16 @@ function KanbanCardFrame({
             onOpenFullPage={onOpenFullPage}
             onKeyDown={onKeyDown}
             isPickedUpForReorder={isPickedUpForReorder}
+            isLastStep={isLastStep}
           />
         </KanbanCardContextMenu>
       </div>
-      <TaskDetachConfirmationSurface
-        taskId={task.id}
-        open={menu.showDetachConfirm}
-        anchorRef={menu.detachAnchorRef}
-        focusReturnRef={menu.detachFocusReturnRef}
-        taskTitle={task.title}
-        sharesParentWorkspace={task.workspaceMode === "inherit_parent"}
-        onOpenChange={menu.setShowDetachConfirm}
-        onConfirm={menu.handleDetachConfirm}
-      />
-      <TaskArchiveConfirmation
-        open={menu.showArchiveConfirm}
-        anchorRef={menu.archiveAnchorRef}
-        focusReturnRef={menu.archiveFocusReturnRef}
-        taskTitle={task.title}
-        taskId={task.id}
-        executorType={task.primaryExecutorType}
+      <KanbanCardConfirmations
+        task={task}
+        menu={menu}
+        presentation={presentation}
         isArchiving={isArchiving}
-        forceDialog={presentation === "mobile"}
-        onOpenChange={menu.setShowArchiveConfirm}
-        onConfirm={({ cascade }) => onArchive?.(task, { cascade })}
+        onArchive={onArchive}
       />
     </>
   );
@@ -212,6 +239,7 @@ export function KanbanCard({
   isMultiSelectMode,
   onCardKeyDown,
   isPickedUpForReorder,
+  isLastStep,
 }: KanbanCardProps) {
   const draggable = useDraggable({
     id: task.id,
@@ -263,6 +291,7 @@ export function KanbanCard({
         onOpenFullPage={onOpenFullPage}
         onKeyDown={onCardKeyDown ? (event) => onCardKeyDown(event, task) : undefined}
         isPickedUpForReorder={isPickedUpForReorder}
+        isLastStep={isLastStep}
       />
       <KanbanCardDialogs
         task={task}

@@ -136,14 +136,14 @@ function BlockedBadge({ task }: { task: Task }) {
 
 function hasCardBadges(
   task: Task,
-  hideSessionCount: boolean | undefined,
+  hidden: { sessionCount?: boolean; queuedStep?: boolean },
   showHumanAssignee: boolean,
 ): boolean {
   return Boolean(
-    (!hideSessionCount && task.sessionCount && task.sessionCount > 1) ||
+    (!hidden.sessionCount && task.sessionCount && task.sessionCount > 1) ||
     task.reviewStatus === "changes_requested" ||
     task.reviewStatus === "pending" ||
-    task.queuedForStepId ||
+    (!hidden.queuedStep && task.queuedForStepId) ||
     (showHumanAssignee && task.assigneeUserId) ||
     task.blocked,
   );
@@ -153,19 +153,26 @@ function hasCardBadges(
  * `hideSessionCount` is for a surface that already renders the session count
  * elsewhere in its own layout (the pipeline row's information column), so the
  * badge would be the task's second one. The card renders it here.
+ * `hideQueuedStep` is for a board whose column already lists queued tasks.
  */
 export function KanbanCardBadges({
   task,
   hideSessionCount,
+  hideQueuedStep,
   className,
 }: {
   task: Task;
   hideSessionCount?: boolean;
+  hideQueuedStep?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
   const showHumanAssignee = useAppStore((s) => canShowHumanAssignee(s.auth));
-  const showRow = hasCardBadges(task, hideSessionCount, showHumanAssignee);
+  const showRow = hasCardBadges(
+    task,
+    { sessionCount: hideSessionCount, queuedStep: hideQueuedStep },
+    showHumanAssignee,
+  );
 
   if (!showRow) return null;
 
@@ -173,7 +180,7 @@ export function KanbanCardBadges({
     <div className={cn("flex flex-wrap items-center justify-end gap-2 mt-1 min-w-0", className)}>
       {task.blocked && <BlockedBadge task={task} />}
       {showHumanAssignee && task.assigneeUserId && <AssigneeBadge userId={task.assigneeUserId} />}
-      {task.queuedForStepId && (
+      {!hideQueuedStep && task.queuedForStepId && (
         <Badge
           variant="secondary"
           className="text-xs h-5"

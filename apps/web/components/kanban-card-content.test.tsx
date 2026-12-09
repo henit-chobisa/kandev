@@ -31,6 +31,7 @@ vi.mock("@/components/gitlab/mr-task-icon", () => ({
 import { pluginRegistry } from "@/lib/plugins/registry";
 import { t } from "@/lib/i18n";
 import { KanbanCardBody, renderTaskStatusIcon } from "./kanban-card-content";
+import { HomeBoardLookContext } from "./kanban/home-board-context";
 import type { Task } from "./kanban-card";
 
 const TASK: Task = {
@@ -250,5 +251,56 @@ describe("KanbanCardBody — parent relationship (KanbanCardRelationship)", () =
     render(<KanbanCardBody task={CHILD_TASK} repositoryChips={[]} />);
     const relationship = screen.getByTestId("task-parent-relationship");
     expect(relationship.textContent).toContain(t("task:subtask"));
+  });
+});
+
+describe("KanbanCardBody — Home board look", () => {
+  const LOOK_TASK: Task = {
+    ...TASK,
+    description: "Stock description",
+    primarySessionState: "WAITING_FOR_INPUT",
+  };
+  const CHIPS = [{ label: "acme/api" }];
+
+  it.each([
+    {
+      name: "a waiting card shows the Needs you row and chip",
+      look: true,
+      isLastStep: false,
+      nextRow: "homeBoard.nextNeedsYou",
+      chip: "homeBoard.chipNeedsYou",
+    },
+    {
+      name: "a last-step card shows the Done chip and no next row",
+      look: true,
+      isLastStep: true,
+      nextRow: null,
+      chip: "homeBoard.chipDone",
+    },
+    {
+      name: "without the look the stock description and repo chip show",
+      look: false,
+      isLastStep: false,
+      nextRow: null,
+      chip: null,
+    },
+  ])("$name", ({ look, isLastStep, nextRow, chip }) => {
+    render(
+      <HomeBoardLookContext.Provider value={look}>
+        <KanbanCardBody task={LOOK_TASK} repositoryChips={CHIPS} isLastStep={isLastStep} />
+      </HomeBoardLookContext.Provider>,
+    );
+
+    expect(screen.queryByTestId("kanban-card-next-row")?.textContent ?? null).toBe(
+      nextRow && t(`kanban:${nextRow}`),
+    );
+    expect(screen.queryByTestId("kanban-card-state-chip")?.textContent ?? null).toBe(
+      chip && t(`kanban:${chip}`),
+    );
+    expect(screen.queryByText("Stock description") !== null).toBe(!look);
+    expect(screen.queryByTestId("task-repo-chip") !== null).toBe(!look);
+    expect(screen.queryByTestId("kanban-card-ref-row")?.textContent ?? null).toBe(
+      look ? "api" : null,
+    );
   });
 });

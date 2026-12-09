@@ -13,6 +13,9 @@ type KanbanDragSurfaceProps = Pick<
   layoutContent: ReactNode;
   activeTask: Task | null;
   boardRef: RefObject<HTMLDivElement | null>;
+  /** The overlay renders outside the board's look context, so the look is passed in. */
+  homeBoardLook?: boolean;
+  lastStepId?: string | null;
 };
 
 export const KANBAN_AUTO_SCROLL_OPTIONS = {
@@ -46,6 +49,8 @@ export function KanbanDragSurface({
   activeTask,
   boardRef,
   onDragStart,
+  homeBoardLook = false,
+  lastStepId,
   ...dndProps
 }: KanbanDragSurfaceProps) {
   const clearClickGuard = useRef<(() => void) | null>(null);
@@ -66,7 +71,13 @@ export function KanbanDragSurface({
         {layoutContent}
       </div>
       <DragOverlay dropAnimation={null}>
-        {activeTask ? <KanbanCardPreview task={activeTask} /> : null}
+        {activeTask ? (
+          <KanbanCardPreview
+            task={activeTask}
+            homeBoardLook={homeBoardLook}
+            isLastStep={!!lastStepId && activeTask.workflowStepId === lastStepId}
+          />
+        ) : null}
       </DragOverlay>
     </DndContext>
   );

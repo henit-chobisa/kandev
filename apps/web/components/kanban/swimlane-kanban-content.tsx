@@ -57,6 +57,7 @@ export type SwimlaneKanbanContentProps = {
   onSelectRange?: (taskId: string, orderedIds: string[]) => void;
   isMultiSelectMode?: boolean;
   mobileWorkflowNavigation?: MobileWorkflowNavigation;
+  lastStepId?: string | null;
 };
 
 function useMobileColumnIndex(workflowId: string, steps: WorkflowStep[], tasks: Task[]) {
@@ -309,6 +310,7 @@ function DesktopKanbanLayout({
   activeTaskId,
   keyboardDraft,
   onCardKeyDown,
+  lastStepId,
 }: SharedKanbanLayoutProps) {
   const getTasksForStep = useTasksByStep(tasks);
 
@@ -342,6 +344,7 @@ function DesktopKanbanLayout({
             activeTaskId={activeTaskId}
             keyboardDraft={keyboardDraft}
             onCardKeyDown={onCardKeyDown}
+            isLastStep={!!lastStepId && step.id === lastStepId}
           />
         </div>
       )}
@@ -405,6 +408,7 @@ export function SwimlaneKanbanContent({
   onSelectRange,
   isMultiSelectMode,
   mobileWorkflowNavigation,
+  lastStepId,
 }: SwimlaneKanbanContentProps) {
   const { isMobile, isTablet } = useResponsiveBreakpoint();
   const activeWorkspaceId = useAppStore((state) => state.workspaces.activeId);
@@ -459,6 +463,7 @@ export function SwimlaneKanbanContent({
           }
         : null,
     onCardKeyDown: keyboard.handleKeyDown,
+    lastStepId,
   });
 
   const desktopEmptyState = getDesktopEmptyState(isMobile, displaySteps, moveTargetSteps);
@@ -491,6 +496,8 @@ export function SwimlaneKanbanContent({
         layoutContent={layoutContent}
         activeTask={drag.activeTask}
         boardRef={drag.boardRef}
+        homeBoardLook={!isMobile && !isTablet}
+        lastStepId={lastStepId}
       />
     </>
   );

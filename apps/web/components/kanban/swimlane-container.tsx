@@ -37,6 +37,8 @@ import { SwimlaneSection } from "./swimlane-section";
 import { ColumnsMenu } from "./columns-menu";
 import { deriveAutoHiddenStepIds } from "@/lib/kanban/auto-hide-empty-columns";
 import { sortWorkflowStepsByPosition } from "@/lib/kanban/workflow-step-order";
+import { useWorkflowAttention } from "@/hooks/domains/kanban/use-workflow-attention";
+import { SwimlaneScroller } from "./home-board-context";
 import { useKanbanDisplaySettings } from "@/hooks/use-kanban-display-settings";
 import {
   getEffectiveView,
@@ -235,6 +237,7 @@ const WorkflowItemContent = memo(function WorkflowItemContent({
     () => moveTargetSteps.filter((step) => !autoHiddenSet.has(step.id)),
     [moveTargetSteps, autoHiddenSet],
   );
+  const { lastStepId, attention } = useWorkflowAttention(snapshotSteps, tasks);
   const content =
     snapshot || viewProps.mobileWorkflowNavigation ? (
       <ViewComponent
@@ -242,6 +245,7 @@ const WorkflowItemContent = memo(function WorkflowItemContent({
         steps={steps}
         moveTargetSteps={moveTargetSteps}
         tasks={tasks}
+        lastStepId={lastStepId}
         fillHeight={fillHeight}
         {...viewProps}
       />
@@ -264,6 +268,7 @@ const WorkflowItemContent = memo(function WorkflowItemContent({
       onToggleMultiSelect={onToggleMultiSelect}
       isMultiSelectMode={viewProps.isMultiSelectMode}
       fillHeight={fillHeight}
+      attention={attention}
       columnsMenu={
         <ColumnsMenu
           workflowId={wf.id}
@@ -600,7 +605,7 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
       onDragEnd={handleWorkflowDragEnd}
     >
       <SortableContext items={sortableWorkflowIds} strategy={verticalListSortingStrategy}>
-        <div ref={demandRootRef} className={containerClass} data-testid="swimlane-container">
+        <SwimlaneScroller scrollerRef={demandRootRef} className={containerClass}>
           <WorkflowItems
             workflows={renderedWorkflows}
             repoFilter={repoFilter}
@@ -612,9 +617,10 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
             onToggleStepVisibility={onToggleStepVisibility}
             onToggleAutoHideEmpty={onToggleAutoHideEmpty}
             fillHeight={
-              (view.id === "kanban" || view.id === "graph") && renderedWorkflows.length === 1
+              renderedWorkflows.length === 1 &&
+              (view.id === "graph" || (view.id === "kanban" && isMobile))
             }
-            compactHeight={view.id === "kanban" && !isMobile && renderedWorkflows.length > 1}
+            compactHeight={view.id === "kanban" && !isMobile}
             isMobileKanban={isMobileKanban}
             canSortWorkflows={canSortWorkflows}
             isCollapsed={isCollapsed}
@@ -622,7 +628,7 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
             containerProps={containerProps}
             mobileWorkflowNavigation={mobileWorkflowNavigation}
           />
-        </div>
+        </SwimlaneScroller>
       </SortableContext>
     </DndContext>
   );

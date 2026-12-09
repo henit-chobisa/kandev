@@ -134,5 +134,17 @@
   "selectTasks": "タスクを選択",
   "cancelTaskSelection": "選択をキャンセル",
   "groupTasksIntoSectionsByWorkflowStep": "タスクをワークフローのステップ、ワークフロー、リポジトリ、プラグインが提供する値でセクションにまとめるか、グループ化しない設定を選びます。",
-  "graph": "グラフ"
+  "graph": "グラフ",
+  "homeBoard.needYou_one": "{{count}} 件が対応待ち",
+  "homeBoard.needYou_other": "{{count}} 件が対応待ち",
+  "homeBoard.agentWorking_one": "{{count}} 件でエージェント作業中",
+  "homeBoard.agentWorking_other": "{{count}} 件でエージェント作業中",
+  "homeBoard.nextNeedsYou": "対応が必要です",
+  "homeBoard.agentIsWorking": "{{agent}} が作業中",
+  "homeBoard.agentFallback": "エージェント",
+  "homeBoard.chipNeedsYou": "要対応",
+  "homeBoard.chipAgentWorking": "エージェント作業中",
+  "homeBoard.chipDone": "完了",
+  "homeBoard.nothingHere": "項目はありません",
+  "homeBoard.checks": "チェック {{passing}}/{{total}}"
 }

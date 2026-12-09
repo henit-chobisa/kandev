@@ -29,6 +29,8 @@ export type SharedKanbanLayoutProps = {
   activeTaskId: string | null;
   keyboardDraft: KeyboardReorderDraft | null;
   onCardKeyDown: (event: React.KeyboardEvent, task: Task) => void;
+  /** The workflow's last step from its unfiltered step list. */
+  lastStepId?: string | null;
 };
 
 type SharedLayoutDragState = {
@@ -76,6 +78,7 @@ export function useSharedKanbanLayoutProps(
       activeTaskId: drag.activeTask?.id ?? null,
       keyboardDraft: options.keyboardDraft,
       onCardKeyDown: options.onCardKeyDown,
+      lastStepId: options.lastStepId,
     }),
     [
       options.columnHeight,
@@ -101,6 +104,7 @@ export function useSharedKanbanLayoutProps(
       externalLinkAvailability,
       options.keyboardDraft,
       options.onCardKeyDown,
+      options.lastStepId,
     ],
   );
 }
