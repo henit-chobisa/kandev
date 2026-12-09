@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidElement, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { TooltipProvider } from "@kandev/ui/tooltip";
-import {
-  IconCheck,
-  IconMessageQuestion,
-  IconShieldQuestion,
-} from "@tabler/icons-react";
+import { IconCheck, IconMessageQuestion, IconShieldQuestion } from "@tabler/icons-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RunningIcon } from "@/components/running-icon";
 import { renderSubagentCountChip, renderTaskStatusIcon } from "./kanban-card-content";

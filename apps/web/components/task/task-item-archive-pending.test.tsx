@@ -27,7 +27,9 @@ describe("TaskItem pending removal state", () => {
       expect(row.getAttribute("aria-busy")).toBe("true");
       expect(row.getAttribute("aria-disabled")).toBe("true");
       expect(row.className).toContain("opacity-60");
-      expect(screen.getByTestId("task-state-removal-pending").hasAttribute("data-running-icon")).toBe(true);
+      expect(
+        screen.getByTestId("task-state-removal-pending").hasAttribute("data-running-icon"),
+      ).toBe(true);
       expect(screen.queryByTestId("task-state-turn-finished")).toBeNull();
     },
   );

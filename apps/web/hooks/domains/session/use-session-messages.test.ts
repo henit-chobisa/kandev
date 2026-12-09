@@ -256,8 +256,18 @@ describe("running message backfill guards", () => {
 
 describe("running message poll", () => {
   it.each([
-    { name: "polls when the conversation stream is not live", live: false, inFlight: false, want: true },
-    { name: "skips while the conversation stream is live", live: true, inFlight: false, want: false },
+    {
+      name: "polls when the conversation stream is not live",
+      live: false,
+      inFlight: false,
+      want: true,
+    },
+    {
+      name: "skips while the conversation stream is live",
+      live: true,
+      inFlight: false,
+      want: false,
+    },
     { name: "skips while a poll is in flight", live: false, inFlight: true, want: false },
   ])("$name", ({ live, inFlight, want }) => {
     mockWebSocketClient.hasLiveCoreConversation.mockReturnValueOnce(live);

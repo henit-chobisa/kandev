@@ -65,9 +65,7 @@ function motionEnvironment(reduced: boolean) {
   };
 }
 
-for (const [name, Component, effects] of [
-  ["grid", GridSpinner, 9],
-] as const) {
+for (const [name, Component, effects] of [["grid", GridSpinner, 9]] as const) {
   describe(`${name} motion preference`, () => {
     it("starts static, resumes normal motion, cancels on reduce, and removes listeners", () => {
       const env = motionEnvironment(true);
@@ -164,4 +162,3 @@ it("keeps hidden grid CSS fallback paused across preference changes", () => {
     env.restore();
   }
 });
-

@@ -49,7 +49,8 @@ export function resolveStepTimeSource({
   sessionStartedAt?: string | null;
 }): StepTimeSource {
   if (isValidTimestamp(stepEnteredAt)) return { source: "step_entered", at: stepEnteredAt };
-  if (isValidTimestamp(sessionStartedAt)) return { source: "session_started", at: sessionStartedAt };
+  if (isValidTimestamp(sessionStartedAt))
+    return { source: "session_started", at: sessionStartedAt };
   return null;
 }
 

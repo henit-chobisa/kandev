@@ -295,7 +295,6 @@ describe("MobileSessionsPicker activity precedence", () => {
   });
 });
 
-
 describe("MobileSessionsPicker parked-on-background-work (AC-51/52)", () => {
   it("renders parked-on-background-work identically to a live background substate", () => {
     // A settled session with no live foreground_activity but a positively-sampled
