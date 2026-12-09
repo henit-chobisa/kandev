@@ -165,6 +165,10 @@ const (
 	TaskWalkthroughDeleted = "task_walkthrough.deleted"
 )
 
+// TaskPanelOpenRequested asks the open task page to open or focus a tab. It is
+// never stored.
+const TaskPanelOpenRequested = "task_panel.open_requested"
+
 // Event types for native code review (agent-authored anchored findings)
 const (
 	TaskReviewRunUpdated        = "task_review.run_updated"

@@ -523,6 +523,7 @@ func TestWalkthroughDocs_MatchSchema(t *testing.T) {
 		"show_walkthrough_kandev",
 		"get_walkthrough_kandev",
 		"delete_walkthrough_kandev",
+		"open_panel_kandev",
 	} {
 		assert.Contains(t, context, toolName,
 			"KandevContext must advertise task-mode walkthrough tool %q", toolName)

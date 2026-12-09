@@ -2640,6 +2640,8 @@ func (a mcpTaskPRListerAdapter) ListTaskPRsByTaskIDs(
 			}
 			infos = append(infos, mcphandlers.TaskPRInfo{
 				RepositoryID: pr.RepositoryID,
+				Owner:        pr.Owner,
+				Repo:         pr.Repo,
 				Number:       pr.PRNumber,
 				URL:          pr.PRURL,
 				Title:        pr.PRTitle,

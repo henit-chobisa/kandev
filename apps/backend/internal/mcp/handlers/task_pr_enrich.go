@@ -16,6 +16,8 @@ import (
 // this shape so this package does not depend on internal/github.
 type TaskPRInfo struct {
 	RepositoryID string
+	Owner        string
+	Repo         string
 	Number       int
 	URL          string
 	Title        string

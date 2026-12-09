@@ -256,7 +256,7 @@ func TestTaskEventBroadcaster_NoDuplicateSubscriptions(t *testing.T) {
 	//
 	// Update this number when adding or removing event subscriptions in
 	// RegisterTaskNotifications — it is intentionally exact.
-	const wantSubscriptions = 79
+	const wantSubscriptions = 80
 	if got := len(b.subscriptions); got != wantSubscriptions {
 		t.Errorf("RegisterTaskNotifications created %d subscriptions, want %d — "+
 			"did an event get subscribed twice?", got, wantSubscriptions)
@@ -550,28 +550,39 @@ func TestTaskEventBroadcaster_TurnChangeSummaryIsSessionScoped(t *testing.T) {
 	require.False(t, clientReceived(second), "summary crossed the session boundary")
 }
 
-func TestTaskEventBroadcaster_PlanCommentsAreTaskScoped(t *testing.T) {
-	hub := newTestHub(t)
-	first := newTestClient("first")
-	second := newTestClient("second")
-	registerTestClient(hub, first)
-	registerTestClient(hub, second)
-	hub.SubscribeToTask(first, "task-1")
-	hub.SubscribeToTask(second, "task-2")
-	broadcaster := &TaskEventBroadcaster{hub: hub, logger: testLogger()}
-	snapshot := &models.TaskPlanCommentSnapshot{TaskID: "task-1", PlanID: "plan-1"}
-
-	require.NoError(t, broadcaster.broadcastEvent(context.Background(), bus.NewEvent(
-		events.TaskPlanCommentsChanged,
-		"test",
-		snapshot,
-	), ws.ActionTaskPlanCommentsChanged))
-
-	if !clientReceived(first) {
-		t.Fatal("task subscriber did not receive plan comments notification")
+func TestTaskEventBroadcaster_TaskSnapshotsAreTaskScoped(t *testing.T) {
+	cases := []struct {
+		subject, action string
+		data            interface{}
+	}{
+		{events.TaskPlanCommentsChanged, ws.ActionTaskPlanCommentsChanged, &models.TaskPlanCommentSnapshot{TaskID: "task-1", PlanID: "plan-1"}},
+		{events.TaskPanelOpenRequested, ws.ActionTaskPanelOpen, map[string]interface{}{"task_id": "task-1", "kind": "browser", "url": "http://127.0.0.1:3000"}},
 	}
-	if clientReceived(second) {
-		t.Fatal("plan comments notification crossed the task boundary")
+	for _, tc := range cases {
+		t.Run(tc.action, func(t *testing.T) {
+			hub := newTestHub(t)
+			first := newTestClient("first")
+			second := newTestClient("second")
+			registerTestClient(hub, first)
+			registerTestClient(hub, second)
+			hub.SubscribeToTask(first, "task-1")
+			hub.SubscribeToTask(second, "task-2")
+			broadcaster := &TaskEventBroadcaster{hub: hub, logger: testLogger()}
+
+			require.NoError(t, broadcaster.broadcastEvent(context.Background(), bus.NewEvent(tc.subject, "test", tc.data), tc.action))
+
+			if !clientReceived(first) {
+				t.Fatalf("task subscriber did not receive %s", tc.action)
+			}
+			if clientReceived(second) {
+				t.Fatalf("%s crossed the task boundary", tc.action)
+			}
+			select {
+			case leaked := <-hub.broadcast:
+				t.Fatalf("%s was broadcast beyond the task: %s", tc.action, leaked.Action)
+			default:
+			}
+		})
 	}
 }
 

@@ -2357,6 +2357,7 @@ func (s *Server) registerWalkthroughTools() {
 		),
 		s.wrapHandler("delete_walkthrough_kandev", s.deleteWalkthroughHandler()),
 	)
+	s.registerOpenPanelTool()
 }
 
 // registerReviewTools registers the native code-review publishing tool. An

@@ -1222,6 +1222,7 @@ func TestPlanTools_DescriptionsDocumentCrossTaskBehavior(t *testing.T) {
 		"show_walkthrough_kandev",
 		"get_walkthrough_kandev",
 		"delete_walkthrough_kandev",
+		"open_panel_kandev",
 		"publish_review_findings_kandev",
 	} {
 		tool, ok := tools[name]
@@ -1248,6 +1249,7 @@ func TestTaskScopedTools_TaskIDIsOptional(t *testing.T) {
 		"show_walkthrough_kandev",
 		"get_walkthrough_kandev",
 		"delete_walkthrough_kandev",
+		"open_panel_kandev",
 		"publish_review_findings_kandev",
 	} {
 		tool, ok := tools[name]

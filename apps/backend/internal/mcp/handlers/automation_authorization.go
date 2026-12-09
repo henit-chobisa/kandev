@@ -338,7 +338,8 @@ func automationPackageAction(ctx context.Context, action string) bool {
 // calling automation run.
 func automationLocalPackageAction(action string) bool {
 	switch action {
-	case ws.ActionMCPShowWalkthrough, ws.ActionMCPGetWalkthrough, ws.ActionMCPDeleteWalkthrough, ws.ActionMCPGetDiagnosticBundle:
+	case ws.ActionMCPShowWalkthrough, ws.ActionMCPGetWalkthrough, ws.ActionMCPDeleteWalkthrough, ws.ActionMCPGetDiagnosticBundle,
+		ws.ActionMCPOpenPanel:
 		return true
 	default:
 		return false
