@@ -100,9 +100,9 @@ test("compact lanes survive collapse, workflow filters and preview resizing", as
     await expectCompactColumn(secondColumn);
     await selectHeightWorkflow(testPage, "E2E Workflow");
     await expect(secondColumn).toHaveCount(0);
-    await expect.poll(async () => (await firstColumn.boundingBox())!.height).toBeGreaterThan(400);
+    await expectCompactColumn(firstColumn);
     await testPage.reload();
-    await expect.poll(async () => (await firstColumn.boundingBox())!.height).toBeGreaterThan(400);
+    await expectCompactColumn(firstColumn);
     await selectHeightWorkflow(testPage, "All Workflows");
     await expectCompactColumn(secondColumn);
     await kanban.taskCard(second.seedWorkflowTaskId).click();
@@ -187,8 +187,14 @@ test("dense and sparse workflows size independently and keep the final task reac
       expect(card.bottom).toBeLessThanOrEqual(denseScrollBox!.y + denseScrollBox!.height + 2);
     }
     await expect.poll(async () => (await sparse.boundingBox())?.height).toBe(200);
+    await expect
+      .poll(() => dense.evaluate((element) => element.getBoundingClientRect().height))
+      .toBeGreaterThan(denseTaskCount * 40);
+    expect(
+      await denseScroll.evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeLessThanOrEqual(1);
     await expectBoundedMountedCards(dense);
-    await scrollColumnToBottom(denseScroll);
+    await scrollColumnToBottom(testPage.getByTestId("swimlane-container"));
     const finalCard = dense.getByTestId(`task-card-${finalTask.id}`);
     await expect(finalCard).toBeInViewport();
     await expectBoundedMountedCards(dense);
