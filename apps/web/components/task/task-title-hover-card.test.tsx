@@ -555,3 +555,49 @@ describe("TaskTitleHoverCard — keyboard-focusing the trigger opens the disclos
     await waitFor(() => expect(document.activeElement).toBe(subtaskRow("child-1")));
   });
 });
+
+describe("TaskTitleHoverCard — pointer away from the title and the preview", () => {
+  const POINTER_AWAY_WAIT_MS = 600;
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function openByHover(): Promise<HTMLElement> {
+    const trigger = screen.getByTestId(PREVIEW_TRIGGER_TEST_ID);
+    fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+    await screen.findAllByTestId(HOVER_CARD_TEST_ID);
+    return trigger;
+  }
+
+  it.each([
+    {
+      name: "closes when no focus is inside",
+      open: async () => void (await openByHover()),
+      closes: true,
+    },
+    {
+      name: "closes after a pointer click focused the title",
+      open: async () => {
+        const trigger = screen.getByTestId(PREVIEW_TRIGGER_TEST_ID);
+        const matches = trigger.matches.bind(trigger);
+        vi.spyOn(trigger, "matches").mockImplementation(
+          (selector) => selector !== ":focus-visible" && matches(selector),
+        );
+        trigger.focus();
+        await screen.findAllByTestId(HOVER_CARD_TEST_ID);
+      },
+      closes: true,
+    },
+    { name: "stays open with keyboard focus inside the preview", open: openCard, closes: false },
+  ])("$name", async ({ open, closes }) => {
+    renderCard([
+      makeTask({ id: "parent-1" }),
+      makeTask({ id: "child-1", parentTaskId: "parent-1" }),
+    ]);
+    await open();
+
+    fireEvent.pointerMove(document.body, { pointerType: "mouse" });
+    await wait(POINTER_AWAY_WAIT_MS);
+
+    if (closes) expect(screen.queryByTestId(HOVER_CARD_TEST_ID)).toBeNull();
+    else expect(screen.queryAllByTestId(HOVER_CARD_TEST_ID).length).toBeGreaterThan(0);
+  });
+});
