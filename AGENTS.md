@@ -175,6 +175,8 @@ Production Kandev plugins live in dedicated repositories, not in this monorepo. 
 
 Contract authority is intentionally split by implementation boundary: frontend authors use [`docs/plans/plugins/PLUGIN-API.md`](docs/plans/plugins/PLUGIN-API.md) plus [`apps/web/lib/plugins/types.ts`](apps/web/lib/plugins/types.ts), with concrete Host UI exports in `apps/web/lib/plugins/host-api.ts`; backend authors use `pluginsdk`, the wire contract in `pluginsdk/proto/kandev/plugin/v1/plugin.proto`, and manifest/package rules in `apps/backend/internal/plugins/manifest` and `apps/backend/internal/plugins/pkgtar`. The in-tree fixture under `apps/backend/cmd/plugin-fixture` is test support, not a production plugin starter.
 
+`plugins/documents/` is a fork-only copy of the Documents plugin (its own Go module, built with `make -C plugins/documents`); it is not an upstream plugin and CI does not build it.
+
 ### Runtime profiles (prod / dev / e2e)
 
 When changing runtime profiles, startup configuration, or feature toggles, read [runtime profile guidance](RUNTIME-PROFILES.md) and use `/runtime-feature-flags` for flag lifecycle changes.

@@ -1,0 +1,32 @@
+id: "kandev-plugin-documents"
+api_version: 1
+version: "0.2.0"
+display_name: "Documents"
+description: "A Documents panel on the task page: the Plan and the card's files in one list, with colour marks and a legend per document."
+author: "henit-chobisa"
+categories: ["tools"]
+min_kandev_version: "0.99.0"
+
+runtime:
+  type: binary
+  executables:
+    linux-amd64: "server/plugin-linux-amd64"
+    linux-arm64: "server/plugin-linux-arm64"
+    darwin-amd64: "server/plugin-darwin-amd64"
+    darwin-arm64: "server/plugin-darwin-arm64"
+    windows-amd64: "server/plugin-windows-amd64.exe"
+
+capabilities: {}
+
+webhooks:
+  - key: "docs"
+    description: "The markdown files of one card folder (GET ?task=<task id>)."
+    method: "GET"
+    access: "authenticated"
+  - key: "media"
+    description: "One image or video from the card folder (GET ?task=<task id>&file=<path>)."
+    method: "GET"
+    access: "authenticated"
+
+ui:
+  bundle: "/ui/bundle.js"
