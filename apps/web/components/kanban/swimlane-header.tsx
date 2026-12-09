@@ -1,11 +1,11 @@
 "use client";
 
 import type { HTMLAttributes, ReactNode } from "react";
-import { Badge } from "@kandev/ui/badge";
 import { Checkbox } from "@kandev/ui/checkbox";
 import { IconChevronRight, IconGripVertical } from "@tabler/icons-react";
 import { cn } from "@kandev/ui/lib/utils";
 import { useTranslation } from "react-i18next";
+import type { WorkflowAttention } from "@/lib/kanban/card-meta";
 
 export type SwimlaneHeaderProps = {
   workflowName: string;
@@ -17,7 +17,49 @@ export type SwimlaneHeaderProps = {
   isMultiSelectMode?: boolean;
   /** Per-lane column visibility control; the header stays a pure props component. */
   columnsMenu?: ReactNode;
+  /** Tasks in this workflow that need the user, else tasks with a working agent. */
+  attention?: WorkflowAttention | null;
 };
+
+function AttentionText({ attention }: { attention: WorkflowAttention }) {
+  const { t } = useTranslation();
+  const needs = attention.tone === "needs";
+  return (
+    <span
+      data-testid="swimlane-attention"
+      className={cn(
+        "shrink-0 whitespace-nowrap text-[11px]",
+        needs ? "text-[#8a4300] dark:text-amber-400" : "text-[#1f4fa8] dark:text-blue-400",
+      )}
+    >
+      {needs
+        ? t("kanban:homeBoard.needYou", { count: attention.count })
+        : t("kanban:homeBoard.agentWorking", { count: attention.count })}
+    </span>
+  );
+}
+
+function MultiSelectToggle({ onToggle, active }: { onToggle: () => void; active: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onToggle}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onToggle()}
+      data-testid="multi-select-toggle"
+      className="ml-[5px] flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-[#44443f] transition-colors hover:text-foreground dark:text-muted-foreground"
+    >
+      <Checkbox
+        checked={active}
+        className="pointer-events-none h-3.5 w-3.5"
+        tabIndex={-1}
+        aria-hidden
+      />
+      {t("kanban:multiSelect")}
+    </div>
+  );
+}
 
 export function SwimlaneHeader({
   workflowName,
@@ -28,60 +70,52 @@ export function SwimlaneHeader({
   onToggleMultiSelect,
   isMultiSelectMode,
   columnsMenu,
+  attention,
 }: SwimlaneHeaderProps) {
-  const { t } = useTranslation();
   return (
     <div
-      className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 py-1.5 w-full"
+      className="mx-2.5 mt-[11px] mb-2 flex items-center gap-1.5 rounded-md bg-[#ededea] px-2 py-0.5 dark:bg-muted"
       data-testid="swimlane-header"
       data-multi-select-active={isMultiSelectMode ? "true" : undefined}
     >
-      <div className="flex items-center gap-1">
-        {dragHandleProps && (
-          <div
-            className="cursor-grab active:cursor-grabbing shrink-0"
-            data-testid="swimlane-drag-handle"
-            {...dragHandleProps}
-          >
-            <IconGripVertical className="h-3.5 w-3.5 text-muted-foreground" />
-          </div>
-        )}
-        {onToggleMultiSelect && (
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={onToggleMultiSelect}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onToggleMultiSelect()}
-            data-testid="multi-select-toggle"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
-          >
-            <Checkbox
-              checked={!!isMultiSelectMode}
-              className="pointer-events-none h-3.5 w-3.5"
-              tabIndex={-1}
-              aria-hidden
-            />
-            {t("kanban:multiSelect")}
-          </div>
-        )}
-        <div className="flex-1 border-t border-dashed border-border/50" />
-      </div>
-      <button type="button" onClick={onToggleCollapse} className="cursor-pointer group">
-        <Badge variant="secondary" className="text-xs shrink-0 gap-1.5 px-2.5 py-0.5">
-          <IconChevronRight
-            className={cn(
-              "h-3 w-3 text-muted-foreground transition-transform shrink-0",
-              !isCollapsed && "rotate-90",
-            )}
-          />
+      {dragHandleProps && (
+        <div
+          className="cursor-grab active:cursor-grabbing shrink-0"
+          data-testid="swimlane-drag-handle"
+          {...dragHandleProps}
+        >
+          <IconGripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        aria-expanded={!isCollapsed}
+        className="flex min-w-0 shrink cursor-pointer items-center gap-1.5"
+      >
+        <IconChevronRight
+          className={cn(
+            "h-2.5 w-2.5 shrink-0 text-[#55554f] transition-transform dark:text-muted-foreground",
+            !isCollapsed && "rotate-90",
+          )}
+        />
+        <span className="truncate text-xs font-semibold text-[#1d1d1b] dark:text-foreground">
           {workflowName}
-          <span className="text-muted-foreground/60">{taskCount}</span>
-        </Badge>
+        </span>
+        <span className="shrink-0 rounded-lg bg-white px-1.5 text-[10px] text-[#44443f] dark:bg-background dark:text-muted-foreground">
+          {taskCount}
+        </span>
       </button>
-      <div className="flex items-center gap-1">
-        <div className="flex-1 border-t border-dashed border-border/50" />
-        {columnsMenu}
-      </div>
+      {onToggleMultiSelect && (
+        <MultiSelectToggle onToggle={onToggleMultiSelect} active={!!isMultiSelectMode} />
+      )}
+      <div className="flex-1" />
+      {attention && <AttentionText attention={attention} />}
+      {columnsMenu && (
+        <div className="shrink-0 opacity-60 hover:opacity-100 has-[:focus-visible]:opacity-100">
+          {columnsMenu}
+        </div>
+      )}
     </div>
   );
 }

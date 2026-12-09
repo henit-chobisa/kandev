@@ -1,6 +1,7 @@
 "use client";
 
 import type { HTMLAttributes, ReactNode } from "react";
+import type { WorkflowAttention } from "@/lib/kanban/card-meta";
 import { SwimlaneHeader } from "./swimlane-header";
 
 export type SwimlaneSectionProps = {
@@ -14,6 +15,7 @@ export type SwimlaneSectionProps = {
   isMultiSelectMode?: boolean;
   fillHeight?: boolean;
   columnsMenu?: ReactNode;
+  attention?: WorkflowAttention | null;
   children: ReactNode;
 };
 
@@ -27,6 +29,7 @@ export function SwimlaneSection({
   isMultiSelectMode,
   fillHeight = false,
   columnsMenu,
+  attention,
   children,
 }: SwimlaneSectionProps) {
   return (
@@ -40,6 +43,7 @@ export function SwimlaneSection({
         onToggleMultiSelect={onToggleMultiSelect}
         isMultiSelectMode={isMultiSelectMode}
         columnsMenu={columnsMenu}
+        attention={attention}
       />
       {!isCollapsed && (fillHeight ? <div className="min-h-0 flex-1">{children}</div> : children)}
     </div>

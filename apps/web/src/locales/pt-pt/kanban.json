@@ -134,5 +134,17 @@
   "selectTasks": "Selecionar tarefas",
   "cancelTaskSelection": "Cancelar seleção",
   "groupTasksIntoSectionsByWorkflowStep": "Agrupar as tarefas em secções por etapa do fluxo de trabalho, fluxo de trabalho, repositório, valores de plugin ou não agrupar.",
-  "graph": "Grafo"
+  "graph": "Grafo",
+  "homeBoard.needYou_one": "{{count}} precisa de si",
+  "homeBoard.needYou_other": "{{count}} precisam de si",
+  "homeBoard.agentWorking_one": "{{count}} agente a trabalhar",
+  "homeBoard.agentWorking_other": "{{count}} agentes a trabalhar",
+  "homeBoard.nextNeedsYou": "Precisa de si",
+  "homeBoard.agentIsWorking": "{{agent}} está a trabalhar",
+  "homeBoard.agentFallback": "Agente",
+  "homeBoard.chipNeedsYou": "Precisa de si",
+  "homeBoard.chipAgentWorking": "Agente a trabalhar",
+  "homeBoard.chipDone": "Concluído",
+  "homeBoard.nothingHere": "Nada aqui",
+  "homeBoard.checks": "{{passing}} de {{total}} verificações"
 }

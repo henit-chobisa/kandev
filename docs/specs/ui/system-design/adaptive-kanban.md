@@ -135,40 +135,40 @@ The existing mobile auto-hide E2E scenario covers the nearest mobile surface. It
 `SwimlaneContainer` selects the sizing mode after `useRenderedWorkflowLayout` resolves visible workflows.
 
 - Phone Kanban retains its existing full-height focused workflow.
-- A single rendered desktop or tablet workflow retains full-height columns.
-- Several rendered workflows use compact heights. Collapsed workflows still count toward this condition.
+- Every rendered desktop or tablet Kanban workflow uses content heights, including a single one.
 - Pipeline retains its existing content height.
 
 The sortable wrapper must not assign the parent height to every compact lane. `SwimlaneSection` retains its header outside the collapse guard.
 An optional presentation prop on `ViewContentProps` carries the compact mode into `SwimlaneKanbanContent`.
-That component owns a definite column-area height based on six initial task rows.
+That component owns a definite column-area height based on all of its task rows.
 The minimum remains 12.5rem. The old 25rem maximum is removed.
-The tallest initial segment determines the shared lane height, including column chrome and row spacing.
-A short viewport scrolls the outer workflow container rather than compressing the six-card segment.
+The tallest column determines the shared lane height, including column chrome and row spacing.
+While a task drag is active, the frozen height adds one 76px drop slot.
+A short viewport scrolls the outer workflow container rather than compressing a column.
 The workflow header and native horizontal scrollbar add their own measured height outside this column area.
 The tablet layout receives the definite height directly. The desktop inner track receives it through `AdaptiveDesktopKanban`.
 The desktop outer scroll window uses intrinsic height so its native horizontal scrollbar stays outside the column area.
 `KanbanDragSurface` keeps the existing wrapper, while descendant columns resolve `h-full` against the bounded track.
 
-The outer swimlane container owns vertical travel between workflows. Each column owns vertical travel through its tasks.
+The outer swimlane container owns all vertical travel. Desktop and tablet columns have no internal scroll.
+Their virtualized lists use the outer container as the scroll element, offset by the list's position inside it.
 The desktop scroll window retains horizontal overflow. The document never becomes a board scroll owner.
 On a short viewport, the outer container scrolls instead of compressing lanes below the minimum.
 
 ## Height measurement
 
 `VirtualizedColumnTaskList` retains `virtualizer.getTotalSize()` for the full logical scroll range.
-Its compact sizing report instead sums the first `min(6, taskCount)` logical task-row heights.
+Its compact sizing report sums every logical task-row height.
 The queued WIP divider belongs to its task row and is included once.
 Each row includes its existing gap. Avoid an additional spacing layer.
-The report never uses the currently visible six rows after scrolling.
+The report never uses only the currently visible rows.
 
-Use the virtualizer's existing keyed measurement data and estimates for those first six rows.
-Retain measured prefix sizes when those rows leave the mounted window.
-Do not mount all tasks or a hidden measurement copy to calculate this prefix.
-The current overscan of five lets the initial bounded window measure the prefix.
-Width, card presentation, and ordered prefix identity changes invalidate the bounded first-six prefix cache.
+Use the virtualizer's existing keyed measurement data and estimates for every row.
+Retain measured sizes when rows leave the mounted window.
+Do not mount all tasks or a hidden measurement copy to calculate the height.
+Width, card presentation, and ordered row identity changes invalidate the measured row cache.
 Task metadata changes remeasure mounted prefix rows. Offscreen invalidated rows use valid estimates until they return to the mounted window, then their measured size replaces the estimate.
-The invalidation is local to the first six logical rows and does not clear the full virtualizer cache or mount additional tasks.
+The invalidation does not clear the full virtualizer cache or mount additional tasks.
 A small pure prefix-height helper can isolate divider, spacing, and missing-measurement behavior for tests.
 
 The existing optional callback carries the prefix total to `useColumnNaturalHeight`.

@@ -16,6 +16,8 @@ import type { WorkflowStep } from "../kanban-column";
 import type { KanbanExternalLinkAvailability } from "../kanban-external-link-availability";
 import { useKanbanOverflow } from "@/hooks/domains/kanban/use-kanban-overflow";
 import { useCompactPrefixMeasurements } from "@/hooks/domains/kanban/use-compact-prefix-measurements";
+import { useSharedScrollMargin } from "@/hooks/domains/kanban/use-shared-scroll-margin";
+import { useHomeBoardScroller } from "./home-board-context";
 import { KanbanOverflowFades } from "./kanban-overflow-fades";
 
 export { getCompactTaskPrefixHeight } from "@/hooks/domains/kanban/use-compact-prefix-measurements";
@@ -57,6 +59,8 @@ type VirtualizedColumnTaskListProps = {
   onToggleSelect?: (taskId: string) => void;
   onSelectRange?: (taskId: string, orderedIds: string[]) => void;
   isMultiSelectMode?: boolean;
+  /** True when the column is the workflow's last step. */
+  isLastStep?: boolean;
 };
 
 function useStableTaskIds(tasks: Task[]): string[] {
@@ -209,6 +213,7 @@ type VirtualizedTaskRowProps = Pick<
   | "onToggleSelect"
   | "onSelectRange"
   | "isMultiSelectMode"
+  | "isLastStep"
 > & {
   task: Task;
   queuedCount: number;
@@ -255,7 +260,8 @@ function rowDisplayPropsEqual(
     previous.isDeleting === next.isDeleting &&
     previous.isArchiving === next.isArchiving &&
     previous.selectedIds === next.selectedIds &&
-    previous.isMultiSelectMode === next.isMultiSelectMode
+    previous.isMultiSelectMode === next.isMultiSelectMode &&
+    previous.isLastStep === next.isLastStep
   );
 }
 
@@ -324,6 +330,7 @@ const VirtualizedTaskRow = memo(function VirtualizedTaskRow({
   onToggleSelect,
   onSelectRange,
   isMultiSelectMode,
+  isLastStep,
 }: VirtualizedTaskRowProps) {
   const { t } = useTranslation();
   return (
@@ -367,6 +374,7 @@ const VirtualizedTaskRow = memo(function VirtualizedTaskRow({
         onToggleSelect={onToggleSelect}
         onRangeSelect={onSelectRange ? (taskId) => onSelectRange(taskId, columnTaskIds) : undefined}
         isMultiSelectMode={isMultiSelectMode}
+        isLastStep={isLastStep}
       />
     </DroppableTaskRow>
   );
@@ -400,9 +408,13 @@ export function VirtualizedColumnTaskList({
   onToggleSelect,
   onSelectRange,
   isMultiSelectMode,
+  isLastStep,
 }: VirtualizedColumnTaskListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const sharedScrollerRef = useHomeBoardScroller();
+  const usesSharedScroller = !!onContentHeightChange && !!sharedScrollerRef;
+  const scrollMargin = useSharedScrollMargin(sharedScrollerRef, contentRef, usesSharedScroller);
   const columnTaskIds = useStableTaskIds(orderedTasks);
   const stableExternalLinkAvailability =
     useStableExternalLinkAvailability(externalLinkAvailability);
@@ -410,9 +422,10 @@ export function VirtualizedColumnTaskList({
     (index: number) => (queuedCount > 0 && index === queuedStartIndex ? 136 : 96),
     [queuedCount, queuedStartIndex],
   );
-  const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
+  const virtualizer = useVirtualizer<HTMLElement, HTMLDivElement>({
     count: orderedTasks.length,
-    getScrollElement: () => scrollRef.current,
+    getScrollElement: () => (usesSharedScroller ? sharedScrollerRef.current : scrollRef.current),
+    scrollMargin,
     estimateSize,
     getItemKey: (index) => orderedTasks[index]?.id ?? index,
     overscan: 5,
@@ -446,11 +459,16 @@ export function VirtualizedColumnTaskList({
   const { t } = useTranslation();
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className={cn("relative flex flex-col", !usesSharedScroller && "min-h-0 flex-1")}>
       <div
         ref={scrollRef}
         aria-label={t("kanban:tasksInStep", { step: step.title })}
-        className="kanban-scroll-region min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-auto px-1 pt-1"
+        className={cn(
+          "overflow-x-hidden px-1 pt-1",
+          usesSharedScroller
+            ? "flex-none"
+            : "kanban-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-auto",
+        )}
         data-kanban-scroll-active={overflow.isScrolling}
         data-kanban-scroll-bottom={overflow.canScrollBottom}
         data-kanban-scroll-top={overflow.canScrollTop}
@@ -487,7 +505,7 @@ export function VirtualizedColumnTaskList({
                 queuedCount={queuedCount}
                 queuedStartIndex={queuedStartIndex}
                 virtualIndex={virtualItem.index}
-                top={virtualItem.start}
+                top={virtualItem.start - scrollMargin}
                 measureElement={virtualizer.measureElement}
                 insertionEdge={insertionEdge}
                 forceShowIndicator={isKeyboardAdjacent}
@@ -513,6 +531,7 @@ export function VirtualizedColumnTaskList({
                 onToggleSelect={onToggleSelect}
                 onSelectRange={onSelectRange}
                 isMultiSelectMode={isMultiSelectMode}
+                isLastStep={isLastStep}
               />
             );
           })}

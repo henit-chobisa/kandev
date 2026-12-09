@@ -1,6 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { WorkflowStep } from "@/components/kanban-column";
 
+/** Room for the drop slot a lane shows below its last card while a card is dragged over it. */
+export const DRAG_DROP_SLOT_PX = 76;
+
+function toColumnHeight(height: number): string {
+  return `max(12.5rem, ${height}px)`;
+}
+
 export function useCompactSwimlaneHeight(
   enabled: boolean,
   steps: WorkflowStep[],
@@ -27,12 +34,13 @@ export function useCompactSwimlaneHeight(
     });
   }, [enabled, steps]);
   const naturalHeight = Math.max(0, ...steps.map((step) => heights[step.id] ?? 0));
-  const nextHeight = `max(12.5rem, ${naturalHeight}px)`;
-  const settledHeight = useRef(nextHeight);
+  const settledHeight = useRef(naturalHeight);
   useLayoutEffect(() => {
-    if (!isDragging) settledHeight.current = nextHeight;
-  }, [isDragging, nextHeight]);
-  const columnHeight = isDragging ? settledHeight.current : nextHeight;
+    if (!isDragging) settledHeight.current = naturalHeight;
+  }, [isDragging, naturalHeight]);
+  const columnHeight = isDragging
+    ? toColumnHeight(settledHeight.current + DRAG_DROP_SLOT_PX)
+    : toColumnHeight(naturalHeight);
   return {
     columnHeight: enabled ? columnHeight : undefined,
     onNaturalHeightChange: enabled ? onNaturalHeightChange : undefined,

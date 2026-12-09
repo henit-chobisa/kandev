@@ -38,6 +38,8 @@ export interface Task {
    * finished — the workflow may leave the task in IN_PROGRESS for review.
    */
   primarySessionState?: string | null;
+  /** Display name of the agent that runs the primary session. */
+  primaryAgentName?: string | null;
   primarySessionPendingAction?: TaskPendingAction | null;
   taskPendingAction?: TaskPendingAction | null;
   /**

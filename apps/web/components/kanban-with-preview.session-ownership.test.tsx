@@ -143,7 +143,9 @@ function installKanbanViewport() {
     Object.defineProperty(HTMLElement.prototype, property, {
       configurable: true,
       get() {
-        if (this.matches('[data-testid="kanban-column-scroll"]')) {
+        if (
+          this.matches('[data-testid="kanban-column-scroll"], [data-testid="swimlane-container"]')
+        ) {
           return property === "offsetHeight" ? 600 : 320;
         }
         return original?.get?.call(this) ?? 0;

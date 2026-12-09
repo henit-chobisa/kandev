@@ -17,6 +17,7 @@ import {
   VirtualizedColumnTaskList,
   type KeyboardReorderDraft,
 } from "./kanban/virtualized-column-task-list";
+import { useHomeBoardLook } from "./kanban/home-board-context";
 
 export interface WorkflowStep {
   id: string;
@@ -57,6 +58,74 @@ interface KanbanColumnProps {
   /** The card currently picked up via the keyboard, if any (AC.12). */
   keyboardDraft?: KeyboardReorderDraft | null;
   onCardKeyDown?: (event: React.KeyboardEvent, task: Task) => void;
+  /** True when this column is the workflow's last step. */
+  isLastStep?: boolean;
+}
+
+function useWipCount(step: WorkflowStep, tasks: Task[]) {
+  const { t } = useTranslation();
+  const admittedTaskCount = countAdmittedTasks(tasks);
+  const overWipLimit = isOverWipLimit(admittedTaskCount, step.wip_limit);
+  const label = formatWipCount(admittedTaskCount, step.wip_limit);
+  return {
+    label,
+    overWipLimit,
+    ariaLabel: overWipLimit ? t("kanban:tasksOverWipLimit", { label }) : undefined,
+    title: overWipLimit ? t("kanban:overWipLimit") : undefined,
+    queuedCount: partitionWipTasks(tasks, step.id).queued.length,
+  };
+}
+
+function QueuedCount({ count }: { count: number }) {
+  const { t } = useTranslation();
+  if (count <= 0) return null;
+  return (
+    <span className="text-xs text-muted-foreground" data-testid="kanban-queued-count">
+      {t("kanban:queuedCount", { count })}
+    </span>
+  );
+}
+
+function HomeBoardColumnHeader({
+  step,
+  tasks,
+  headerRef,
+  isLastStep,
+}: {
+  step: WorkflowStep;
+  tasks: Task[];
+  headerRef: Ref<HTMLDivElement>;
+  isLastStep: boolean;
+}) {
+  const wip = useWipCount(step, tasks);
+  return (
+    <div
+      ref={headerRef}
+      className="mb-1.5 flex min-h-[22px] shrink-0 items-center gap-1.5 px-[3px] pt-[3px] pb-[2px]"
+    >
+      <div
+        data-testid="kanban-column-dot"
+        className={cn(
+          "h-2 w-2 shrink-0 rounded-full",
+          isLastStep ? "bg-[#2e8b4e] dark:bg-emerald-500" : "bg-[#8a8a84] dark:bg-muted-foreground",
+        )}
+      />
+      <h2 className="truncate whitespace-nowrap text-xs font-semibold">{step.title}</h2>
+      <span
+        className={cn(
+          "shrink-0 text-[11px] tabular-nums",
+          wip.overWipLimit
+            ? "text-amber-700 dark:text-amber-300"
+            : "text-[#6b6b66] dark:text-muted-foreground",
+        )}
+        aria-label={wip.ariaLabel}
+        title={wip.title}
+      >
+        {wip.label}
+      </span>
+      <QueuedCount count={wip.queuedCount} />
+    </div>
+  );
 }
 
 function ColumnHeader({
@@ -68,11 +137,7 @@ function ColumnHeader({
   tasks: Task[];
   headerRef: Ref<HTMLDivElement>;
 }) {
-  const { t } = useTranslation();
-  const admittedTaskCount = countAdmittedTasks(tasks);
-  const overWipLimit = isOverWipLimit(admittedTaskCount, step.wip_limit);
-  const wipCountLabel = formatWipCount(admittedTaskCount, step.wip_limit);
-  const queuedCount = partitionWipTasks(tasks, step.id).queued.length;
+  const wip = useWipCount(step, tasks);
 
   return (
     <div ref={headerRef} className="flex shrink-0 items-center justify-between pb-2 mb-3 px-1">
@@ -83,21 +148,15 @@ function ColumnHeader({
           variant="secondary"
           className={cn(
             "text-xs tabular-nums",
-            overWipLimit &&
+            wip.overWipLimit &&
               "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300",
           )}
-          aria-label={
-            overWipLimit ? t("kanban:tasksOverWipLimit", { label: wipCountLabel }) : undefined
-          }
-          title={overWipLimit ? t("kanban:overWipLimit") : undefined}
+          aria-label={wip.ariaLabel}
+          title={wip.title}
         >
-          {wipCountLabel}
+          {wip.label}
         </Badge>
-        {queuedCount > 0 && (
-          <span className="text-xs text-muted-foreground" data-testid="kanban-queued-count">
-            {t("kanban:queuedCount", { count: queuedCount })}
-          </span>
-        )}
+        <QueuedCount count={wip.queuedCount} />
       </div>
     </div>
   );
@@ -143,7 +202,8 @@ function columnDisplayPropsEqual(previous: KanbanColumnProps, next: KanbanColumn
     previous.archivingTaskId === next.archivingTaskId &&
     previous.hideHeader === next.hideHeader &&
     previous.selectedIds === next.selectedIds &&
-    previous.isMultiSelectMode === next.isMultiSelectMode
+    previous.isMultiSelectMode === next.isMultiSelectMode &&
+    previous.isLastStep === next.isLastStep
   );
 }
 
@@ -160,6 +220,27 @@ function kanbanColumnPropsEqual(previous: KanbanColumnProps, next: KanbanColumnP
     previous.activeTaskId === next.activeTaskId &&
     previous.keyboardDraft === next.keyboardDraft
   );
+}
+
+function useColumnTasks(tasks: Task[], stepId: string) {
+  const kanbanSort = useAppStore((state) => state.userSettings.kanbanSort);
+  const taskComparator = useMemo(() => pickKanbanColumnComparator(kanbanSort), [kanbanSort]);
+
+  // Access repositories from store to pass repository names to cards
+  const repositoriesByWorkspace = useAppStore((state) => state.repositories.itemsByWorkspaceId);
+  const repositories = useMemo(
+    () => Object.values(repositoriesByWorkspace).flat() as Repository[],
+    [repositoriesByWorkspace],
+  );
+
+  // Ordered ids of the cards rendered in this column — the source of truth for
+  // shift-click range selection (matches exactly what the user sees).
+  const { admitted, queued } = useMemo(
+    () => partitionWipTasks(tasks, stepId, taskComparator),
+    [tasks, stepId, taskComparator],
+  );
+  const orderedTasks = useMemo(() => [...admitted, ...queued], [admitted, queued]);
+  return { repositories, admitted, queued, orderedTasks };
 }
 
 export const KanbanColumn = memo(function KanbanColumn({
@@ -186,7 +267,9 @@ export const KanbanColumn = memo(function KanbanColumn({
   activeTaskId,
   keyboardDraft,
   onCardKeyDown,
+  isLastStep = false,
 }: KanbanColumnProps) {
+  const homeBoardLook = useHomeBoardLook();
   const { setNodeRef, isOver } = useDroppable({
     id: step.id,
   });
@@ -202,36 +285,28 @@ export const KanbanColumn = memo(function KanbanColumn({
     [columnRef, setNodeRef],
   );
   const activeWorkspaceId = useAppStore((state) => state.workspaces.activeId);
-  const kanbanSort = useAppStore((state) => state.userSettings.kanbanSort);
-  const taskComparator = useMemo(() => pickKanbanColumnComparator(kanbanSort), [kanbanSort]);
-
-  // Access repositories from store to pass repository names to cards
-  const repositoriesByWorkspace = useAppStore((state) => state.repositories.itemsByWorkspaceId);
-  const repositories = useMemo(
-    () => Object.values(repositoriesByWorkspace).flat() as Repository[],
-    [repositoriesByWorkspace],
-  );
-
-  // Ordered ids of the cards rendered in this column — the source of truth for
-  // shift-click range selection (matches exactly what the user sees).
-  const { admitted, queued } = useMemo(
-    () => partitionWipTasks(tasks, step.id, taskComparator),
-    [tasks, step.id, taskComparator],
-  );
-  const orderedTasks = useMemo(() => [...admitted, ...queued], [admitted, queued]);
+  const { repositories, admitted, queued, orderedTasks } = useColumnTasks(tasks, step.id);
 
   return (
     <div
       ref={setColumnRef}
       data-testid={`kanban-column-${step.id}`}
       className={cn(
-        "flex flex-col flex-1 h-full min-w-0 px-3 py-2 sm:min-h-[200px]",
-        "border-r border-dashed border-border/50 last:border-r-0",
-        isOver && "bg-primary/5",
+        "flex flex-col flex-1 h-full min-w-0 sm:min-h-[200px]",
+        homeBoardLook ? homeBoardColumnClass(isOver) : stockColumnClass(isOver),
       )}
     >
-      {/* Column Header */}
-      {!hideHeader && <ColumnHeader step={step} tasks={tasks} headerRef={headerRef} />}
+      {!hideHeader &&
+        (homeBoardLook ? (
+          <HomeBoardColumnHeader
+            step={step}
+            tasks={tasks}
+            headerRef={headerRef}
+            isLastStep={isLastStep}
+          />
+        ) : (
+          <ColumnHeader step={step} tasks={tasks} headerRef={headerRef} />
+        ))}
 
       <VirtualizedColumnTaskList
         onContentHeightChange={onContentHeightChange}
@@ -260,7 +335,46 @@ export const KanbanColumn = memo(function KanbanColumn({
         onToggleSelect={onToggleSelect}
         onSelectRange={onSelectRange}
         isMultiSelectMode={isMultiSelectMode}
+        isLastStep={isLastStep}
       />
+      {homeBoardLook && tasks.length === 0 && <EmptyLane />}
+      {homeBoardLook && isOver && <DropSlot />}
     </div>
   );
 }, kanbanColumnPropsEqual);
+
+function stockColumnClass(isOver: boolean): string {
+  return cn(
+    "px-3 py-2 border-r border-dashed border-border/50 last:border-r-0",
+    isOver && "bg-primary/5",
+  );
+}
+
+function homeBoardColumnClass(isOver: boolean): string | false {
+  return (
+    isOver &&
+    "rounded-lg bg-[#284b63]/[.04] shadow-[0_0_0_4px_rgba(40,75,99,0.04)] dark:bg-primary/10 dark:shadow-none"
+  );
+}
+
+function EmptyLane() {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-testid="kanban-column-empty"
+      className="rounded-md border border-dashed border-[#d6d6d0] p-2.5 text-[11px] text-[#6b6b66] dark:border-border dark:text-muted-foreground"
+    >
+      {t("kanban:homeBoard.nothingHere")}
+    </div>
+  );
+}
+
+function DropSlot() {
+  return (
+    <div
+      data-testid="kanban-column-drop-slot"
+      aria-hidden="true"
+      className="mx-1 mt-0.5 h-[76px] shrink-0 rounded-md border-[1.5px] border-dashed border-[#284b63] bg-[#284b63]/[.06] dark:border-primary dark:bg-primary/10"
+    />
+  );
+}

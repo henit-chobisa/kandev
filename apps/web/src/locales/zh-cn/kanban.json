@@ -134,5 +134,17 @@
   "cancelTaskSelection": "取消选择",
   "bulkSelected_one": "已选择 {{count}} 个",
   "groupTasksIntoSectionsByWorkflowStep": "按工作流步骤、工作流、仓库、插件提供的值分组，或不分组。",
-  "graph": "关系图"
+  "graph": "关系图",
+  "homeBoard.needYou_one": "{{count}} 个待你处理",
+  "homeBoard.needYou_other": "{{count}} 个待你处理",
+  "homeBoard.agentWorking_one": "{{count}} 个代理工作中",
+  "homeBoard.agentWorking_other": "{{count}} 个代理工作中",
+  "homeBoard.nextNeedsYou": "需要你处理",
+  "homeBoard.agentIsWorking": "{{agent}} 正在工作",
+  "homeBoard.agentFallback": "代理",
+  "homeBoard.chipNeedsYou": "待处理",
+  "homeBoard.chipAgentWorking": "代理工作中",
+  "homeBoard.chipDone": "已完成",
+  "homeBoard.nothingHere": "暂无内容",
+  "homeBoard.checks": "检查 {{passing}}/{{total}}"
 }

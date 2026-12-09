@@ -68,7 +68,7 @@ describe("findTaskIndex", () => {
 });
 
 describe("getCompactTaskPrefixHeight", () => {
-  it("uses measured rows when available and estimates the rest of the six-row prefix", () => {
+  it("uses measured rows when available and estimates every other row", () => {
     const taskIds = ["a", "b", "c", "d", "e", "f", "g"];
     const estimateSize = (index: number) => 10 + index;
 
@@ -82,14 +82,14 @@ describe("getCompactTaskPrefixHeight", () => {
         ],
         estimateSize,
       ),
-    ).toBe(385);
+    ).toBe(1285);
   });
 
-  it("keeps the queued divider estimate in its logical row and excludes later tasks", () => {
+  it("keeps the queued divider estimate in its logical row and counts every task", () => {
     const taskIds = ["a", "b", "c", "queued", "e", "f", "g"];
     const estimateSize = (index: number) => (index === 3 ? 136 : 96);
 
-    expect(getCompactTaskPrefixHeight(taskIds, [], estimateSize)).toBe(616);
+    expect(getCompactTaskPrefixHeight(taskIds, [], estimateSize)).toBe(712);
   });
 
   it("ignores sparse virtualizer measurement holes", () => {

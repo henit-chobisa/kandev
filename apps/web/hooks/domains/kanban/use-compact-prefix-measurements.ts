@@ -2,8 +2,6 @@ import { useLayoutEffect, useReducer, useRef, useState, type RefObject } from "r
 import type { KanbanPresentation, Task } from "@/components/kanban-card";
 import type { KanbanExternalLinkAvailability } from "@/components/kanban-external-link-availability";
 
-export const COMPACT_PREFIX_ROW_COUNT = 6;
-
 export type CompactRowMeasurement = {
   index: number;
   key: string | number | bigint;
@@ -28,16 +26,14 @@ export function getCompactTaskPrefixHeight(
   for (const item of measurements) {
     if (item) sizeByKey.set(item.key, item.size);
   }
-  return taskIds
-    .slice(0, COMPACT_PREFIX_ROW_COUNT)
-    .reduce(
-      (total, taskId, index) =>
-        total +
-        (invalidatedKeys?.has(taskId)
-          ? estimateSize(index)
-          : (sizeByKey.get(taskId) ?? estimateSize(index))),
-      0,
-    );
+  return taskIds.reduce(
+    (total, taskId, index) =>
+      total +
+      (invalidatedKeys?.has(taskId)
+        ? estimateSize(index)
+        : (sizeByKey.get(taskId) ?? estimateSize(index))),
+    0,
+  );
 }
 
 function useScrollViewportWidth(scrollRef: RefObject<HTMLDivElement | null>): number {
@@ -134,7 +130,7 @@ function useCompactPrefixRevision({
 }): number {
   const previousRef = useRef<PrefixRevisionSnapshot | null>(null);
   const nextSnapshot = {
-    prefixTasks: orderedTasks.slice(0, COMPACT_PREFIX_ROW_COUNT),
+    prefixTasks: orderedTasks,
     queuedStartIndex,
     queuedCount,
     presentation,
@@ -197,7 +193,7 @@ export function useCompactPrefixMeasurements({
   const previousPrefixRevisionRef = useRef(prefixRevision);
   const [, forcePrefixRefresh] = useReducer((value: number) => value + 1, 0);
   if (previousPrefixRevisionRef.current !== prefixRevision) {
-    stalePrefixKeysRef.current = new Set(taskIds.slice(0, COMPACT_PREFIX_ROW_COUNT));
+    stalePrefixKeysRef.current = new Set(taskIds);
     previousPrefixRevisionRef.current = prefixRevision;
   }
 
@@ -217,7 +213,7 @@ export function useCompactPrefixMeasurements({
     if (staleKeys.size === 0) return;
 
     let remeasured = false;
-    for (const [index, taskId] of taskIds.slice(0, COMPACT_PREFIX_ROW_COUNT).entries()) {
+    for (const [index, taskId] of taskIds.entries()) {
       if (!staleKeys.has(taskId)) continue;
       const element = virtualizer.elementsCache.get(taskId);
       if (element) {

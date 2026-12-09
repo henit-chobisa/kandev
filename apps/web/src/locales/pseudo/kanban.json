@@ -134,5 +134,17 @@
   "selectTasks": "Śēĺēćţ ţàśķś",
   "cancelTaskSelection": "Ćàńćēĺ śēĺēćţĩōń",
   "groupTasksIntoSectionsByWorkflowStep": "Ĝŕōũƥ ţàśķś ĩńţō śēćţĩōńś ƀŷ ŵōŕķƒĺōŵ śţēƥ, ŵōŕķƒĺōŵ, ŕēƥōśĩţōŕŷ, ƥĺũĝĩń-ƥŕōvĩďēď vàĺũēś, ōŕ ńōńē.",
-  "graph": "Ĝŕàƥĥ"
+  "graph": "Ĝŕàƥĥ",
+  "homeBoard.needYou_one": "{{count}} ńēēďś ŷōũ",
+  "homeBoard.needYou_other": "{{count}} ńēēď ŷōũ",
+  "homeBoard.agentWorking_one": "{{count}} àĝēńţ ŵōŕķĩńĝ",
+  "homeBoard.agentWorking_other": "{{count}} àĝēńţś ŵōŕķĩńĝ",
+  "homeBoard.nextNeedsYou": "Ńēēďś ŷōũ",
+  "homeBoard.agentIsWorking": "{{agent}} ĩś ŵōŕķĩńĝ",
+  "homeBoard.agentFallback": "Àĝēńţ",
+  "homeBoard.chipNeedsYou": "Ńēēďś ŷōũ",
+  "homeBoard.chipAgentWorking": "Àĝēńţ ŵōŕķĩńĝ",
+  "homeBoard.chipDone": "Ďōńē",
+  "homeBoard.nothingHere": "Ńōţĥĩńĝ ĥēŕē",
+  "homeBoard.checks": "{{passing}} ōƒ {{total}} ćĥēćķś"
 }

@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { IconSubtask } from "@tabler/icons-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@kandev/ui/popover";
@@ -14,6 +21,7 @@ import { TaskSubtaskRow } from "./task-subtask-row";
 const MAX_VISIBLE_SUBTASKS = 12;
 const OPEN_DELAY_MS = 200;
 const CLOSE_DELAY_MS = 100;
+const POINTER_AWAY_CLOSE_MS = 400;
 const PREVIEW_FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -82,6 +90,56 @@ function ParentSection({ parentTaskId }: { parentTaskId?: string | null }) {
   );
 }
 
+function hasKeyboardFocusInside(
+  regions: Array<RefObject<HTMLElement | null>>,
+  keyboardSession: boolean,
+): boolean {
+  const active = document.activeElement;
+  if (!active || !regions.some((region) => region.current?.contains(active))) return false;
+  return keyboardSession || active.matches(":focus-visible");
+}
+
+/**
+ * While the preview is open, a pointer that stays outside both the title and the
+ * preview for 400 ms closes it, unless keyboard focus is inside either one.
+ */
+function useCloseWhenPointerAway(
+  { open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void },
+  triggerRef: RefObject<HTMLElement | null>,
+  contentRef: RefObject<HTMLElement | null>,
+  keyboardSessionRef: RefObject<boolean>,
+) {
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  useEffect(() => {
+    if (!open) return;
+    const regions = [triggerRef, contentRef];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clear = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      const target = event.target instanceof Node ? event.target : null;
+      if (target && regions.some((region) => region.current?.contains(target))) {
+        clear();
+        return;
+      }
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        if (hasKeyboardFocusInside(regions, keyboardSessionRef.current)) return;
+        onOpenChangeRef.current(false);
+      }, POINTER_AWAY_CLOSE_MS);
+    };
+    document.addEventListener("pointermove", onPointerMove, true);
+    return () => {
+      document.removeEventListener("pointermove", onPointerMove, true);
+      clear();
+    };
+  }, [open, triggerRef, contentRef, keyboardSessionRef]);
+}
+
 function DesktopTaskTitlePreview({
   title,
   children,
@@ -105,6 +163,7 @@ function DesktopTaskTitlePreview({
   const contentRef = useRef<HTMLDivElement>(null);
   const keyboardSessionRef = useRef(false);
   const hover = useHoverPopover({ openDelayMs: OPEN_DELAY_MS, closeDelayMs: CLOSE_DELAY_MS });
+  useCloseWhenPointerAway(hover, triggerRef, contentRef, keyboardSessionRef);
 
   const handleTriggerClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (event.detail !== 0) return;

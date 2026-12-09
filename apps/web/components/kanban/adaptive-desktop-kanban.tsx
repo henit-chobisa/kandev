@@ -9,7 +9,7 @@ import {
   useKanbanHorizontalDragScroll,
 } from "@/hooks/domains/kanban/use-kanban-horizontal-drag-scroll";
 import { useKanbanOverflow } from "@/hooks/domains/kanban/use-kanban-overflow";
-import { getKanbanColumnGridTemplate, KANBAN_COLUMN_MIN_PX } from "./kanban-grid-template";
+import { HomeBoardLookContext } from "./home-board-context";
 import { KanbanOverflowFades } from "./kanban-overflow-fades";
 
 type AdaptiveDesktopKanbanProps = {
@@ -19,7 +19,8 @@ type AdaptiveDesktopKanbanProps = {
   renderColumn: (step: WorkflowStep) => ReactNode;
 };
 
-const KANBAN_DRAG_END_RESERVE = `max(0px, calc(100cqw - ${KANBAN_COLUMN_MIN_PX}px))`;
+const KANBAN_LANE_PX = 280;
+const KANBAN_DRAG_END_RESERVE = `max(0px, calc(100cqw - ${KANBAN_LANE_PX}px))`;
 
 export function AdaptiveDesktopKanban({
   columnHeight,
@@ -44,71 +45,61 @@ export function AdaptiveDesktopKanban({
   });
 
   return (
-    <div
-      data-testid="desktop-kanban-layout"
-      className="relative h-full min-h-0 min-w-0"
-      style={{ height: columnHeight ? "auto" : undefined }}
-    >
+    <HomeBoardLookContext.Provider value={true}>
       <div
-        ref={scrollWindowRef}
-        {...{ [KANBAN_BOUNDED_DRAG_SCROLL_ATTRIBUTE]: "" }}
-        aria-label={t("kanban:columns")}
-        data-testid="desktop-kanban-scroll-window"
-        className={`kanban-scroll-region h-full min-h-0 min-w-0 overflow-x-auto overscroll-y-auto ${
-          isPanCandidate ? "cursor-grabbing" : ""
-        } ${isPanning ? "select-none" : ""} ${isDragging ? "scrollbar-hide snap-none" : "snap-x snap-mandatory"}`}
-        data-kanban-scroll-axis="horizontal"
-        data-kanban-scroll-active={overflow.isScrolling}
-        data-kanban-scroll-left={overflow.canScrollLeft}
-        data-kanban-scroll-right={overflow.canScrollRight}
-        style={{
-          height: columnHeight ? "auto" : undefined,
-          containerType: "inline-size",
-          scrollSnapType: isDragging || isPanning ? "none" : undefined,
-        }}
-        onPointerDownCapture={capturePointer}
-        onPointerMoveCapture={capturePointer}
-        onTouchStartCapture={capturePointer}
-        onTouchMoveCapture={capturePointer}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={cancelPan}
-        onMouseLeave={cancelPan}
-        tabIndex={0}
+        data-testid="desktop-kanban-layout"
+        className="relative h-full min-h-0 min-w-0"
+        style={{ height: columnHeight ? "auto" : undefined }}
       >
         <div
-          className="flex h-full min-h-0"
+          ref={scrollWindowRef}
+          {...{ [KANBAN_BOUNDED_DRAG_SCROLL_ATTRIBUTE]: "" }}
+          aria-label={t("kanban:columns")}
+          data-testid="desktop-kanban-scroll-window"
+          className={`kanban-scroll-region h-full min-h-0 min-w-0 overflow-x-auto overscroll-y-auto ${
+            isPanCandidate ? "cursor-grabbing" : ""
+          } ${isPanning ? "select-none" : ""} ${isDragging ? "scrollbar-hide snap-none" : "snap-x snap-mandatory"}`}
+          data-kanban-scroll-axis="horizontal"
+          data-kanban-scroll-active={overflow.isScrolling}
+          data-kanban-scroll-left={overflow.canScrollLeft}
+          data-kanban-scroll-right={overflow.canScrollRight}
           style={{
-            height: columnHeight,
-            width: `calc(max(100cqw, ${steps.length * KANBAN_COLUMN_MIN_PX}px) + ${
-              isDragging ? KANBAN_DRAG_END_RESERVE : "0px"
-            })`,
+            height: columnHeight ? "auto" : undefined,
+            containerType: "inline-size",
+            scrollSnapType: isDragging || isPanning ? "none" : undefined,
           }}
+          onPointerDownCapture={capturePointer}
+          onPointerMoveCapture={capturePointer}
+          onTouchStartCapture={capturePointer}
+          onTouchMoveCapture={capturePointer}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={cancelPan}
+          onMouseLeave={cancelPan}
+          tabIndex={0}
         >
-          <div
-            ref={laneGridRef}
-            data-testid="desktop-kanban-lane-grid"
-            className="grid h-full min-h-0 flex-none gap-0"
-            style={{
-              gridTemplateColumns: getKanbanColumnGridTemplate(steps.length),
-              width: `max(100cqw, ${steps.length * KANBAN_COLUMN_MIN_PX}px)`,
-            }}
-          >
-            {steps.map((step) => (
-              <div
-                key={step.id}
-                data-kanban-step-id={step.id}
-                className="min-h-0 min-w-0 snap-start"
-              >
-                {renderColumn(step)}
-              </div>
-            ))}
+          <div className="flex h-full min-h-0 w-max min-w-full" style={{ height: columnHeight }}>
+            <div
+              ref={laneGridRef}
+              data-testid="desktop-kanban-lane-grid"
+              className="flex h-full min-h-0 w-max flex-none gap-2.5 px-4"
+            >
+              {steps.map((step) => (
+                <div
+                  key={step.id}
+                  data-kanban-step-id={step.id}
+                  className="min-h-0 w-[280px] flex-none snap-start"
+                >
+                  {renderColumn(step)}
+                </div>
+              ))}
+            </div>
+            {isDragging && <DragEndReserve />}
           </div>
-          {isDragging && <DragEndReserve />}
         </div>
+        <KanbanOverflowFades axis="horizontal" state={overflow} />
       </div>
-      <KanbanOverflowFades axis="horizontal" state={overflow} />
-    </div>
+    </HomeBoardLookContext.Provider>
   );
 }
 

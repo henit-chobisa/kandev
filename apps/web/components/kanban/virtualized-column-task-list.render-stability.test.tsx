@@ -106,7 +106,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("VirtualizedColumnTaskList card render isolation", () => {
-  it("reports only the first six logical rows for compact lane sizing", () => {
+  it("reports every logical row for compact lane sizing", () => {
     const report = vi.fn();
     const tasks = Array.from({ length: 8 }, (_, index) => ({
       ...TASK_A,
@@ -117,7 +117,7 @@ describe("VirtualizedColumnTaskList card render isolation", () => {
 
     render(<TaskList tasks={tasks} onContentHeightChange={report} />);
 
-    expect(report).toHaveBeenLastCalledWith(600, expect.any(HTMLDivElement));
+    expect(report).toHaveBeenLastCalledWith(800, expect.any(HTMLDivElement));
   });
 
   it("invalidates an offscreen prefix row and remeasures it when it returns", () => {

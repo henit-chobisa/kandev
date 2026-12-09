@@ -18,8 +18,16 @@ import {
   RepoChipRow,
 } from "@/components/kanban-card-status-strip";
 import { KanbanCardPriorityIndicator } from "@/components/kanban-card-priority-indicator";
+import {
+  KanbanCardNextRow,
+  KanbanCardRefRow,
+  KanbanCardStatusRow,
+  useKanbanCardPR,
+} from "@/components/kanban-card-meta";
+import { useHomeBoardLook } from "@/components/kanban/home-board-context";
 import { CardTitle } from "@/components/kanban-card-title";
 import { RemoteCloudTooltip } from "@/components/task/remote-cloud-tooltip";
+import { cardState } from "@/lib/kanban/card-meta";
 import { taskPRInfoFromSummary } from "@/lib/task-pr-info";
 import { cn } from "@/lib/utils";
 import { needsAction } from "@/lib/utils/needs-action";
@@ -61,19 +69,81 @@ export type KanbanCardShellProps = KanbanCardActionProps &
     /** Keyboard reorder (REQ-TASKS-KANBAN-TASK-REORDERING-001.12). */
     onKeyDown?: (event: React.KeyboardEvent) => void;
     isPickedUpForReorder?: boolean;
+    /** The card sits on its workflow's last step. */
+    isLastStep?: boolean;
   };
 
-export function KanbanCardBody({
-  task,
-  repositoryChips,
-  actions,
-  enableTitleHover,
-}: {
+type KanbanCardBodyProps = {
   task: Task;
   repositoryChips: RepositoryChip[];
   actions?: React.ReactNode;
   enableTitleHover?: boolean;
-}) {
+  /** Overrides the Home board look from context; the drag overlay renders outside it. */
+  homeBoardLook?: boolean;
+  isLastStep?: boolean;
+};
+
+function KanbanCardRemoteIcon({ task }: { task: Task }) {
+  if (!task.isRemoteExecutor) return null;
+  return (
+    <RemoteCloudTooltip
+      taskId={task.id}
+      sessionId={task.primarySessionId ?? null}
+      executorId={task.primaryExecutorId}
+      executorType={task.primaryExecutorType}
+      fallbackName={task.primaryExecutorName ?? task.primaryExecutorType}
+    />
+  );
+}
+
+/** Home board card: ref row, title, then the next-step and status rows. */
+function HomeBoardCardBody({
+  task,
+  repositoryChips,
+  actions,
+  enableTitleHover,
+  isLastStep = false,
+}: Omit<KanbanCardBodyProps, "homeBoardLook">) {
+  const pr = useKanbanCardPR(task.id);
+  const state = cardState(task, isLastStep);
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="kanban-card-home-body">
+      <KanbanCardRefRow task={task} repositoryChips={repositoryChips} pr={pr} />
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1" data-testid="kanban-card-title-row">
+          <CardTitle
+            task={task}
+            enableTitleHover={enableTitleHover}
+            className="text-xs leading-[1.35] text-[#1d1d1b] dark:text-foreground"
+          />
+          <MRTaskIcon taskId={task.id} />
+          <RegisteredChangeRequestTaskIcon taskId={task.id} />
+          <TaskCardIndicators task={task} />
+        </div>
+        <KanbanCardRemoteIcon task={task} />
+        {actions}
+      </div>
+      <KanbanCardRelationship task={task} />
+      <KanbanCardBadges task={task} hideSessionCount hideQueuedStep className="mt-0" />
+      <TaskCardTags task={task} />
+      <KanbanCardNextRow task={task} state={state} />
+      <KanbanCardStatusRow task={task} state={state} pr={pr} />
+    </div>
+  );
+}
+
+export function KanbanCardBody({ homeBoardLook, ...props }: KanbanCardBodyProps) {
+  const contextLook = useHomeBoardLook();
+  if (homeBoardLook ?? contextLook) return <HomeBoardCardBody {...props} />;
+  return <StockKanbanCardBody {...props} />;
+}
+
+function StockKanbanCardBody({
+  task,
+  repositoryChips,
+  actions,
+  enableTitleHover,
+}: Omit<KanbanCardBodyProps, "homeBoardLook" | "isLastStep">) {
   return (
     <>
       <div className="flex items-start justify-between gap-2">
@@ -88,15 +158,7 @@ export function KanbanCardBody({
             <TaskCardIndicators task={task} />
           </div>
         </div>
-        {task.isRemoteExecutor && (
-          <RemoteCloudTooltip
-            taskId={task.id}
-            sessionId={task.primarySessionId ?? null}
-            executorId={task.primaryExecutorId}
-            executorType={task.primaryExecutorType}
-            fallbackName={task.primaryExecutorName ?? task.primaryExecutorType}
-          />
-        )}
+        <KanbanCardRemoteIcon task={task} />
         {actions}
       </div>
       {task.description && (
@@ -139,21 +201,37 @@ function KanbanCardCheckbox({
   );
 }
 
-function getKanbanCardShellClassName(
-  task: Task,
-  state: {
-    isSelected?: boolean;
-    isDragging?: boolean;
-    isPreviewed?: boolean;
-    isPickedUpForReorder?: boolean;
-  },
-): string {
+type CardShellState = {
+  isSelected?: boolean;
+  isDragging?: boolean;
+  isPreviewed?: boolean;
+  isPickedUpForReorder?: boolean;
+  homeBoardLook?: boolean;
+  isLastStep?: boolean;
+};
+
+/** Home board card surface; the dragged source stays as a dashed placeholder. */
+export const HOME_BOARD_CARD_CLASS =
+  "rounded-md border border-[#e4e4df] bg-white dark:border-border dark:bg-card";
+
+function homeBoardShellClassName({ isDragging, isLastStep }: CardShellState): string {
+  return cn(
+    "group bg-card data-[size=sm]:py-1 cursor-pointer mb-1.5 w-full py-0 relative overflow-visible shadow-none ring-0 touch-auto",
+    HOME_BOARD_CARD_CLASS,
+    isLastStep && "opacity-[.72]",
+    isDragging &&
+      "border-[1.5px] border-dashed border-[#c8c5bf] bg-transparent opacity-100 dark:border-border dark:bg-transparent [&>*]:invisible",
+  );
+}
+
+function getKanbanCardShellClassName(task: Task, state: CardShellState): string {
   const { isSelected, isDragging, isPreviewed, isPickedUpForReorder } = state;
   return cn(
-    "group max-h-48 bg-card rounded-sm data-[size=sm]:py-1 cursor-pointer mb-2 w-full py-0 relative border border-border overflow-visible shadow-none ring-0",
-    "touch-auto",
-    needsAction(task) && !isSelected && "border-l-2 border-l-amber-500",
-    isDragging && "opacity-50 z-50",
+    state.homeBoardLook
+      ? homeBoardShellClassName(state)
+      : "group max-h-48 bg-card rounded-sm data-[size=sm]:py-1 cursor-pointer mb-2 w-full py-0 relative border border-border overflow-visible shadow-none ring-0 touch-auto",
+    !state.homeBoardLook && needsAction(task) && !isSelected && "border-l-2 border-l-amber-500",
+    !state.homeBoardLook && isDragging && "opacity-50 z-50",
     isSelected && "ring-1 ring-primary/60 border-primary/60",
     isPreviewed && !isSelected && "ring-2 ring-primary border-primary",
     isPickedUpForReorder && "ring-2 ring-primary border-primary",
@@ -234,10 +312,12 @@ export function KanbanCardShell({
   menuEntries,
   menuTriggerRef,
   onPRMenuOpenChange,
+  isLastStep,
 }: KanbanCardShellProps) {
+  const homeBoardLook = useHomeBoardLook();
   const showCheckbox = isMultiSelectMode || !!isSelected;
   const style = {
-    transform: CSS.Translate.toString(transform),
+    transform: homeBoardLook ? undefined : CSS.Translate.toString(transform),
     transition: "none",
     willChange: isDragging ? "transform" : undefined,
   };
@@ -254,6 +334,8 @@ export function KanbanCardShell({
         isDragging,
         isPreviewed,
         isPickedUpForReorder,
+        homeBoardLook,
+        isLastStep,
       })}
       aria-grabbed={(presentation !== "mobile" && isPickedUpForReorder) || undefined}
       onClick={onClick}
@@ -265,7 +347,7 @@ export function KanbanCardShell({
         onKeyDown,
       )}
     >
-      <CardContent className="px-2 py-1">
+      <CardContent className={homeBoardLook ? "px-2.5 py-2" : "px-2 py-1"}>
         <div className="flex items-start gap-1.5">
           {showCheckbox && (
             <KanbanCardCheckbox
@@ -280,6 +362,8 @@ export function KanbanCardShell({
               task={task}
               repositoryChips={repositoryChips ?? []}
               enableTitleHover={!isMultiSelectMode}
+              homeBoardLook={homeBoardLook}
+              isLastStep={isLastStep}
               actions={
                 <KanbanCardActionSlot
                   isMultiSelectMode={isMultiSelectMode}

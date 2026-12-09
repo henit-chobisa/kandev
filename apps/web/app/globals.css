@@ -535,6 +535,20 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 
 .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
   scrollbar-gutter: auto;
+  scrollbar-width: thin;
+}
+
+:root:not(.dark) .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
+  --scrollbar-thumb: #d0d0ca;
+}
+
+.kanban-scroll-region[data-kanban-scroll-axis="horizontal"]::-webkit-scrollbar {
+  height: 6px;
+}
+
+.kanban-scroll-region[data-kanban-scroll-axis="horizontal"]::-webkit-scrollbar-thumb {
+  border: 0;
+  border-radius: 3px;
 }
 
 .kanban-scroll-region::-webkit-scrollbar-track {

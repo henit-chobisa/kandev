@@ -29,7 +29,6 @@
     "components/gitlab/watch-form.test.ts",
     "components/integrations/change-request-task-status-color.test.ts",
     "components/jira/my-jira/filter-model.test.ts",
-    "components/kanban/kanban-grid-template.test.ts",
     "components/kanban/swimlane-container.test.ts",
     "components/linear/linear-issue-watch-form.test.ts",
     "components/review/review-markdown-diff-preview.test.ts",

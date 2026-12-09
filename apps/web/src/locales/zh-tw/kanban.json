@@ -134,5 +134,17 @@
   "cancelTaskSelection": "取消選擇",
   "bulkSelected_one": "已選擇 {{count}} 個",
   "groupTasksIntoSectionsByWorkflowStep": "按工作流程步驟、工作流程、儲存庫、外掛提供的值分組，或不分組。",
-  "graph": "關係圖"
+  "graph": "關係圖",
+  "homeBoard.needYou_one": "{{count}} 個待你處理",
+  "homeBoard.needYou_other": "{{count}} 個待你處理",
+  "homeBoard.agentWorking_one": "{{count}} 個代理程式工作中",
+  "homeBoard.agentWorking_other": "{{count}} 個代理程式工作中",
+  "homeBoard.nextNeedsYou": "需要你處理",
+  "homeBoard.agentIsWorking": "{{agent}} 正在工作",
+  "homeBoard.agentFallback": "代理程式",
+  "homeBoard.chipNeedsYou": "待處理",
+  "homeBoard.chipAgentWorking": "代理程式工作中",
+  "homeBoard.chipDone": "已完成",
+  "homeBoard.nothingHere": "暫無內容",
+  "homeBoard.checks": "檢查 {{passing}}/{{total}}"
 }
