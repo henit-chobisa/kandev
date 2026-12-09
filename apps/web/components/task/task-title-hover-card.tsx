@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { IconSubtask } from "@tabler/icons-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@kandev/ui/popover";
@@ -96,19 +103,12 @@ function hasKeyboardFocusInside(
  * While the preview is open, a pointer that stays outside both the title and the
  * preview for 400 ms closes it, unless keyboard focus is inside either one.
  */
-function useCloseWhenPointerAway({
-  open,
-  onOpenChange,
-  triggerRef,
-  contentRef,
-  keyboardSessionRef,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  triggerRef: RefObject<HTMLElement | null>;
-  contentRef: RefObject<HTMLElement | null>;
-  keyboardSessionRef: RefObject<boolean>;
-}) {
+function useCloseWhenPointerAway(
+  { open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void },
+  triggerRef: RefObject<HTMLElement | null>,
+  contentRef: RefObject<HTMLElement | null>,
+  keyboardSessionRef: RefObject<boolean>,
+) {
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
   useEffect(() => {
@@ -163,13 +163,7 @@ function DesktopTaskTitlePreview({
   const contentRef = useRef<HTMLDivElement>(null);
   const keyboardSessionRef = useRef(false);
   const hover = useHoverPopover({ openDelayMs: OPEN_DELAY_MS, closeDelayMs: CLOSE_DELAY_MS });
-  useCloseWhenPointerAway({
-    open: hover.open,
-    onOpenChange: hover.onOpenChange,
-    triggerRef,
-    contentRef,
-    keyboardSessionRef,
-  });
+  useCloseWhenPointerAway(hover, triggerRef, contentRef, keyboardSessionRef);
 
   const handleTriggerClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (event.detail !== 0) return;
