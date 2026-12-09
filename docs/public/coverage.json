@@ -344,6 +344,7 @@
         "get_task_plan_revision_kandev",
         "get_walkthrough_kandev",
         "list_task_plan_revisions_kandev",
+        "open_panel_kandev",
         "publish_review_findings_kandev",
         "restore_task_plan_revision_kandev",
         "show_walkthrough_kandev",

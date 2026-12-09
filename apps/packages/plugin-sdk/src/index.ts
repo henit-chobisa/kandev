@@ -841,9 +841,21 @@ export interface PluginTaskPanelContext {
   presentation: "desktop" | "mobile";
 }
 
+/** An agent request to open this panel with parameters. */
+export interface PluginTaskPanelOpenRequest {
+  readonly id: string;
+  readonly params: Readonly<Record<string, string>>;
+}
+
 export interface PluginTaskPanelProps extends PluginTaskPanelContext {
   panelId: string;
   conversation: PluginTaskPanelConversationCapability;
+  /**
+   * The latest agent request to open this panel. Agent input, untrusted:
+   * validate `params` before use. Act once per new `id`; the host never
+   * replays a request after a reload.
+   */
+  openRequest?: PluginTaskPanelOpenRequest;
 }
 
 export interface TaskPanelRegistration {

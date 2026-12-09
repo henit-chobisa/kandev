@@ -14,7 +14,7 @@ const richOutputInstruction = "For charts, previews, or metrics with data, call 
 // launch offers it, ahead of the template's ask_user_question_kandev entry.
 const officePostMessageTool = "- post_message_kandev: Post Markdown the user must read to this chat as an agent message, verbatim. Send the explanation a question depends on here, wait for its result, then call ask_user_question_kandev with no prose in between. Not for progress updates. Required: content.\n"
 
-const walkthroughSection = "- show_walkthrough_kandev, get_walkthrough_kandev, delete_walkthrough_kandev."
+const walkthroughSection = "- show_walkthrough_kandev, get_walkthrough_kandev, delete_walkthrough_kandev, open_panel_kandev."
 
 func resolveBuiltinPrompt(name string, values map[string]string, manifest *p.BuiltinManifest) string {
 	values["rich_output_instruction"] = richOutputInstruction

@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { focusOrAddPanel } from "./dockview-layout-builders";
 import { reviewPanelId, type ReviewPanelTarget } from "./dockview-review-panel-id";
 import { panelTitle } from "./layout-manager/panel-title";
+import { generateUUID } from "@/lib/uuid";
 
 export type ScrollTarget = {
   sessionId: string;
@@ -68,6 +69,35 @@ function openBrowserPanel(api: DockviewApi, centerGroupId: string, url: string):
     title: t("task:browser"),
     params: { url },
     position: { referenceGroup: centerGroupId },
+  });
+}
+
+/**
+ * Focus a browser panel already showing `url`, else add a new browser panel
+ * with a unique id. Never rewrites the URL of an open browser panel. Drops
+ * anything that is not an http or https URL.
+ */
+export function openOrFocusBrowserAtUrl(api: DockviewApi, groupId: string, url: string): void {
+  let protocol: string;
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    return;
+  }
+  if (protocol !== "http:" && protocol !== "https:") return;
+  const existing = api.panels.find(
+    (panel) => panel.api.component === "browser" && panel.params?.url === url,
+  );
+  if (existing) {
+    existing.api.setActive();
+    return;
+  }
+  focusOrAddPanel(api, {
+    id: `browser:${generateUUID()}`,
+    component: "browser",
+    title: panelTitle("browser"),
+    params: { url },
+    position: { referenceGroup: groupId },
   });
 }
 
@@ -282,6 +312,18 @@ function openOrReplacePreview(args: OpenPreviewArgs): void {
     },
     quiet,
   );
+}
+
+/** Focus the preview panel of `type` when it already shows `itemId`; returns whether it did. */
+export function focusPreviewShowingItem(
+  api: DockviewApi,
+  type: PreviewType,
+  itemId: string,
+): boolean {
+  const preview = api.getPanel(PREVIEW_SPECS[type].previewId);
+  if (!preview || preview.params?.previewItemId !== itemId) return false;
+  preview.api.setActive();
+  return true;
 }
 
 /**

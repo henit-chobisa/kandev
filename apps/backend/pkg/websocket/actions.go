@@ -241,6 +241,9 @@ const (
 	ActionTaskWalkthroughCreated         = "task.walkthrough.created"
 	ActionTaskWalkthroughUpdated         = "task.walkthrough.updated"
 	ActionTaskWalkthroughDeleted         = "task.walkthrough.deleted"
+	// ActionTaskPanelOpen is a server-to-client notification only; it is never
+	// registered on a dispatcher.
+	ActionTaskPanelOpen = "task.panel.open"
 
 	// Native code review. The *.run / *.cancel / *.get / *.finding.update /
 	// *.clear actions are client requests; the rest are server notifications.
@@ -519,6 +522,7 @@ const (
 	ActionMCPShowWalkthrough                       = "mcp.show_walkthrough"
 	ActionMCPGetWalkthrough                        = "mcp.get_walkthrough"
 	ActionMCPDeleteWalkthrough                     = "mcp.delete_walkthrough"
+	ActionMCPOpenPanel                             = "mcp.open_panel"
 	ActionMCPPublishReviewFindings                 = "mcp.publish_review_findings"
 	ActionMCPClarificationTimeout                  = "mcp.clarification_timeout"
 	ActionMCPCancelNativeClarification             = "mcp.cancel_native_clarification"

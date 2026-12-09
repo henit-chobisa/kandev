@@ -24,6 +24,7 @@ func TestAutomationMCPPackageInvocation(t *testing.T) {
 	require.NotContains(t, catalog[p.PackageConfiguration], "update_mcp_config_kandev")
 	require.Contains(t, catalog[p.PackageRichOutput], "show_rich_output_kandev")
 	require.Contains(t, catalog[p.PackageWalkthroughs], "show_walkthrough_kandev")
+	require.Contains(t, catalog[p.PackageWalkthroughs], "open_panel_kandev")
 	require.Contains(t, catalog[p.PackageDiagnostics], "get_diagnostic_bundle_kandev")
 	require.NotContains(t, catalog[p.PackageCore], "ask_user_question_kandev")
 	for _, name := range []string{"answer_question_kandev", "list_pending_questions_kandev", "list_pending_agent_permissions_kandev", "resolve_agent_permission_kandev"} {
@@ -45,6 +46,7 @@ func assertAutomationPackageCalls(t *testing.T, s *Server, backend *testBackend)
 		{p.PackageConfiguration, "list_shared_prompts_kandev", "mcp.list_shared_prompts", map[string]any{}},
 		{p.PackageRichOutput, "show_rich_output_kandev", "", map[string]any{"version": 2, "catalog_version": 1, "title": "Report", "spec": map[string]any{"root": "note", "elements": map[string]any{"note": map[string]any{"type": "Callout", "props": map[string]any{"kind": "info", "text": "Report"}, "children": []any{}}}}}},
 		{p.PackageWalkthroughs, "show_walkthrough_kandev", "mcp.show_walkthrough", map[string]any{"title": "Report", "steps": []any{map[string]any{"file": "notes.md", "line": 1, "text": "Report"}}}},
+		{p.PackageWalkthroughs, "open_panel_kandev", "mcp.open_panel", map[string]any{"kind": "diff", "path": "notes.md"}},
 		{p.PackageDiagnostics, "get_diagnostic_bundle_kandev", "mcp.get_diagnostic_bundle", map[string]any{"source": "backend"}},
 	}
 	for _, tc := range cases {

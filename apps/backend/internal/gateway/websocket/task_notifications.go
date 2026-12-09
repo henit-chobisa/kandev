@@ -71,6 +71,7 @@ func RegisterTaskNotifications(ctx context.Context, eventBus bus.EventBus, hub *
 	b.subscribe(eventBus, events.TaskWalkthroughCreated, ws.ActionTaskWalkthroughCreated)
 	b.subscribe(eventBus, events.TaskWalkthroughUpdated, ws.ActionTaskWalkthroughUpdated)
 	b.subscribe(eventBus, events.TaskWalkthroughDeleted, ws.ActionTaskWalkthroughDeleted)
+	b.subscribe(eventBus, events.TaskPanelOpenRequested, ws.ActionTaskPanelOpen)
 	b.subscribe(eventBus, events.TaskReviewRunUpdated, ws.ActionTaskReviewRunUpdated)
 	b.subscribe(eventBus, events.TaskReviewFindingsPublished, ws.ActionTaskReviewFindingsPublished)
 	b.subscribe(eventBus, events.TaskReviewFindingUpdated, ws.ActionTaskReviewFindingUpdated)
@@ -359,7 +360,7 @@ func (b *TaskEventBroadcaster) routeBroadcastContext(
 	}
 
 	switch action {
-	case ws.ActionTaskPlanCommentsChanged, ws.ActionTaskPreviewFeedbackChanged:
+	case ws.ActionTaskPlanCommentsChanged, ws.ActionTaskPreviewFeedbackChanged, ws.ActionTaskPanelOpen:
 		return b.broadcastTaskSnapshot(ctx, data, msg)
 	case ws.ActionTaskStatusSummaryUpdated, ws.ActionTaskReviewRunUpdated,
 		ws.ActionTaskReviewFindingsPublished, ws.ActionTaskReviewFindingUpdated, ws.ActionTaskReviewCleared:

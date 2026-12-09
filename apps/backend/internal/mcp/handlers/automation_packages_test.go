@@ -135,7 +135,7 @@ func TestAutomationMCPLocalActionsCannotReachOtherTasks(t *testing.T) {
 		require.NoError(t, repo.CreateTask(t.Context(), &taskmodels.Task{ID: id, WorkspaceID: workspace, Title: id}))
 		require.NoError(t, repo.CreateTaskSession(t.Context(), &taskmodels.TaskSession{ID: id + "-session", TaskID: id, State: taskmodels.TaskSessionStateCreated}))
 	}
-	actions := []string{ws.ActionMCPShowWalkthrough, ws.ActionMCPGetWalkthrough, ws.ActionMCPDeleteWalkthrough, ws.ActionMCPGetDiagnosticBundle}
+	actions := []string{ws.ActionMCPShowWalkthrough, ws.ActionMCPGetWalkthrough, ws.ActionMCPDeleteWalkthrough, ws.ActionMCPGetDiagnosticBundle, ws.ActionMCPOpenPanel}
 	manifest := &p.BuiltinManifest{Version: 2, CatalogVersion: 1, WorkspaceID: workspace, TaskID: "self", Surface: p.SurfaceAutomation, AutomationID: "automation", AutomationRevision: 1, Packages: []p.PackageID{p.PackageCore, p.PackageWalkthroughs, p.PackageDiagnostics}, Origins: map[p.PackageID]string{p.PackageCore: "required", p.PackageWalkthroughs: "automation", p.PackageDiagnostics: "automation"}}
 	ctx := scope.WithPrincipal(t.Context(), scope.Principal{AutomationID: "automation", WorkspaceID: workspace, CallerTaskID: "self", CallerSessionID: "self-session", Surface: p.SurfaceAutomation})
 	ctx = streams.WithMCPExecutionContext(ctx, streams.MCPExecutionContext{TaskID: "self", SessionID: "self-session", BuiltinAuthority: streams.BuiltinMCPAuthority{Required: true, Manifest: manifest, Actions: actions}})
