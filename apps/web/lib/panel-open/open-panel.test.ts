@@ -33,7 +33,13 @@ function addPanel(id: string, component: string, params: Record<string, unknown>
   api.addPanel({ id, component, title: id, params });
 }
 
-function open(req: Omit<PanelOpenRequest, "task_id">): void {
+type OpenArgs = PanelOpenRequest extends infer R
+  ? R extends PanelOpenRequest
+    ? Omit<R, "task_id">
+    : never
+  : never;
+
+function open(req: OpenArgs): void {
   openPanelFromAgent(store, { task_id: TASK_ID, ...req } as PanelOpenRequest);
 }
 
