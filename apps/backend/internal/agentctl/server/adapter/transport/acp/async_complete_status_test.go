@@ -211,31 +211,36 @@ func TestAsyncTurnComplete_StatuslessUpdateKeepsForegroundToolActive(t *testing.
 
 // TestAsyncTurnComplete_ProviderBoundaryClosesTurnWithUnterminatedTool covers
 // the provider's explicit end-of-turn boundary: even a tool that never reported
-// a terminal status must not keep an agent-started turn open past it.
+// a terminal status must not keep an agent-started turn open past it. Every
+// origin in claude-agent-acp's AUTONOMOUS_RESULT_ORIGINS marks that boundary.
 func TestAsyncTurnComplete_ProviderBoundaryClosesTurnWithUnterminatedTool(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		setAsyncTurnCompleteIdleForTest(t, 10*time.Millisecond)
-		a := newTestAdapter()
-		defer func() { _ = a.Close() }()
+	for _, kind := range []string{"task-notification", "peer", "coordinator", "observer", "observer-activity"} {
+		t.Run(kind, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				setAsyncTurnCompleteIdleForTest(t, 10*time.Millisecond)
+				a := newTestAdapter()
+				defer func() { _ = a.Close() }()
 
-		a.maybeScheduleAsyncTurnComplete(AgentEvent{
-			Type: streams.EventTypeToolCall, SessionID: "session", ToolCallID: "foreground",
-			ToolStatus: toolStatusInProgress,
+				a.maybeScheduleAsyncTurnComplete(AgentEvent{
+					Type: streams.EventTypeToolCall, SessionID: "session", ToolCallID: "foreground",
+					ToolStatus: toolStatusInProgress,
+				})
+				a.handleACPUpdate(makeNotification("session", acp.SessionUpdate{
+					UsageUpdate: &acp.SessionUsageUpdate{
+						Size: 1_000_000,
+						Used: 25_000,
+						Meta: map[string]any{
+							"_claude/origin": map[string]any{"kind": kind},
+						},
+					},
+				}), 0)
+
+				if _, completed := drainAdapterEventsWithoutComplete(t, a, 50*time.Millisecond); completed != 1 {
+					t.Fatalf("synthetic completions = %d, want exactly 1 after the provider boundary", completed)
+				}
+			})
 		})
-		a.handleACPUpdate(makeNotification("session", acp.SessionUpdate{
-			UsageUpdate: &acp.SessionUsageUpdate{
-				Size: 1_000_000,
-				Used: 25_000,
-				Meta: map[string]any{
-					"_claude/origin": map[string]any{"kind": "task-notification"},
-				},
-			},
-		}), 0)
-
-		if _, completed := drainAdapterEventsWithoutComplete(t, a, 50*time.Millisecond); completed != 1 {
-			t.Fatalf("synthetic completions = %d, want exactly 1 after the provider boundary", completed)
-		}
-	})
+	}
 }
 
 // TestAsyncTurnFinalizer_StatuslessToolUpdateDoesNotScheduleTurn pins that a

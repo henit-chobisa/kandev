@@ -1086,6 +1086,15 @@ func (a *lifecycleAdapter) ProbeAgentRunningForSession(ctx context.Context, sess
 	return a.mgr.ProbeAgentRunningForSession(ctx, sessionID)
 }
 
+// ReleaseIdleAgentStartedTurn forwards the idle-open-turn watchdog's release.
+func (a *lifecycleAdapter) ReleaseIdleAgentStartedTurn(ctx context.Context, sessionID string) (bool, error) {
+	return a.mgr.ReleaseIdleAgentStartedTurn(ctx, sessionID)
+}
+
+var _ interface {
+	ReleaseIdleAgentStartedTurn(context.Context, string) (bool, error)
+} = (*lifecycleAdapter)(nil)
+
 // IsAgentReadyForPrompt checks if the session can accept a prompt immediately.
 func (a *lifecycleAdapter) IsAgentReadyForPrompt(ctx context.Context, sessionID string) bool {
 	return a.mgr.IsAgentReadyForPrompt(ctx, sessionID)

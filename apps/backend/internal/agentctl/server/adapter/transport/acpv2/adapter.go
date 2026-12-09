@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"time"
 
 	acp "github.com/coder/acp-go-sdk"
 	wire "github.com/coder/acp-go-sdk/experimental/v2"
@@ -42,6 +43,8 @@ type Adapter struct {
 	state             projection
 	blocked           bool
 	turn              *promptTurn
+	async             asyncTurn
+	asyncIdleDebounce time.Duration
 	settings          []streams.ConfigOption
 	settingsComplete  bool
 	verifiedOptionIDs []string
@@ -55,6 +58,7 @@ func NewAdapter(cfg *shared.Config, log *logger.Logger) *Adapter {
 	return &Adapter{
 		cfg: cfg, log: log, ctx: ctx, cancel: cancel,
 		commands: make(chan struct{}, 1), updates: make(chan streams.AgentEvent, 128),
+		asyncIdleDebounce: defaultAsyncTurnIdleDebounce,
 	}
 }
 

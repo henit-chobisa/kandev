@@ -216,6 +216,7 @@ func entityID[T ~string](session wire.SessionID, id T) string {
 func (a *Adapter) observeForeground(update *wire.StateUpdate, batch *eventBatch) {
 	turn := a.turn
 	if turn == nil {
+		a.observeAsyncTurn(update)
 		return
 	}
 	reason, _ := update.StopReason.Get()

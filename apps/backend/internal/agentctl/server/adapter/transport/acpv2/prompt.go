@@ -86,6 +86,7 @@ func (a *Adapter) beginPrompt(
 	}
 	a.mu.Lock()
 	a.turn = turn
+	a.resetAsyncTurn()
 	a.mu.Unlock()
 	return turn, blocks, nil
 }

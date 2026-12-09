@@ -234,6 +234,7 @@ func (s *Service) startIdleSessionReaper(ctx context.Context) {
 		s.reclaimIdleSessionsOnce(tickCtx)
 		s.suspendWorkspaceIdleSessionsOnce(tickCtx)
 		s.reclaimStuckSignalSessionsOnce(tickCtx)
+		s.reclaimIdleOpenTurnsOnce(tickCtx)
 		s.detectOfficeDecisionWaitingOnce(tickCtx)
 		s.reapStalePendingMovesOnce(tickCtx)
 	}) {

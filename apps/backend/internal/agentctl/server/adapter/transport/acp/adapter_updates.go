@@ -438,14 +438,14 @@ func (a *Adapter) handleACPUpdate(
 			handled = true
 		}
 		if n.Update.UsageUpdate != nil {
-			lifecycleEvent := usageLifecycleEvent(
+			lifecycleEvent, boundary := usageLifecycleEvent(
 				sessionID,
 				n.Update.UsageUpdate.Meta,
 				promptGeneration,
 			)
 			// An origin-bearing usage frame is the provider's explicit
 			// end-of-turn boundary for an agent-started turn.
-			if lifecycleEvent != nil {
+			if boundary {
 				a.noteAsyncTurnProviderBoundary(sessionID)
 			}
 			// Generation zero identifies synthetic/legacy turns such as
@@ -971,7 +971,15 @@ func (a *Adapter) convertUsageUpdate(sessionID string, usage *acp.SessionUsageUp
 	}
 }
 
-func usageLifecycleEvent(sessionID string, meta map[string]any, promptGeneration uint64) *AgentEvent {
+// usageLifecycleEvent reads the turn origin on a usage frame. boundary reports
+// the end of a turn: a human prompt or any of claude-agent-acp's
+// AUTONOMOUS_RESULT_ORIGINS (dist/result-end.js). Only human and
+// task-notification also map to a lifecycle event; an uncorrelated
+// background_complete for a peer, coordinator or observer turn would retire
+// unrelated background work.
+func usageLifecycleEvent(
+	sessionID string, meta map[string]any, promptGeneration uint64,
+) (event *AgentEvent, boundary bool) {
 	origin, _ := meta["_claude/origin"].(map[string]any)
 	kind, _ := origin["kind"].(string)
 	var eventType string
@@ -980,10 +988,12 @@ func usageLifecycleEvent(sessionID string, meta map[string]any, promptGeneration
 		eventType = streams.EventTypeForegroundIdle
 	case "task-notification":
 		eventType = streams.EventTypeBackgroundComplete
+	case "peer", "coordinator", "observer", "observer-activity":
+		return nil, true
 	default:
-		return nil
+		return nil, false
 	}
-	return &AgentEvent{Type: eventType, SessionID: sessionID, PromptGeneration: promptGeneration}
+	return &AgentEvent{Type: eventType, SessionID: sessionID, PromptGeneration: promptGeneration}, true
 }
 
 // convertMessageChunk converts an ACP ContentBlock to an AgentEvent, handling multimodal content.

@@ -423,6 +423,7 @@ type mockAgentManager struct {
 	// set). Tests use this to control exactly what a watchdog's activity
 	// gate observes, e.g. a lastActivityAt within its inactivity window.
 	getPromptActivityForSessionFunc func(sessionID string) (string, uint64, uint64, time.Time, error)
+	releaseIdleAgentStartedTurnFunc func(sessionID string) (bool, error)
 
 	// set_session_mode tracking (issue #1183). Records (sessionID, modeID) for
 	// every SetSessionModeBySessionID call. setSessionModeErr, when set, is
@@ -743,6 +744,13 @@ func (m *mockAgentManager) GetPromptGenerationForSession(ctx context.Context, se
 		return m.getPromptGenerationForSessionFunc(ctx, sessionID)
 	}
 	return m.currentPromptGeneration.Load(), nil
+}
+
+func (m *mockAgentManager) ReleaseIdleAgentStartedTurn(_ context.Context, sessionID string) (bool, error) {
+	if m.releaseIdleAgentStartedTurnFunc != nil {
+		return m.releaseIdleAgentStartedTurnFunc(sessionID)
+	}
+	return true, nil
 }
 
 func (m *mockAgentManager) GetPromptActivityForSession(
