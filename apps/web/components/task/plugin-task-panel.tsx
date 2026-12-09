@@ -8,6 +8,7 @@ import {
   PluginConversationScopeProvider,
   pluginConversationApi,
 } from "@/lib/plugins/conversation-host";
+import { usePluginOpenRequests } from "@/lib/panel-open/plugin-open-requests";
 import type { PluginTaskPanelRegistration } from "@/lib/plugins/registry-registration-types";
 import { pluginRegistry, usePluginRegistry } from "@/lib/plugins/registry";
 import type {
@@ -98,6 +99,7 @@ export function PluginTaskPanel({
     sessionId ? state.taskSessions?.items?.[sessionId] : undefined,
   );
   const registration = pluginRegistry.getTaskPanel(pluginId, panelKey);
+  const openRequest = usePluginOpenRequests((state) => state.byPanelId[panelId]);
   const generation = pluginRegistry.getPluginLifecycle(pluginId)?.generation ?? 0;
   let sessionKind: PluginSessionKind = null;
   if (sessionId) {
@@ -159,7 +161,12 @@ export function PluginTaskPanel({
         generation={generation}
         presentation={presentation}
       >
-        <registration.Component {...context} panelId={panelId} conversation={conversation} />
+        <registration.Component
+          {...context}
+          panelId={panelId}
+          conversation={conversation}
+          openRequest={openRequest}
+        />
       </PluginConversationScopeProvider>
     </PluginErrorBoundary>
   );

@@ -1810,9 +1810,15 @@ interface PluginTaskPanelContext {
   presentation: PluginPresentation;
 }
 
+interface PluginTaskPanelOpenRequest {
+  readonly id: string; // new for every agent request, also when the panel is already open
+  readonly params: Readonly<Record<string, string>>; // agent input, untrusted: validate before use
+}
+
 interface PluginTaskPanelProps extends PluginTaskPanelContext {
   panelId: string; // this registration's panel id, so one Component can back multiple panels
   conversation: PluginTaskPanelConversationCapability;
+  openRequest?: PluginTaskPanelOpenRequest; // latest open_panel_kandev request; act once per new id; never replayed after reload
 }
 
 interface TaskPanelRegistration {

@@ -457,6 +457,7 @@ export type CanvasLifecyclePayload = {
 export type BackendMessageMap = SessionBackendMessageMap &
   OfficeBackendMessageMap &
   import("@/lib/types/http").WalkthroughBackendMessageMap &
+  import("./panel-open").PanelOpenBackendMessageMap &
   import("@/lib/types/review").ReviewBackendMessageMap &
   import("./plugins").PluginBackendMessageMap & {
     "prompts.changed": BackendMessage<"prompts.changed", Record<string, never>>;
