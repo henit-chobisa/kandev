@@ -145,6 +145,8 @@
   "homeBoard.chipNeedsYou": "Ńēēďś ŷōũ",
   "homeBoard.chipAgentWorking": "Àĝēńţ ŵōŕķĩńĝ",
   "homeBoard.chipDone": "Ďōńē",
+  "homeBoard.waitingOnCards_one": "Ŵàĩţĩńĝ ōń {{count}} ćàŕď",
+  "homeBoard.waitingOnCards_other": "Ŵàĩţĩńĝ ōń {{count}} ćàŕďś",
   "homeBoard.nothingHere": "Ńōţĥĩńĝ ĥēŕē",
   "homeBoard.checks": "{{passing}} ōƒ {{total}} ćĥēćķś"
 }

@@ -145,6 +145,8 @@
   "homeBoard.chipNeedsYou": "待处理",
   "homeBoard.chipAgentWorking": "代理工作中",
   "homeBoard.chipDone": "已完成",
+  "homeBoard.waitingOnCards_one": "等待 {{count}} 张卡片",
+  "homeBoard.waitingOnCards_other": "等待 {{count}} 张卡片",
   "homeBoard.nothingHere": "暂无内容",
   "homeBoard.checks": "检查 {{passing}}/{{total}}"
 }

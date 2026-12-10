@@ -145,6 +145,8 @@
   "homeBoard.chipNeedsYou": "Needs you",
   "homeBoard.chipAgentWorking": "Agent working",
   "homeBoard.chipDone": "Done",
+  "homeBoard.waitingOnCards_one": "Waiting on {{count}} card",
+  "homeBoard.waitingOnCards_other": "Waiting on {{count}} cards",
   "homeBoard.nothingHere": "Nothing here",
   "homeBoard.checks": "{{passing}} of {{total}} checks"
 }

@@ -145,6 +145,8 @@
   "homeBoard.chipNeedsYou": "Precisa de si",
   "homeBoard.chipAgentWorking": "Agente a trabalhar",
   "homeBoard.chipDone": "Concluído",
+  "homeBoard.waitingOnCards_one": "A aguardar {{count}} cartão",
+  "homeBoard.waitingOnCards_other": "A aguardar {{count}} cartões",
   "homeBoard.nothingHere": "Nada aqui",
   "homeBoard.checks": "{{passing}} de {{total}} verificações"
 }

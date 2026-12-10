@@ -93,6 +93,8 @@ type TaskItemProps = {
   primarySessionId?: string | null;
   hasPendingClarification?: boolean;
   hasPendingPermission?: boolean;
+  /** Live child cards a lead waits on (lib/tasks/lead-waiting), or null. */
+  waitingOnCards?: number | null;
   /** True when the task's session was mid-turn when the backend died. */
   interrupted?: boolean;
   parentTaskTitle?: string;
@@ -465,6 +467,7 @@ export const TaskItem = memo(function TaskItem({
   primarySessionId,
   hasPendingClarification,
   hasPendingPermission,
+  waitingOnCards,
   interrupted,
   isSubTask,
   depth,
@@ -535,6 +538,7 @@ export const TaskItem = memo(function TaskItem({
         quotaWait={quotaWait}
         hasPendingClarification={hasPendingClarification}
         hasPendingPermission={hasPendingPermission}
+        waitingOnCards={waitingOnCards}
         isPendingRemoval={isPendingRemoval}
         interrupted={interrupted}
         isOnLastWorkflowStep={isOnLastWorkflowStep}

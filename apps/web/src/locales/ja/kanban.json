@@ -145,6 +145,8 @@
   "homeBoard.chipNeedsYou": "要対応",
   "homeBoard.chipAgentWorking": "エージェント作業中",
   "homeBoard.chipDone": "完了",
+  "homeBoard.waitingOnCards_one": "{{count}} 件のカードを待機中",
+  "homeBoard.waitingOnCards_other": "{{count}} 件のカードを待機中",
   "homeBoard.nothingHere": "項目はありません",
   "homeBoard.checks": "チェック {{passing}}/{{total}}"
 }

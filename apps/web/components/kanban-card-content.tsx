@@ -27,6 +27,7 @@ import {
 import { useHomeBoardLook } from "@/components/kanban/home-board-context";
 import { CardTitle } from "@/components/kanban-card-title";
 import { RemoteCloudTooltip } from "@/components/task/remote-cloud-tooltip";
+import { useLeadWaitingOnCards } from "@/hooks/domains/kanban/use-lead-waiting-on-cards";
 import { cardState } from "@/lib/kanban/card-meta";
 import { taskPRInfoFromSummary } from "@/lib/task-pr-info";
 import { cn } from "@/lib/utils";
@@ -104,7 +105,8 @@ function HomeBoardCardBody({
   isLastStep = false,
 }: Omit<KanbanCardBodyProps, "homeBoardLook" | "repositoryChips">) {
   const pr = useKanbanCardPR(task.id);
-  const state = cardState(task, isLastStep);
+  const waitingOnCards = useLeadWaitingOnCards(task);
+  const state = cardState(task, isLastStep, waitingOnCards);
   return (
     <div className="flex flex-col gap-[6px]" data-testid="kanban-card-home-body">
       <KanbanCardRefRow task={task} pr={pr} />
@@ -126,8 +128,8 @@ function HomeBoardCardBody({
       <KanbanCardRelationship task={task} />
       <KanbanCardBadges task={task} hideSessionCount className="mt-0" />
       <TaskCardTags task={task} />
-      <KanbanCardNextRow task={task} state={state} />
-      <KanbanCardStatusRow task={task} state={state} pr={pr} />
+      <KanbanCardNextRow task={task} state={state} waitingOnCards={waitingOnCards} />
+      <KanbanCardStatusRow task={task} state={state} pr={pr} waitingOnCards={waitingOnCards} />
     </div>
   );
 }
