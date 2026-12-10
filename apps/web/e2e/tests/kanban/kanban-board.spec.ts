@@ -184,7 +184,7 @@ test.describe("Kanban board", () => {
       sourceBox.x + sourceBox.width / 2 + 20,
       sourceBox.y + sourceBox.height / 2,
     );
-    await expect(sourceCard).toHaveClass(/opacity-50/);
+    await expect(sourceCard).toHaveClass(/border-dashed/);
     const targetBox = await targetColumn.boundingBox();
     if (!targetBox) throw new Error("Kanban DnD target has no layout box");
     await testPage.mouse.move(

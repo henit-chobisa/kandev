@@ -45,7 +45,7 @@ test("dragging into a feeder wakes an open pull target without reload", async ({
   await testPage.mouse.move(sourceX, sourceY);
   await testPage.mouse.down();
   await testPage.mouse.move(sourceX + 20, sourceY, { steps: 4 });
-  await expect(sourceCard).toHaveClass(/opacity-50/, { timeout: 5_000 });
+  await expect(sourceCard).toHaveClass(/border-dashed/, { timeout: 5_000 });
   await expect(testPage.getByTestId("desktop-kanban-drag-end-reserve")).toHaveCount(1);
   await testPage.evaluate(
     () =>
