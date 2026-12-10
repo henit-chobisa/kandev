@@ -61,10 +61,13 @@ test.describe("Kanban card — priority indicator", () => {
     // different inner markup, so the two indicators' HTML must differ.
     expect(await criticalIndicator.innerHTML()).not.toBe(await lowIndicator.innerHTML());
 
-    // `medium` is the default/majority case: no indicator at all (AC-001.2).
+    // The Home board draws the priority bars on every card, medium included.
     const mediumCard = kanban.taskCard(medium.id);
     await expect(mediumCard).toBeVisible({ timeout: 20_000 });
-    await expect(mediumCard.getByTestId("kanban-card-priority-indicator")).toHaveCount(0);
+    await expect(mediumCard.getByTestId("kanban-card-priority-indicator")).toHaveAttribute(
+      "aria-label",
+      "Priority Medium",
+    );
 
     // Rendering the indicator must not reorder, regroup or re-position any
     // card (AC-001.6): the column's order is identical before and after a

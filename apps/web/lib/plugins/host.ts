@@ -38,6 +38,13 @@ const defaultImporter: BundleImporter = (url) => import(/* @vite-ignore */ url);
 const DEFAULT_INITIALIZE_TIMEOUT_MS = 10_000;
 
 /**
+ * Plugins whose look is now built into the app. The loader skips them, so an
+ * installed copy draws nothing (no CSS, no slots) and never doubles the
+ * built-in Home board.
+ */
+export const BUILT_IN_PLUGIN_IDS: ReadonlySet<string> = new Set(["kandev-plugin-board"]);
+
+/**
  * Races `promise` against a `timeoutMs` timer. Resolves with the settled value
  * (or rejects with its error) if it settles first; otherwise calls `onTimeout`
  * and resolves with `timedOut: true` — a timeout is deliberately not a
@@ -207,6 +214,7 @@ export async function loadPlugins(
 ): Promise<void> {
   installPluginGlobal(win);
   for (const plugin of bootPlugins) {
+    if (BUILT_IN_PLUGIN_IDS.has(plugin.id)) continue;
     await loadPlugin(plugin, hostFactory, importer, initTimeoutMs);
   }
 }

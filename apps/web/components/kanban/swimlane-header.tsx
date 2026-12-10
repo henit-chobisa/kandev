@@ -48,7 +48,7 @@ function MultiSelectToggle({ onToggle, active }: { onToggle: () => void; active:
       onClick={onToggle}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onToggle()}
       data-testid="multi-select-toggle"
-      className="ml-[5px] flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-[#44443f] transition-colors hover:text-foreground dark:text-muted-foreground"
+      className="ml-[5px] flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] leading-[15px] text-[#44443f] transition-colors hover:text-foreground dark:text-muted-foreground"
     >
       <Checkbox
         checked={active}
@@ -74,7 +74,7 @@ export function SwimlaneHeader({
 }: SwimlaneHeaderProps) {
   return (
     <div
-      className="mx-2.5 mt-[11px] mb-2 flex items-center gap-1.5 rounded-md bg-[#ededea] px-2 py-0.5 dark:bg-muted"
+      className="mx-2.5 mt-[11px] mb-2 flex items-center gap-2 rounded-md bg-[#ededea] px-2 py-0.5 dark:bg-muted"
       data-testid="swimlane-header"
       data-multi-select-active={isMultiSelectMode ? "true" : undefined}
     >
@@ -91,7 +91,7 @@ export function SwimlaneHeader({
         type="button"
         onClick={onToggleCollapse}
         aria-expanded={!isCollapsed}
-        className="flex min-w-0 shrink cursor-pointer items-center gap-1.5"
+        className="flex min-h-[26px] min-w-0 shrink cursor-pointer items-center gap-2"
       >
         <IconChevronRight
           className={cn(
@@ -102,7 +102,7 @@ export function SwimlaneHeader({
         <span className="truncate text-xs font-semibold text-[#1d1d1b] dark:text-foreground">
           {workflowName}
         </span>
-        <span className="shrink-0 rounded-lg bg-white px-1.5 text-[10px] text-[#44443f] dark:bg-background dark:text-muted-foreground">
+        <span className="shrink-0 rounded-lg bg-white px-1.5 text-[10px] leading-[1.3] text-[#44443f] dark:bg-background dark:text-muted-foreground">
           {taskCount}
         </span>
       </button>

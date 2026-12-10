@@ -1,10 +1,10 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { KanbanCardPriorityIndicator } from "@/components/kanban-card-priority-indicator";
+import { useActiveWorkspaceRepositories } from "@/components/kanban-card-repositories";
 import { useAppStore } from "@/components/state-provider";
 import { getTaskPRsForCurrentWorkspace } from "@/hooks/domains/github/use-task-pr-tooltip-hydration";
-import { formatRelative } from "@/lib/i18n/formats";
+import { intlLocale } from "@/lib/i18n/formats";
 import {
   checksChip,
   formatDiff,
@@ -13,19 +13,33 @@ import {
   type CardState,
   type ChecksChip,
 } from "@/lib/kanban/card-meta";
+import { isTaskPriority, TASK_PRIORITY_LABEL_KEYS } from "@/lib/tasks/task-priority";
 import { taskPRInfoFromSummary } from "@/lib/task-pr-info";
 import { cn } from "@/lib/utils";
-import type { RepositoryChip, Task } from "@/components/kanban-card-types";
+import type { Task } from "@/components/kanban-card-types";
 import type { TaskPR } from "@/lib/types/github";
+import type { Repository } from "@/lib/types/http";
 
 export function useKanbanCardPR(taskId: string): TaskPR | null {
   return pickPR(useAppStore((s) => getTaskPRsForCurrentWorkspace(s, taskId)));
 }
 
-function refText(task: Task, chips: RepositoryChip[], pr: TaskPR | null): string {
+/** The plugin's mono stack: Geist Mono first, then the app's mono fonts. */
+const MONO_FONT =
+  "[font-family:'Geist_Mono',var(--font-geist-mono,var(--font-mono,ui-monospace)),monospace]";
+
+/** Repository short names, primary first, then " #<PR>" when the task has one. */
+function refText(task: Task, repositories: Repository[], pr: TaskPR | null): string {
+  const byId = new Map(repositories.map((repo) => [String(repo.id), repo.name]));
+  const ids = [
+    task.repositoryId,
+    ...[...(task.repositories ?? [])]
+      .sort((a, b) => a.position - b.position)
+      .map((link) => link.repository_id),
+  ];
   const names: string[] = [];
-  for (const chip of chips) {
-    const name = repoShortName(chip.label);
+  for (const id of ids) {
+    const name = id ? repoShortName(byId.get(String(id)) ?? "") : "";
     if (name && !names.includes(name)) names.push(name);
   }
   const prNumber = pr?.pr_number ?? taskPRInfoFromSummary(task.statusSummary)?.number;
@@ -34,21 +48,42 @@ function refText(task: Task, chips: RepositoryChip[], pr: TaskPR | null): string
   return `${prefix}${prefix ? " " : ""}#${prNumber}`;
 }
 
-export function KanbanCardRefRow({
-  task,
-  repositoryChips,
-  pr,
-}: {
-  task: Task;
-  repositoryChips: RepositoryChip[];
-  pr: TaskPR | null;
-}) {
+/** Three signal bars; the tall one is dark only for high and critical priority. */
+function KanbanCardPriorityBars({ priority }: { priority?: Task["priority"] }) {
+  const { t } = useTranslation();
+  const level = isTaskPriority(priority) ? priority : "medium";
+  const high = level === "high" || level === "critical";
+  return (
+    <svg
+      data-testid="kanban-card-priority-indicator"
+      data-priority={level}
+      role="img"
+      aria-label={t("kanban:priorityIndicatorLabel", {
+        priority: t(TASK_PRIORITY_LABEL_KEYS[level]),
+      })}
+      viewBox="0 0 16 16"
+      className="h-[13px] w-[13px] flex-none"
+    >
+      <rect x={2} y={10} width={3} height={4} rx={1} fill="#55554f" />
+      <rect x={6.5} y={6} width={3} height={8} rx={1} fill="#55554f" />
+      <rect x={11} y={2} width={3} height={12} rx={1} fill={high ? "#55554f" : "#d6d6d0"} />
+    </svg>
+  );
+}
+
+export function KanbanCardRefRow({ task, pr }: { task: Task; pr: TaskPR | null }) {
+  const repositories = useActiveWorkspaceRepositories();
   return (
     <div className="flex items-center gap-1.5" data-testid="kanban-card-ref-row">
-      <span className="min-w-0 flex-1 truncate font-mono text-[11px] leading-[1.3] text-[#6b6b66] dark:text-muted-foreground">
-        {refText(task, repositoryChips, pr)}
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-[11px] leading-[1.3] text-[#6b6b66] dark:text-muted-foreground",
+          MONO_FONT,
+        )}
+      >
+        {refText(task, repositories, pr)}
       </span>
-      <KanbanCardPriorityIndicator priority={task.priority} />
+      <KanbanCardPriorityBars priority={task.priority} />
     </div>
   );
 }
@@ -109,11 +144,16 @@ export function KanbanCardStatusRow({
   const { t } = useTranslation();
   const checks = checksChip(pr);
   const diff = pr ? formatDiff(pr.additions, pr.deletions) : "";
-  const ago = task.updatedAt ? formatRelative(task.updatedAt) : "";
+  const ago = task.updatedAt ? formatCardAge(task.updatedAt, t("common:justNow")) : "";
+  // With a diff, chips stay on one line and diff + time move to the next, 6px below.
+  const nextLine = diff ? "mt-1.5" : undefined;
   return (
     <div
       data-testid="kanban-card-status-row"
-      className="flex flex-wrap items-center gap-[5px] text-[11px]"
+      className={cn(
+        "flex flex-wrap items-center gap-x-[5px] text-[11px]",
+        diff ? "gap-y-0" : "gap-y-[5px]",
+      )}
     >
       {state && (
         <span
@@ -133,14 +173,44 @@ export function KanbanCardStatusRow({
       )}
       {diff && <span aria-hidden="true" className="h-0 basis-full" />}
       {diff && (
-        <span className="whitespace-nowrap font-mono text-[#55554f] dark:text-muted-foreground">
+        <span
+          className={cn(
+            "whitespace-nowrap text-[#55554f] dark:text-muted-foreground",
+            MONO_FONT,
+            nextLine,
+          )}
+        >
           {diff}
         </span>
       )}
-      <span className="flex-1" />
+      <span className={cn("flex-1", nextLine)} />
       {ago && (
-        <span className="whitespace-nowrap text-[#6b6b66] dark:text-muted-foreground">{ago}</span>
+        <span
+          className={cn("whitespace-nowrap text-[#6b6b66] dark:text-muted-foreground", nextLine)}
+        >
+          {ago}
+        </span>
       )}
     </div>
   );
+}
+
+const AGE_UNITS: readonly (readonly ["minute" | "hour" | "day", number])[] = [
+  ["day", 24 * 60],
+  ["hour", 60],
+  ["minute", 1],
+];
+
+/** Compact age, as the board plugin drew it: "now", "5 min", "20 hr", "2 days". */
+export function formatCardAge(iso: string, nowLabel: string, now: number = Date.now()): string {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return "";
+  const minutes = Math.floor(Math.max(0, now - at) / 60_000);
+  if (minutes < 1) return nowLabel;
+  const [unit, size] = AGE_UNITS.find(([, m]) => minutes >= m) ?? AGE_UNITS[2];
+  return new Intl.NumberFormat(intlLocale(), {
+    style: "unit",
+    unit,
+    unitDisplay: unit === "day" ? "long" : "short",
+  }).format(Math.floor(minutes / size));
 }

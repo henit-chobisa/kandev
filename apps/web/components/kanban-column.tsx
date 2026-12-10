@@ -110,10 +110,12 @@ function HomeBoardColumnHeader({
           isLastStep ? "bg-[#2e8b4e] dark:bg-emerald-500" : "bg-[#8a8a84] dark:bg-muted-foreground",
         )}
       />
-      <h2 className="truncate whitespace-nowrap text-xs font-semibold">{step.title}</h2>
+      <h2 className="truncate whitespace-nowrap text-xs leading-[1.4286] font-semibold text-[#1d1d1b] dark:text-foreground">
+        {step.title}
+      </h2>
       <span
         className={cn(
-          "shrink-0 text-[11px] tabular-nums",
+          "shrink-0 text-[11px] leading-[1.3333] tabular-nums",
           wip.overWipLimit
             ? "text-amber-700 dark:text-amber-300"
             : "text-[#6b6b66] dark:text-muted-foreground",
@@ -307,7 +309,7 @@ export const KanbanColumn = memo(function KanbanColumn({
         ) : (
           <ColumnHeader step={step} tasks={tasks} headerRef={headerRef} />
         ))}
-
+      {homeBoardLook && tasks.length === 0 && <EmptyLane />}
       <VirtualizedColumnTaskList
         onContentHeightChange={onContentHeightChange}
         orderedTasks={orderedTasks}
@@ -337,7 +339,6 @@ export const KanbanColumn = memo(function KanbanColumn({
         isMultiSelectMode={isMultiSelectMode}
         isLastStep={isLastStep}
       />
-      {homeBoardLook && tasks.length === 0 && <EmptyLane />}
       {homeBoardLook && isOver && <DropSlot />}
     </div>
   );

@@ -166,6 +166,25 @@ describe("loadPlugins — bundle lifecycle", () => {
     expect(link).not.toBeNull();
   });
 
+  it("skips a plugin built into the app: no bundle import and no stylesheet", async () => {
+    const importer = vi.fn();
+
+    await loadPlugins(
+      [
+        activePlugin({
+          id: "kandev-plugin-board",
+          bundleUrl: BUNDLE_JS_URL,
+          styleUrls: ["/plugin-board.css"],
+        }),
+      ],
+      makeHostFactory,
+      importer,
+    );
+
+    expect(importer).not.toHaveBeenCalled();
+    expect(document.head.querySelector("link[href='/plugin-board.css']")).toBeNull();
+  });
+
   it("isolates a throwing plugin: logs and does not stop other plugins from loading", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const goodInitialize = vi.fn();

@@ -14,6 +14,12 @@ const mockAppState = {
     snapshots: {} as Record<string, { tasks: Array<{ id: string; title: string }> }>,
   },
   taskPRs: { byTaskId: {} as Record<string, unknown> },
+  repositories: {
+    itemsByWorkspaceId: { "ws-1": [{ id: "repo-1", name: "acme/api" }] } as Record<
+      string,
+      Array<{ id: string; name: string }>
+    >,
+  },
 };
 
 vi.mock("@/components/state-provider", () => ({
@@ -257,6 +263,7 @@ describe("KanbanCardBody — Home board look", () => {
     ...TASK,
     description: "Stock description",
     primarySessionState: "WAITING_FOR_INPUT",
+    repositoryId: "repo-1",
   };
   const CHIPS = [{ label: "acme/api" }];
 

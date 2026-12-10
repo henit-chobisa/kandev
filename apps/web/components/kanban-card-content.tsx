@@ -99,16 +99,15 @@ function KanbanCardRemoteIcon({ task }: { task: Task }) {
 /** Home board card: ref row, title, then the next-step and status rows. */
 function HomeBoardCardBody({
   task,
-  repositoryChips,
   actions,
   enableTitleHover,
   isLastStep = false,
-}: Omit<KanbanCardBodyProps, "homeBoardLook">) {
+}: Omit<KanbanCardBodyProps, "homeBoardLook" | "repositoryChips">) {
   const pr = useKanbanCardPR(task.id);
   const state = cardState(task, isLastStep);
   return (
     <div className="flex flex-col gap-1.5" data-testid="kanban-card-home-body">
-      <KanbanCardRefRow task={task} repositoryChips={repositoryChips} pr={pr} />
+      <KanbanCardRefRow task={task} pr={pr} />
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1" data-testid="kanban-card-title-row">
           <CardTitle
@@ -217,7 +216,7 @@ export const HOME_BOARD_CARD_CLASS =
 
 function homeBoardShellClassName({ isDragging, isLastStep }: CardShellState): string {
   return cn(
-    "group bg-card data-[size=sm]:py-1 cursor-pointer mb-1.5 w-full py-0 relative overflow-visible shadow-none ring-0 touch-auto",
+    "group bg-card data-[size=sm]:py-0 cursor-pointer mb-1.5 w-full py-0 relative overflow-visible shadow-none ring-0 touch-auto",
     HOME_BOARD_CARD_CLASS,
     isLastStep && "opacity-[.72]",
     isDragging &&
@@ -348,7 +347,9 @@ export function KanbanCardShell({
         onKeyDown,
       )}
     >
-      <CardContent className={homeBoardLook ? "px-2.5 py-2" : "px-2 py-1"}>
+      <CardContent
+        className={homeBoardLook ? "group-data-[size=sm]/card:px-2.5 py-2" : "px-2 py-1"}
+      >
         <div className="flex items-start gap-1.5">
           {showCheckbox && (
             <KanbanCardCheckbox
