@@ -129,12 +129,12 @@ export function shouldRunMessageBackfill(params: {
 }
 
 /**
- * The running poll covers a missed frame only. A live v2 conversation stream
- * detects gaps itself (ordered revisions plus server checks) and recovers.
+ * A visible running session keeps its poll even while the v2 stream is live
+ * (AC-UI-HIDDEN-RUNNING-BACKFILL-001.1); only a hidden tab or a poll already
+ * in flight skips a tick.
  */
-export function shouldPollRunningMessages(sessionId: string, inFlight: boolean): boolean {
-  if (inFlight || document.visibilityState === "hidden") return false;
-  return !getWebSocketClient()?.hasLiveCoreConversation(sessionId);
+export function shouldPollRunningMessages(_sessionId: string, inFlight: boolean): boolean {
+  return !inFlight && document.visibilityState !== "hidden";
 }
 
 const debug = createDebugLogger("messages:fetch");

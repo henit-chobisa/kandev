@@ -263,15 +263,19 @@ describe("running message poll", () => {
       want: true,
     },
     {
-      name: "skips while the conversation stream is live",
+      name: "still polls while the conversation stream is live",
       live: true,
       inFlight: false,
-      want: false,
+      want: true,
     },
     { name: "skips while a poll is in flight", live: false, inFlight: true, want: false },
   ])("$name", ({ live, inFlight, want }) => {
-    mockWebSocketClient.hasLiveCoreConversation.mockReturnValueOnce(live);
-    expect(shouldPollRunningMessages("sess-1", inFlight)).toBe(want);
+    mockWebSocketClient.hasLiveCoreConversation.mockReturnValue(live);
+    try {
+      expect(shouldPollRunningMessages("sess-1", inFlight)).toBe(want);
+    } finally {
+      mockWebSocketClient.hasLiveCoreConversation.mockReturnValue(false);
+    }
   });
 });
 
