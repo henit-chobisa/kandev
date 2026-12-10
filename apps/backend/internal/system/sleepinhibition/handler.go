@@ -29,9 +29,10 @@ func handleUpdate(service *Service) gin.HandlerFunc {
 			Enabled      *bool `json:"enabled"`
 			GraceMinutes *int  `json:"grace_minutes"`
 			AwayMinutes  *int  `json:"away_minutes"`
+			LidAwake     *bool `json:"lid_awake"`
 		}
 		if err := ctx.ShouldBindJSON(&request); err != nil ||
-			(request.Enabled == nil && request.GraceMinutes == nil && request.AwayMinutes == nil) {
+			(request.Enabled == nil && request.GraceMinutes == nil && request.AwayMinutes == nil && request.LidAwake == nil) {
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "enabled must be a boolean"})
 			return
 		}
@@ -39,6 +40,7 @@ func handleUpdate(service *Service) gin.HandlerFunc {
 			Enabled:      request.Enabled,
 			GraceMinutes: request.GraceMinutes,
 			AwayMinutes:  request.AwayMinutes,
+			LidAwake:     request.LidAwake,
 		})
 		if err != nil {
 			if errors.Is(err, ErrInvalidPersisted) {

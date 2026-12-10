@@ -270,6 +270,8 @@ export interface SleepInhibitionSettings {
   grace_minutes?: number;
   /** RFC 3339 time an away hold ends; absent when none is set. */
   away_until?: string;
+  /** Keep a MacBook awake with the lid closed while holding; absent means on. */
+  lid_awake?: boolean;
 }
 
 export type SleepInhibitionHoldReason = "work" | "grace" | "away";
@@ -281,6 +283,10 @@ export interface SleepInhibitionStatus {
   issue?: SleepInhibitionIssue;
   reason?: SleepInhibitionHoldReason;
   hold_until?: string;
+  /** Whether the lid-awake sudoers rule works; absent before the first try and off macOS. */
+  lid_setup?: "ready" | "missing";
+  /** True while system sleep is disabled, so a closed lid does not sleep the Mac. */
+  lid_awake?: boolean;
 }
 
 /** A partial change: away_minutes starts an away hold from now, 0 cancels it. */
@@ -288,6 +294,7 @@ export interface SleepInhibitionPatch {
   enabled?: boolean;
   grace_minutes?: number;
   away_minutes?: number;
+  lid_awake?: boolean;
 }
 
 export interface SleepInhibitionResponse {

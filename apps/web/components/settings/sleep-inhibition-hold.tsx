@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@kandev/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@kandev/ui/select";
 import type { SleepInhibitionPatch, SleepInhibitionResponse } from "@/lib/types/system";
+import { SleepInhibitionLidControl, lidKeepsAwake } from "./sleep-inhibition-lid";
 
 const GRACE_CHOICES = [5, 15, 30, 60];
 const AWAY_HOURS = [1, 3, 8];
@@ -132,7 +133,10 @@ export function SleepInhibitionHoldControls({
           )}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t("settings:sleepInhibitionLidNote")}</p>
+      <SleepInhibitionLidControl snapshot={snapshot} canEdit={canEdit} patch={patch} />
+      {!lidKeepsAwake(snapshot) && (
+        <p className="text-xs text-muted-foreground">{t("settings:sleepInhibitionLidNote")}</p>
+      )}
       {failed && (
         <p className="text-xs text-destructive">{t("settings:sleepInhibitionSaveFailed")}</p>
       )}

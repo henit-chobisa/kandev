@@ -48,6 +48,10 @@ type Service struct {
 	// the grace period. lastWorkAt is read and written under reconcileMu.
 	now        func() time.Time
 	lastWorkAt time.Time
+
+	// lid disables system sleep while holding, so a closed lid does not
+	// sleep the Mac. Nil when not set up (not macOS, or in most tests).
+	lid *lidAwake
 }
 
 // WithClock replaces the service clock. Tests use it to step through the
@@ -113,6 +117,10 @@ func (s *Service) Start(ctx context.Context) error {
 		return err
 	}
 
+	s.reconcileMu.Lock()
+	s.recoverLeftoverLid(runCtx)
+	s.reconcileMu.Unlock()
+
 	s.mu.Lock()
 	s.subscription = subscription
 	done := s.done
@@ -141,6 +149,10 @@ func (s *Service) Stop() {
 	s.wg.Wait()
 
 	s.releaseLease(context.Background())
+	// A clean shutdown gives sleep back.
+	s.reconcileMu.Lock()
+	s.stopLid(context.Background())
+	s.reconcileMu.Unlock()
 	s.mu.Lock()
 	s.cancel = nil
 	s.done = nil
@@ -194,6 +206,10 @@ func (s *Service) Apply(ctx context.Context, update Update) (Response, error) {
 	}
 	if update.GraceMinutes != nil {
 		settings.GraceMinutes = clampMinutes(*update.GraceMinutes, MaxGraceMinutes)
+	}
+	if update.LidAwake != nil {
+		lidAwake := *update.LidAwake
+		settings.LidAwake = &lidAwake
 	}
 	if update.AwayMinutes != nil {
 		settings.AwayUntil = nil
@@ -280,6 +296,7 @@ func (s *Service) reconcile(ctx context.Context) leaseWatch {
 	}
 	if !settings.Enabled && !away {
 		s.clearLeaseStatus(ctx)
+		s.reconcileLid(ctx, false, false, settings)
 		return leaseWatch{}
 	}
 
@@ -295,8 +312,10 @@ func (s *Service) reconcile(ctx context.Context) leaseWatch {
 
 	if reason == "" {
 		s.clearLeaseStatus(ctx)
+		s.reconcileLid(ctx, false, true, settings)
 		return leaseWatch{}
 	}
+	s.reconcileLid(ctx, true, true, settings)
 	s.setStatus(func(status *Status) {
 		status.Reason = reason
 		status.HoldUntil = until
