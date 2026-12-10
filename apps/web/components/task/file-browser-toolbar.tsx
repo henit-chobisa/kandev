@@ -411,10 +411,10 @@ export function FileBrowserToolbar({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span
-                  className="min-w-0 truncate text-xs font-medium text-muted-foreground"
+                  className="flex min-w-0 text-[12px] font-normal text-muted-foreground"
                   data-testid="file-browser-workspace-path"
                 >
-                  {displayPath}
+                  <MiddleTruncatedPath path={displayPath} />
                 </span>
               </TooltipTrigger>
               <TooltipContent className="break-all max-w-[min(420px,90vw)]">
@@ -457,5 +457,17 @@ export function FileBrowserToolbar({
         </>
       }
     />
+  );
+}
+
+/** Cuts a long path in the middle: the head ellipsizes, the last segment stays whole. */
+function MiddleTruncatedPath({ path }: { path: string }) {
+  const cut = path.lastIndexOf("/", path.length - 2);
+  if (cut <= 0) return <span className="truncate">{path}</span>;
+  return (
+    <>
+      <span className="min-w-0 truncate">{path.slice(0, cut)}</span>
+      <span className="shrink-0 whitespace-pre">{path.slice(cut)}</span>
+    </>
   );
 }

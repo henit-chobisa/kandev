@@ -585,8 +585,8 @@ export function TreeNodeName({
     <span
       className={cn(
         "min-w-0 flex-1 truncate group-hover:text-foreground",
-        isActive ? "text-foreground" : "text-muted-foreground",
-        node.is_dir ? "font-medium" : getGitStatusTextClass(gitStatus),
+        node.is_dir || isActive ? "text-foreground" : "text-foreground/70",
+        node.is_dir ? "font-medium" : cn("font-normal", getGitStatusTextClass(gitStatus)),
       )}
     >
       {displayName ?? node.name}

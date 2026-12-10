@@ -2712,10 +2712,27 @@ html:root:not(#app-font) {
     "Inter", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
     -apple-system, "Segoe UI", sans-serif;
 }
+html:root:not(#app-font) {
+  font-feature-settings: "cv11", "ss01";
+}
 html:root:not(#app-font) body {
   font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
+}
+/* Inter's alternates (single-storey a, open digits) are for Inter only: code keeps its own glyphs. */
+html:root:not(#app-font) :is(code, pre, kbd, samp, .font-mono, .monaco-editor, .xterm) {
+  font-feature-settings: normal;
+}
+
+/* Panel tabs (Files, Changes, sessions): 12.5px, the active tab 500, the rest 400 and muted. */
+html:root:not(#app-font) .dockview-theme-kandev .dv-tab {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+html:root:not(#app-font) .dockview-theme-kandev .dv-tab.dv-active-tab {
+  font-weight: 500;
+  color: var(--foreground);
 }
 
 /* Radix scroll areas wear the same rail as native scrollbars (see *::-webkit-scrollbar). */
