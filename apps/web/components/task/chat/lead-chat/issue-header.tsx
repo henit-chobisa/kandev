@@ -322,6 +322,21 @@ function BarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) 
   );
 }
 
+// A soft fade under the bar and the expanded header says the messages run beneath them. It is a
+// gradient, not a box-shadow: the owner's theme removes every box-shadow with !important.
+function Lift({ depth }: { depth: number }) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-full"
+      style={{
+        height: depth,
+        background: `linear-gradient(to bottom, rgba(40, 35, 25, ${depth > 12 ? 0.1 : 0.07}), rgba(40, 35, 25, 0))`,
+      }}
+    />
+  );
+}
+
 /**
  * The bar expanded: the header itself, grown down in place from the bar's
  * row. It sits above the transcript (in the panel's bar slot), so the chat
@@ -338,7 +353,9 @@ function ExpandedHeaderBar({
   onCollapse: () => void;
 }) {
   return createPortal(
-    <div className="px-[8px]">
+    // Raised over the chat: a soft shadow under it says the messages run beneath.
+    <div className="relative z-20 bg-background px-[8px]">
+      <Lift depth={16} />
       <div
         data-testid="lead-chat-header-bar"
         data-expanded="true"
@@ -390,6 +407,7 @@ function CollapsedHeaderBar({
         data-testid="lead-chat-header-bar"
         className="absolute inset-x-0 top-0 box-border flex h-9 items-center gap-4 border-b border-border bg-background px-[28px] text-xs text-muted-foreground"
       >
+        <Lift depth={10} />
         <button
           type="button"
           onClick={toTop}
