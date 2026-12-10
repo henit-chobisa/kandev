@@ -64,3 +64,24 @@ func TestFailedSessionOccurrenceFiresOnlyOnTransitionIntoFailed(t *testing.T) {
 		}
 	}
 }
+
+func TestStalledSessionOccurrence(t *testing.T) {
+	cases := []struct {
+		name string
+		data any
+		want bool
+	}{
+		{"complete", map[string]interface{}{"task_id": "t1", "session_id": "s1", "occurrence_id": "s1:stalled:u1", "idle_minutes": 12}, true},
+		{"no occurrence", map[string]interface{}{"task_id": "t1", "session_id": "s1"}, false},
+		{"no task", map[string]interface{}{"session_id": "s1", "occurrence_id": "s1:stalled:u1"}, false},
+	}
+	for _, tc := range cases {
+		taskID, sessionID, occurrenceID, idle, ok := stalledSessionOccurrence(tc.data)
+		if ok != tc.want {
+			t.Errorf("%s: ok = %v, want %v", tc.name, ok, tc.want)
+		}
+		if ok && (taskID != "t1" || sessionID != "s1" || occurrenceID != "s1:stalled:u1" || idle != 12) {
+			t.Errorf("%s: got %q %q %q %d", tc.name, taskID, sessionID, occurrenceID, idle)
+		}
+	}
+}

@@ -25,6 +25,7 @@ const (
 	EventTaskSessionClarificationAsked = "session.clarification_requested"
 	EventTaskSessionPermissionAsked    = "session.permission_requested"
 	EventTaskSessionFailed             = "session.failed"
+	EventTaskSessionStalled            = "session.stalled"
 	EventOfficeInboxItem               = "office.inbox_item"
 	EventSystemUpdateAvailable         = "system.update_available"
 	desktopNativeNotificationsEnv      = "KANDEV_DESKTOP_NATIVE_NOTIFICATIONS"
@@ -110,6 +111,7 @@ func (s *Service) AvailableEvents() []string {
 		EventTaskSessionClarificationAsked,
 		EventTaskSessionPermissionAsked,
 		EventTaskSessionFailed,
+		EventTaskSessionStalled,
 		EventOfficeInboxItem,
 		EventSystemUpdateAvailable,
 	}
@@ -266,6 +268,15 @@ func (s *Service) HandlePermissionRequested(ctx context.Context, taskID, session
 // session is not swallowed by delivery dedupe.
 func (s *Service) HandleSessionFailed(ctx context.Context, taskID, sessionID, occurrenceID string) {
 	s.handleSemanticOccurrence(ctx, taskID, sessionID, occurrenceID, EventTaskSessionFailed, nil)
+}
+
+// HandleSessionStalled notifies that a session at work has sat idle with
+// nothing running and nothing asked. occurrenceID names the session and the
+// turn whose end started the idle period, so one stall notifies once.
+func (s *Service) HandleSessionStalled(ctx context.Context, taskID, sessionID, occurrenceID string, idleMinutes int) {
+	s.handleSemanticOccurrence(ctx, taskID, sessionID, occurrenceID, EventTaskSessionStalled, map[string]string{
+		"idle_minutes": fmt.Sprintf("%d", idleMinutes),
+	})
 }
 
 // RegisterProvider installs an adapter for a provider type that is wired after
@@ -574,18 +585,27 @@ func (s *Service) buildSemanticMessage(ctx context.Context, taskID, eventType st
 		}
 		return semanticMessageCopy(eventType, payload["version"])
 	}
-	title, body := semanticMessageCopy(eventType, "")
-	if taskID == "" || s.taskRepo == nil {
-		return title, body
+	taskTitle := ""
+	if taskID != "" && s.taskRepo != nil {
+		if task, err := s.taskRepo.GetTask(ctx, taskID); err == nil && task != nil {
+			taskTitle = task.Title
+		}
 	}
-	task, err := s.taskRepo.GetTask(ctx, taskID)
-	if err != nil || task == nil {
-		return title, body
+	if eventType == EventTaskSessionStalled {
+		return stalledMessageCopy(taskTitle, payload["idle_minutes"])
 	}
-	if task.Title != "" {
-		_, body = semanticMessageCopy(eventType, task.Title)
+	return semanticMessageCopy(eventType, taskTitle)
+}
+
+func stalledMessageCopy(taskTitle, idleMinutes string) (string, string) {
+	idle := "a while"
+	if idleMinutes != "" && idleMinutes != "0" {
+		idle = idleMinutes + " minutes"
 	}
-	return title, body
+	if taskTitle == "" {
+		return "Agent looks stuck", fmt.Sprintf("A card has been idle for %s with nothing running and nothing asked.", idle)
+	}
+	return "Agent looks stuck", fmt.Sprintf("\"%s\" has been idle for %s with nothing running and nothing asked.", taskTitle, idle)
 }
 
 func semanticMessageCopy(eventType, taskTitle string) (string, string) {
@@ -718,6 +738,7 @@ func (s *Service) validateEvents(events []string) error {
 		EventTaskSessionClarificationAsked: {},
 		EventTaskSessionPermissionAsked:    {},
 		EventTaskSessionFailed:             {},
+		EventTaskSessionStalled:            {},
 		EventOfficeInboxItem:               {},
 		EventSystemUpdateAvailable:         {},
 	}

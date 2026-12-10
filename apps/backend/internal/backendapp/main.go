@@ -934,6 +934,7 @@ func startAgentInfrastructure(
 	}
 	services.Task.SetWorkflowMovePreflight(orchestratorSvc)
 	orchestratorSvc.SetAgentctlBinaryPath(agentctlBinaryPath)
+	orchestratorSvc.SetStalledAfter(cfg.Notifications.StalledAfter)
 	if services.Plugins != nil {
 		orchestratorSvc.SetPluginInsecureHTTPPolicy(services.Plugins.AllowsInsecureHTTPForProvider)
 	}

@@ -64,6 +64,9 @@ type NotificationsConfig struct {
 	WebPushSubject              string `mapstructure:"webPushSubject"`
 	WebPushAllowedHosts         string `mapstructure:"webPushAllowedHosts"`
 	WebhookAllowPrivateNetworks bool   `mapstructure:"webhookAllowPrivateNetworks"`
+	// StalledAfter is how long a session at work may sit idle, with nothing
+	// running and nothing asked, before session.stalled is raised.
+	StalledAfter time.Duration `mapstructure:"stalledAfter"`
 }
 
 // TasksConfig contains task lifecycle startup limits.

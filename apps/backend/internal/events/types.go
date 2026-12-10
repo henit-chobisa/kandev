@@ -34,6 +34,12 @@ const (
 	// synthesized decision, or a queued run. Payload:
 	// {task_id, workspace_id, session_ids, stalled_for, last_event_at}.
 	TaskStalled = "task.stalled"
+	// SessionStalled fires once per idle period when a session whose task is
+	// still in a working step has sat idle past notifications.stalledAfter
+	// with no turn, no pending question or permission, and no live
+	// background process. Payload: {task_id, session_id, turn_id,
+	// occurrence_id, idle_since, idle_minutes, background_probe}.
+	SessionStalled = "session.stalled"
 )
 
 // Event types for plugin-backed canvas lifecycle changes. Payloads contain

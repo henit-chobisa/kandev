@@ -47,7 +47,7 @@ func configureWebPush(
 }
 
 // subscribeSessionAttentionNotifications routes the events that need a person
-// (an agent blocked on a permission, a session that failed) to the
+// (an agent blocked on a permission, a session that failed or stalled) to the
 // notification service. Turn-finished and clarification events are wired
 // separately in provideGateway.
 func subscribeSessionAttentionNotifications(
@@ -73,6 +73,33 @@ func subscribeSessionAttentionNotifications(
 	if err != nil {
 		log.Error("Failed to subscribe to session failure notifications", zap.Error(err))
 	}
+	_, err = eventBus.Subscribe(events.SessionStalled, func(ctx context.Context, event *bus.Event) error {
+		if taskID, sessionID, occurrenceID, idleMinutes, ok := stalledSessionOccurrence(event.Data); ok {
+			svc.HandleSessionStalled(ctx, taskID, sessionID, occurrenceID, idleMinutes)
+		}
+		return nil
+	})
+	if err != nil {
+		log.Error("Failed to subscribe to session stalled notifications", zap.Error(err))
+	}
+}
+
+// stalledSessionOccurrence extracts a session.stalled event. The occurrence
+// names the session and the turn whose end started the idle period.
+func stalledSessionOccurrence(data any) (taskID, sessionID, occurrenceID string, idleMinutes int, ok bool) {
+	var payload struct {
+		TaskID       string `json:"task_id"`
+		SessionID    string `json:"session_id"`
+		OccurrenceID string `json:"occurrence_id"`
+		IdleMinutes  int    `json:"idle_minutes"`
+	}
+	if !decodeEventData(data, &payload) {
+		return "", "", "", 0, false
+	}
+	if payload.TaskID == "" || payload.SessionID == "" || payload.OccurrenceID == "" {
+		return "", "", "", 0, false
+	}
+	return payload.TaskID, payload.SessionID, payload.OccurrenceID, payload.IdleMinutes, true
 }
 
 // permissionNotificationOccurrence extracts a notifiable permission request.

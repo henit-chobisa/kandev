@@ -1624,6 +1624,14 @@ type Service struct {
 	observedDetachedMu sync.Mutex
 	observedDetached   map[string]bool
 
+	// stalledMu guards stalledAfter and stalledReported. stalledReported
+	// maps a session to the last turn whose idle period was reported as
+	// stalled (session_stalled.go). Runtime-only: the notification delivery
+	// ledger and the operation ledger dedupe across restarts.
+	stalledMu       sync.Mutex
+	stalledAfter    time.Duration
+	stalledReported map[string]string
+
 	// transientRetries tracks in-progress transient-provider-error (529
 	// Overloaded) retry loops. key: sessionID, value: *transientRetryEntry.
 	// A backoff timer per session re-drives the failed prompt; cancelled on
