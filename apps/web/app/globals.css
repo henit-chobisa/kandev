@@ -3100,3 +3100,11 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
     padding: 2px 14px 8px 14px !important;
   }
 }
+
+/* Phone lead composer: the placeholder reads smaller (14px). Typed text stays 16px, which is what
+   keeps iOS from zooming into the field. */
+@media (hover: none) and (pointer: coarse) {
+  html:not(#ph) [data-lead-chat] [data-testid="chat-input-editor"] p.is-editor-empty:first-child::before {
+    font-size: 14px !important;
+  }
+}
