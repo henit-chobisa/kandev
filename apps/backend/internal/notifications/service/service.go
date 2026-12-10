@@ -26,6 +26,7 @@ const (
 	EventTaskSessionPermissionAsked    = "session.permission_requested"
 	EventTaskSessionFailed             = "session.failed"
 	EventTaskSessionStalled            = "session.stalled"
+	EventTaskDone                      = "task.done"
 	EventOfficeInboxItem               = "office.inbox_item"
 	EventSystemUpdateAvailable         = "system.update_available"
 	desktopNativeNotificationsEnv      = "KANDEV_DESKTOP_NATIVE_NOTIFICATIONS"
@@ -112,6 +113,7 @@ func (s *Service) AvailableEvents() []string {
 		EventTaskSessionPermissionAsked,
 		EventTaskSessionFailed,
 		EventTaskSessionStalled,
+		EventTaskDone,
 		EventOfficeInboxItem,
 		EventSystemUpdateAvailable,
 	}
@@ -277,6 +279,18 @@ func (s *Service) HandleSessionStalled(ctx context.Context, taskID, sessionID, o
 	s.handleSemanticOccurrence(ctx, taskID, sessionID, occurrenceID, EventTaskSessionStalled, map[string]string{
 		"idle_minutes": fmt.Sprintf("%d", idleMinutes),
 	})
+}
+
+// HandleTaskDone notifies that a card reached a finished step, or that every
+// child of a lead did. occurrenceID names the transition, so one transition
+// notifies once. step names where the card landed; prs lists a lead's pull
+// requests as "#12 Title" lines, empty when none are known.
+func (s *Service) HandleTaskDone(ctx context.Context, taskID, occurrenceID, step string, lead bool, prs []string) {
+	payload := map[string]string{"step": step, "prs": strings.Join(prs, "\n")}
+	if lead {
+		payload["lead"] = "true"
+	}
+	s.handleSemanticOccurrence(ctx, taskID, "", occurrenceID, EventTaskDone, payload)
 }
 
 // RegisterProvider installs an adapter for a provider type that is wired after
@@ -594,7 +608,33 @@ func (s *Service) buildSemanticMessage(ctx context.Context, taskID, eventType st
 	if eventType == EventTaskSessionStalled {
 		return stalledMessageCopy(taskTitle, payload["idle_minutes"])
 	}
+	if eventType == EventTaskDone {
+		return doneMessageCopy(taskTitle, payload)
+	}
 	return semanticMessageCopy(eventType, taskTitle)
+}
+
+func doneMessageCopy(taskTitle string, payload map[string]string) (string, string) {
+	name := "A card"
+	if taskTitle != "" {
+		name = fmt.Sprintf("\"%s\"", taskTitle)
+	}
+	var body string
+	switch {
+	case payload["lead"] == "true" && payload["step"] == "":
+		body = name + ": every card is done."
+	case payload["step"] != "":
+		body = fmt.Sprintf("%s reached %s.", name, payload["step"])
+	default:
+		body = name + " is done."
+	}
+	if prs := payload["prs"]; prs != "" {
+		body += "\nPRs:\n" + prs
+	}
+	if payload["lead"] == "true" {
+		return "Feature done", body
+	}
+	return "Card done", body
 }
 
 func stalledMessageCopy(taskTitle, idleMinutes string) (string, string) {
@@ -739,6 +779,7 @@ func (s *Service) validateEvents(events []string) error {
 		EventTaskSessionPermissionAsked:    {},
 		EventTaskSessionFailed:             {},
 		EventTaskSessionStalled:            {},
+		EventTaskDone:                      {},
 		EventOfficeInboxItem:               {},
 		EventSystemUpdateAvailable:         {},
 	}

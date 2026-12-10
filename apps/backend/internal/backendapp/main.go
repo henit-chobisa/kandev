@@ -1306,6 +1306,11 @@ func startGatewayAndServe(
 		notificationSvc.SetFormatterRuntime(services.Plugins)
 	}
 	addCleanup(func() error { notificationSvc.CloseFormatterCaptures(); return nil })
+	var donePRs donePRReader
+	if services.GitHub != nil {
+		donePRs = services.GitHub
+	}
+	subscribeTaskDoneNotifications(eventBus, notificationSvc, repos.Task, repos.Workflow, donePRs, log)
 
 	gateways.RegisterSessionStreamNotifications(ctx, eventBus, gateway.Hub, log)
 	if cfg.Features.Canvases {
