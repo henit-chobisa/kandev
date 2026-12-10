@@ -30,6 +30,8 @@ import { renderUserMessageBody } from "./user-message-body";
 import { useMessageTaskOrigin } from "./message-task-origin-context";
 import { WokenByEntry, wakeTurnIdOf } from "./woken-by-entry";
 import { taskMentionReferences } from "@/lib/tasks/task-mention-references";
+import { useLeadChat, type LeadChatContextValue } from "../lead-chat/lead-chat-context";
+import { ClockTime, LeadAgentNote, LeadEventWithTime } from "../lead-chat/lead-chat-parts";
 
 type ChatMessageProps = {
   comment: Message;
@@ -335,6 +337,8 @@ function UserMessageContent({
 }: UserMessageProps) {
   const userNavigation = useUserMessageNavigation(sessionId ?? null, comment.id);
   const taskOrigin = useMessageTaskOrigin();
+  // Lead and autopilot chats show the owner's messages as a white card on the right.
+  const ownerCard = useLeadChat() !== null;
   const { components: promptMentionComponents, taskMentions } = useUserMentionComponents(comment);
   const { isFavorite, toggleFavorite } = useMessageFavorite(comment.session_id, comment.id);
   const {
@@ -355,7 +359,14 @@ function UserMessageContent({
 
   return (
     <div className="flex justify-end w-full overflow-hidden">
-      <div className="max-w-[85%] sm:max-w-[75%] md:max-w-2xl overflow-hidden group">
+      <div
+        className={cn(
+          "overflow-hidden group",
+          ownerCard
+            ? "flex max-w-[70%] flex-col items-end gap-1"
+            : "max-w-[85%] sm:max-w-[75%] md:max-w-2xl",
+        )}
+      >
         <UserContextBadges
           destinationTaskId={comment.task_id}
           hasPlanMode={hasPlanMode}
@@ -369,8 +380,12 @@ function UserMessageContent({
         <div
           data-testid="user-message-bubble"
           className={cn(
-            "rounded-2xl px-4 py-2.5 overflow-hidden",
-            isFavorite ? "bg-yellow-200/50 dark:bg-yellow-500/10" : "bg-primary/30",
+            "overflow-hidden",
+            ownerCard
+              ? "max-w-full rounded-[12px_12px_4px_12px] border border-border px-[13px] py-[9px] text-[13px] leading-relaxed shadow-[0_1px_2px_rgba(40,35,25,0.05)]"
+              : "rounded-2xl px-4 py-2.5",
+            isFavorite && "bg-yellow-200/50 dark:bg-yellow-500/10",
+            !isFavorite && (ownerCard ? "bg-card" : "bg-primary/30"),
           )}
         >
           {hasAttachments && (
@@ -395,10 +410,11 @@ function UserMessageContent({
             taskOrigin,
           })}
         </div>
+        {ownerCard && <ClockTime createdAt={comment.created_at} />}
         <MessageActions
           message={comment}
           showCopy={true}
-          showTimestamp={true}
+          showTimestamp={!ownerCard}
           showRawToggle={true}
           hasHiddenPrompts={hasHiddenPrompts}
           showNavigation={userNavigation.hasPrevious || userNavigation.hasNext}
@@ -424,6 +440,76 @@ function UserMessageContent({
   );
 }
 
+// ── Lead / autopilot chats ──────────────────────────────────────────
+
+const CHILD_TITLE = /^Child task \[(.+?)\]\(/;
+
+type LeadRowMetadata = UserMessageMetadata & {
+  child_ended_notice?: boolean;
+  child_task_state?: string;
+};
+
+/** Whether a user-authored row is not the owner's own words in a lead chat. */
+function isLeadSystemRow(comment: Message, lead: LeadChatContextValue): boolean {
+  const metadata = comment.metadata as LeadRowMetadata | undefined;
+  return Boolean(
+    workflowMessageInfoFromMetadata(metadata)?.stepName ||
+    metadata?.child_ended_notice ||
+    lead.notes.has(comment.id),
+  );
+}
+
+/**
+ * Who a user-authored row really is in a lead or autopilot chat: a step
+ * move, a card that ended, or a message another agent sent. Only called for
+ * rows isLeadSystemRow picked; the owner's rows keep the ordinary renderer.
+ */
+function LeadUserRow({
+  comment,
+  lead,
+  worktreePath,
+  onOpenFile,
+}: {
+  comment: Message;
+  lead: LeadChatContextValue;
+  worktreePath?: string;
+  onOpenFile?: (path: string) => void;
+}) {
+  const { t } = useTranslation("chat");
+  const metadata = comment.metadata as LeadRowMetadata | undefined;
+  const workflow = workflowMessageInfoFromMetadata(metadata);
+  if (workflow?.stepName) {
+    return (
+      <LeadEventWithTime
+        text={t("chat:leadChatMovedTo", { step: workflow.stepName })}
+        createdAt={comment.created_at}
+      />
+    );
+  }
+  if (metadata?.child_ended_notice) {
+    const title = CHILD_TITLE.exec(comment.content)?.[1] ?? t("chat:leadChatCardFallback");
+    return (
+      <LeadEventWithTime
+        text={t("chat:leadChatCardEnded", {
+          title,
+          state: (metadata.child_task_state ?? "").toLowerCase(),
+        })}
+        createdAt={comment.created_at}
+      />
+    );
+  }
+  const note = lead.notes.get(comment.id);
+  if (!note) return null;
+  return (
+    <LeadAgentNote
+      note={note}
+      comment={comment}
+      worktreePath={worktreePath}
+      onOpenFile={onOpenFile}
+    />
+  );
+}
+
 // ── Main component ──────────────────────────────────────────────────
 
 export const ChatMessage = memo(function ChatMessage({
@@ -438,6 +524,7 @@ export const ChatMessage = memo(function ChatMessage({
   isTurnActive = false,
 }: ChatMessageProps) {
   const { t } = useTranslation();
+  const lead = useLeadChat();
   const [showRaw, setShowRaw] = useState(false);
   const toggleRaw = useCallback(() => setShowRaw((v) => !v), []);
 
@@ -461,8 +548,18 @@ export const ChatMessage = memo(function ChatMessage({
     );
   }
 
+  const leadRow =
+    lead && comment.author_type === "user" && isLeadSystemRow(comment, lead) ? (
+      <LeadUserRow
+        comment={comment}
+        lead={lead}
+        worktreePath={worktreePath}
+        onOpenFile={onOpenFile}
+      />
+    ) : null;
   const ordinary =
-    comment.author_type === "user" ? (
+    leadRow ??
+    (comment.author_type === "user" ? (
       <UserMessageContent
         comment={comment}
         showRaw={showRaw}
@@ -483,7 +580,7 @@ export const ChatMessage = memo(function ChatMessage({
         worktreePath={worktreePath}
         onOpenFile={onOpenFile}
       />
-    );
+    ));
   const wakeTurnId = wakeTurnIdOf(comment.metadata);
   if (wakeTurnId) return <WokenByEntry comment={comment} turnId={wakeTurnId} fallback={ordinary} />;
   return ordinary;

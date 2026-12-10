@@ -447,6 +447,10 @@ type ChatInputAreaProps = {
    * auto-start the agent" hint above the composer while the agent is
    * stopped. */
   showAgentStartHint?: boolean;
+  /** Rendered just above the composer box (lead/autopilot quick replies and live line). */
+  aboveComposer?: React.ReactNode;
+  /** Rendered just under the composer box (lead/autopilot delivery hint). */
+  belowComposer?: React.ReactNode;
 };
 
 /** Resolves whether this session's executor environment is unavailable, and why. */
@@ -592,6 +596,8 @@ export function ChatInputArea(props: ChatInputAreaProps) {
     onScrollToStart,
     statusTaskId = null,
     showAgentStartHint = false,
+    aboveComposer,
+    belowComposer,
   } = props;
   const { resolvedSessionId, taskId, isAgentBusy } = panelState;
   const disclosure = useComposerDisclosureContext();
@@ -622,6 +628,7 @@ export function ChatInputArea(props: ChatInputAreaProps) {
           executorUnavailable={executor.unavailable}
           isRestarting={composerProps.isRestarting}
         />
+        {aboveComposer}
         <QueueAffordance
           sessionId={resolvedSessionId}
           detailActive={panelState.detailActive}
@@ -653,6 +660,7 @@ export function ChatInputArea(props: ChatInputAreaProps) {
         >
           <ChatInputContainer ref={chatInputRef} key={clarificationKey} {...composerProps} />
         </QueueAffordance>
+        {belowComposer}
         <ComposerCollapseButton />
       </ComposerDisclosureRegion>
       <PreviewFeedbackFallbackSurface

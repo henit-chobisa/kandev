@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import type { Message } from "@/lib/types/http";
 import { RichBlocks } from "@/components/task/chat/messages/rich-blocks";
 import { MessageActions } from "@/components/task/chat/messages/message-actions";
@@ -11,6 +11,8 @@ import { MessageCommentSurface } from "./message-comment-surface";
 import { useMessageFavorite } from "@/hooks/domains/session/use-message-favorite";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { splitAttentionItems, useLeadChat } from "../lead-chat/lead-chat-context";
+import { LeadAttentionItems } from "../lead-chat/lead-chat-parts";
 
 type AgentMessageContentProps = {
   comment: Message;
@@ -36,6 +38,14 @@ export const AgentMessageContent = memo(function AgentMessageContent({
   const { t } = useTranslation();
   const animateText = useChatTextMotion();
   const { isFavorite, toggleFavorite } = useMessageFavorite(comment.session_id, comment.id);
+  // In a lead or autopilot chat, open `- [ ]` items become checkboxes that answer the task.
+  const lead = useLeadChat();
+  const attention = useMemo(
+    () => (lead ? splitAttentionItems(comment.content || "") : null),
+    [lead, comment.content],
+  );
+  const markdownContent =
+    attention && attention.items.length > 0 ? attention.body : comment.content;
   return (
     <div className="flex items-start gap-2 sm:gap-3 w-full group">
       <div
@@ -59,7 +69,7 @@ export const AgentMessageContent = memo(function AgentMessageContent({
               <MemoizedMarkdown
                 components={agentTaskReferenceComponents}
                 animateText={animateText}
-                content={comment.content || t("task:empty")}
+                content={markdownContent || t("task:empty")}
                 taskId={comment.task_id}
                 worktreePath={worktreePath}
                 onOpenFile={onOpenFile}
@@ -67,6 +77,12 @@ export const AgentMessageContent = memo(function AgentMessageContent({
             </div>
           </MessageCommentSurface>
         )}
+        {!showRaw && lead && attention && attention.items.length > 0 ? (
+          <LeadAttentionItems
+            items={attention.items}
+            onDone={(item) => lead.sendText(t("chat:leadChatDoneItem", { item }))}
+          />
+        ) : null}
         {!showRaw && showRichBlocks ? <RichBlocks comment={comment} /> : null}
         <MessageActions
           message={comment}

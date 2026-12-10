@@ -24,6 +24,8 @@ import { useSessionTurnChanges } from "@/hooks/domains/session/use-turn-changes"
 import { TurnChangedFilesCard } from "./turn-changed-files-card";
 import { isTurnChangeCardVisible } from "@/lib/turn-changes/projection";
 import type { RenderItem } from "@/hooks/use-processed-messages";
+import { dayKey, itemTime, useLeadChat } from "./lead-chat/lead-chat-context";
+import { LeadDayDivider } from "./lead-chat/lead-chat-parts";
 import { OLDER_PAGE_LIMIT, useLazyLoadMessages } from "@/hooks/use-lazy-load-messages";
 import { useSessionTurn } from "@/hooks/domains/session/use-session-turn";
 import { MessageListFooter } from "./message-list-footer";
@@ -684,8 +686,14 @@ function NativeMessageListBody({
   header,
   hiddenItemKey,
 }: NativeMessageListBodyProps) {
+  // Lead/autopilot chats share one centred column with the composer (same
+  // max width, side padding and border-box sizing; see ChatInputArea).
+  const lead = useLeadChat();
   return (
-    <div className="p-4" data-chat-content>
+    <div
+      className={lead ? "mx-auto box-border w-full max-w-[816px] px-7 pb-3 pt-6" : "p-4"}
+      data-chat-content
+    >
       {header}
       {/* Sentinel for lazy loading older messages */}
       {hasMore && <div ref={sentinelRef} className="h-px" />}
@@ -807,6 +815,7 @@ function TranscriptMessageItems({
       fallbackByItem.set(index, bucket);
     });
   }
+  const dayStarts = useLeadDayStarts(items, hiddenItemKey);
   return items.map((item, itemIndex) =>
     hiddenItemKey === getItemKey(item) ? (
       // A folded row keeps an empty, in-flow anchor with its DOM id so scroll
@@ -814,6 +823,7 @@ function TranscriptMessageItems({
       <div key={getItemKey(item)} id={`msg-${hiddenItemKey}`} />
     ) : (
       <div key={getItemKey(item)}>
+        {dayStarts.has(itemIndex) && <LeadDayDivider time={dayStarts.get(itemIndex)!} />}
         <MessageRow
           item={item}
           sessionId={sessionId}
@@ -850,6 +860,25 @@ function TranscriptMessageItems({
       </div>
     ),
   );
+}
+
+/** Lead/autopilot chats: the rows that open a new day, with that row's time. */
+function useLeadDayStarts(items: RenderItem[], hiddenItemKey?: string | null) {
+  const lead = useLeadChat();
+  return useMemo(() => {
+    const starts = new Map<number, number>();
+    if (!lead) return starts;
+    let previousDay: string | null = null;
+    items.forEach((item, index) => {
+      if (getItemKey(item) === hiddenItemKey) return;
+      const time = itemTime(item);
+      if (time === null) return;
+      const day = dayKey(time);
+      if (day !== previousDay) starts.set(index, time);
+      previousDay = day;
+    });
+    return starts;
+  }, [lead, items, hiddenItemKey]);
 }
 
 export function shouldRenderTurnChangeFallback(
@@ -1048,6 +1077,7 @@ export const NativeMessageList = memo(
     ref,
   ) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    const lead = useLeadChat();
     const showTurnChangedFiles = useAppStore((state) =>
       shouldShowTurnChangedFiles(
         state.userSettings.loaded,
@@ -1157,6 +1187,8 @@ export const NativeMessageList = memo(
         wrapperClassName="relative"
         overlay={historyPresentation.overlay}
         className={`relative chat-message-list p-0 ${
+          lead ? "[scrollbar-gutter:stable_both-edges] " : ""
+        }${
           autoScrollEnabled &&
           (!motionEnabled || messagesLoading || historyRefreshPending || isLoadingMore)
             ? "[overflow-anchor:auto]"

@@ -31,6 +31,8 @@ import {
   isStoredUserPrompt,
 } from "@/lib/session-last-prompt";
 import { TASK_DESCRIPTION_SYNTHETIC_ID } from "@/hooks/initial-prompt-preview";
+import { useLeadChat } from "./lead-chat/lead-chat-context";
+import { LeadNewSinceDivider } from "./lead-chat/lead-chat-parts";
 
 export type MessageListProps = {
   items: RenderItem[];
@@ -569,6 +571,8 @@ export function LastAgentErrorNotice({
  */
 export function UnreadDivider() {
   const { t } = useTranslation();
+  const lead = useLeadChat();
+  if (lead) return <LeadNewSinceDivider />;
   return (
     <div
       data-testid="unread-divider"
