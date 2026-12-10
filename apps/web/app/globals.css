@@ -199,8 +199,8 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
+    /* No scrollbar-width/scrollbar-color here: Chromium drops every ::-webkit-scrollbar
+       rule on an element that sets either, and those rules draw the one app rail. */
   }
   /* App shell: lock the document to the viewport; each route owns its scroll container. */
   html,
@@ -535,13 +535,10 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 
 .kanban-scroll-region {
   scrollbar-gutter: stable;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 120ms ease;
 }
 
 .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
   scrollbar-gutter: auto;
-  scrollbar-width: thin;
 }
 
 
@@ -552,11 +549,6 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 .kanban-scroll-region::-webkit-scrollbar-thumb {
   background: transparent;
   background-clip: padding-box;
-}
-
-.kanban-scroll-region:is(:hover, :focus-within),
-.kanban-scroll-region[data-kanban-scroll-active="true"] {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .kanban-scroll-region:is(:hover, :focus-within)::-webkit-scrollbar-thumb,
@@ -625,10 +617,6 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 }
 
 @media (any-pointer: coarse) {
-  .kanban-scroll-region {
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
   .kanban-scroll-region::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     background-clip: padding-box;
@@ -751,26 +739,9 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   }
 
   /* Thin scrollbar for menus */
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 8px;
-  }
-
+  /* Menus: the app rail (see *::-webkit-scrollbar) already is thin. */
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent !important;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 4px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
   }
 
   /* Safe area padding for iPhone notch and home indicator */
