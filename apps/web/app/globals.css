@@ -2613,9 +2613,23 @@ html:not(#sidebar-rows) [data-testid="sidebar-task-item"] {
   padding-bottom: 9px !important;
   gap: 8px !important;
 }
-/* Nested rows keep their inline indent. */
+/* Nested rows keep their inline indent. A theme's !important padding would otherwise flatten a
+   subtask under its parent and put the ↳ connector on top of the status ring. */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"]:not([style*="padding-left"]) {
   padding-left: 10px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"][style*="padding-left: 32px"] {
+  padding-left: 32px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"][style*="padding-left: 52px"] {
+  padding-left: 52px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"][style*="padding-left: 72px"] {
+  padding-left: 72px !important;
+}
+/* The subtask count sits on the step-track line, clear of the row's ••• menu. */
+html:not(#sidebar-rows) [data-testid="sidebar-subtask-toggle"] {
+  align-self: flex-end !important;
 }
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   background: #fff !important;
