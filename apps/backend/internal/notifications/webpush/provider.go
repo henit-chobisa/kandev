@@ -53,7 +53,7 @@ func (p *Provider) Send(ctx context.Context, message providers.Message) error {
 		Body:      message.Body,
 		TaskID:    message.TaskID,
 		SessionID: message.TaskSessionID,
-		URL:       TaskURL(message.TaskID, message.TaskSessionID),
+		URL:       AttentionURL(message.EventType, message.TaskID, message.TaskSessionID, message.OccurrenceID),
 		Tag:       payloadTag(message),
 	}
 	opts := SendOptions{Urgency: urgencyFor(message.EventType), Topic: topicFor(payload.Tag)}
