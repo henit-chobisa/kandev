@@ -2661,12 +2661,12 @@ html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-item-title"] {
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 400 !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
-  font-size: 12.5px !important;
+  font-size: 11.5px !important;
 }
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span:not(.sidebar-pr-pill) {
   color: #6f6c64 !important;
@@ -2682,9 +2682,9 @@ html:not(#sidebar-rows):not(.dark)
   position: relative;
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 15px;
   color: #3d63c9;
   background: #e6ecfa;
 }
