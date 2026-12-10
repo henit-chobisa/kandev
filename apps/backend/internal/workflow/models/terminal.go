@@ -29,6 +29,29 @@ func IsFinishedStep(step, nextStep *WorkflowStep) bool {
 	return false
 }
 
+// IsAgentWorkStep reports whether a task in step expects its agent to be
+// working: the step is not finished and the agent runs there by itself, by an
+// on_enter auto_start_agent, or, for a lead (a task with children), an
+// on_children_completed auto_start_agent. A step a person must act on
+// (Backlog, a Review with no auto-start) is not agent work.
+func IsAgentWorkStep(step, nextStep *WorkflowStep, lead bool) bool {
+	if step == nil || IsFinishedStep(step, nextStep) {
+		return false
+	}
+	if step.HasOnEnterAction(OnEnterAutoStartAgent) {
+		return true
+	}
+	if !lead {
+		return false
+	}
+	for _, action := range step.Events.OnChildrenCompleted {
+		if action.Type == GenericActionAutoStartAgent {
+			return true
+		}
+	}
+	return false
+}
+
 // NextStepByPosition returns the step that follows step in steps, or nil when
 // step is the last one. steps is a workflow's full step list.
 func NextStepByPosition(steps []*WorkflowStep, step *WorkflowStep) *WorkflowStep {

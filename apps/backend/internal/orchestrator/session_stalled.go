@@ -16,8 +16,9 @@ import (
 
 // Session stall detection.
 //
-// A session is stalled when its task is still in a working step (not a
-// finished step: the final step, "Waiting for Merge" or "Retired"), its last
+// A session is stalled when its task is in a step where its agent runs by
+// itself (an auto-start step that is not finished; see
+// wfmodels.IsAgentWorkStep), its last
 // turn ended stalledAfter ago or longer, and nothing is going on: no turn,
 // no pending question, permission or queued message, no LSP lease, no
 // background work Kandev tracks, and the agentctl process probe finds no live
@@ -129,18 +130,17 @@ func (s *Service) latestCompletedTurn(ctx context.Context, sessionID string) *mo
 }
 
 // taskIsAtWork reports whether a task's card still expects its agent to work:
-// a live, non-archived board task in a working step, and not a lead waiting
-// on children that are still at work.
+// a live, non-archived board task in a step where its agent runs by itself
+// (wfmodels.IsAgentWorkStep), and not a lead waiting on children that are
+// still at work. A card waiting for a person (Review with no auto-start,
+// Backlog) is never stalled.
 func (s *Service) taskIsAtWork(ctx context.Context, task *models.Task) bool {
 	if task.ArchivedAt != nil || task.IsEphemeral || task.IsFromOffice ||
 		models.IsTerminalTaskState(task.State) || task.WorkflowStepID == "" {
 		return false
 	}
-	if s.stepIsFinished(ctx, task.WorkflowStepID) {
-		return false
-	}
 	rows, err := s.repo.ListChildCompletionRows(ctx, task.ID)
-	if err != nil {
+	if err != nil || !s.stepIsAgentWork(ctx, task.WorkflowStepID, len(rows) > 0) {
 		return false
 	}
 	for _, row := range rows {
@@ -149,6 +149,24 @@ func (s *Service) taskIsAtWork(ctx context.Context, task *models.Task) bool {
 		}
 	}
 	return true
+}
+
+// stepIsAgentWork reports whether the agent runs by itself in stepID. An
+// unreadable step reads as not work so an unknown card is never reported as
+// stalled.
+func (s *Service) stepIsAgentWork(ctx context.Context, stepID string, lead bool) bool {
+	if s.workflowStepGetter == nil || stepID == "" {
+		return false
+	}
+	step, err := s.workflowStepGetter.GetStep(ctx, stepID)
+	if err != nil || step == nil {
+		return false
+	}
+	next, err := s.workflowStepGetter.GetNextStepByPosition(ctx, step.WorkflowID, step.Position)
+	if err != nil {
+		return false
+	}
+	return wfmodels.IsAgentWorkStep(step, next, lead)
 }
 
 // stepIsFinished reports whether stepID is a finished step. An unreadable
