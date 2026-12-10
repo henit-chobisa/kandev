@@ -28,6 +28,10 @@ import { OpenInThreadsButton } from "@/components/threads/open-in-threads-button
 import { useIsDeckThread } from "@/hooks/domains/threads/use-deck-thread";
 import { useSessionSubscriptionUsage } from "@/hooks/domains/session/use-session-subscription-usage";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
+import {
+  IntoLeadComposerSlot,
+  useHasLeadComposerSlots,
+} from "@/components/task/chat/lead-chat/composer-slots";
 import { TodoIndicator } from "./todo-indicator";
 import { AutoScrollToggleButton } from "./auto-scroll-toggle-button";
 import { PRMergedBanner, PRClosedBanner } from "./pr-archive-banners";
@@ -279,6 +283,7 @@ function ChatStatusBarActions({
   isMoving: boolean;
 }) {
   const { isMobile } = useResponsiveBreakpoint();
+  const leadBox = useHasLeadComposerSlots();
   const status = (
     <div
       key="status"
@@ -304,6 +309,21 @@ function ChatStatusBarActions({
         />
       </div>
     ) : null;
+  if (leadBox) {
+    // A lead or autopilot chat keeps only the next-step button above its box;
+    // the chips and the action icons move into the box's bottom strip.
+    return (
+      <div
+        data-testid="chat-status-bar-actions"
+        className="ml-auto flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5"
+      >
+        <IntoLeadComposerSlot slot="chips">{status}</IntoLeadComposerSlot>
+        {banners}
+        {controls && <IntoLeadComposerSlot slot="actions">{controls}</IntoLeadComposerSlot>}
+        {proceed}
+      </div>
+    );
+  }
   return (
     <div
       data-testid="chat-status-bar-actions"

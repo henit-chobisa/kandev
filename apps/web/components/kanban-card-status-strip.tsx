@@ -9,6 +9,7 @@ import { useAppStore } from "@/components/state-provider";
 import { useTaskById } from "@/hooks/domains/kanban/use-task-by-id";
 import { canShowHumanAssignee } from "@/lib/auth/human-assignee";
 import { cn } from "@/lib/utils";
+import { dropTitlePrefix, sharedTitlePrefix } from "@/lib/kanban/title-prefix";
 import type { RepositoryChip, Task } from "@/components/kanban-card";
 
 const REPO_CHIPS_VISIBLE = 2;
@@ -95,11 +96,17 @@ export function KanbanCardRelationship({ task }: { task: Task }) {
   );
 }
 
-/** The blockers a card still waits for: every predecessor not yet resolved. */
+/**
+ * The blockers a card still waits for: every predecessor not yet resolved,
+ * named without the "Group: " prefix they share with this card's own title.
+ */
 function openBlockerNames(task: Task): string[] {
   const refs = task.dependsOn ?? [];
   const open = refs.filter((ref) => ref.status !== "resolved");
-  return (open.length > 0 ? open : refs).map((ref) => ref.title || ref.id);
+  return (open.length > 0 ? open : refs).map((ref) => {
+    const name = ref.title || ref.id;
+    return dropTitlePrefix(name, sharedTitlePrefix([name, task.title]));
+  });
 }
 
 /**
@@ -121,16 +128,15 @@ function BlockedBadge({ task }: { task: Task }) {
   else if (working) label = t("kanban:startedEarlyWaitsFor", { tasks: names });
   else label = t("kanban:waitsForTasks", { tasks: names });
   return (
-    <Badge
-      variant="outline"
+    <span
       className={cn(
-        // Same pill as the dependency chip above the composer: rounded,
-        // regular weight, warm neutral (muted fill, muted text, plain border)
-        // so it sits quietly on the board; red only when the chain halted.
-        "h-5 max-w-[16rem] gap-1 rounded-full px-2 text-xs font-normal leading-none",
+        // The card's quiet pill (KanbanCardStatusRow's state chip): muted fill,
+        // no border, 11px, 5px radius; never wider than the card, the names
+        // truncate inside it. Red only when the chain halted.
+        "inline-flex min-w-0 max-w-full items-center gap-1 rounded-[5px] px-[6px] py-px text-[11px] font-normal",
         failed
-          ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
-          : "border-border bg-muted text-muted-foreground",
+          ? "bg-[#fbe3e0] text-[#a1281d] dark:bg-destructive/15 dark:text-destructive"
+          : "bg-[#f0f0ec] text-[#44443f] dark:bg-muted dark:text-muted-foreground",
       )}
       title={
         failed
@@ -139,9 +145,9 @@ function BlockedBadge({ task }: { task: Task }) {
       }
       data-testid="kanban-card-blocked-badge"
     >
-      <IconLock className="h-3 w-3 shrink-0" />
+      <IconLock className="size-3 shrink-0" />
       <span className="min-w-0 truncate">{label}</span>
-    </Badge>
+    </span>
   );
 }
 

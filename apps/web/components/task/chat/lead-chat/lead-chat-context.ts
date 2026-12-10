@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import type { Message } from "@/lib/types/http";
 import type { RenderItem } from "@/hooks/use-processed-messages";
 import type { LeadChatKind } from "@/lib/tasks/lead-chat";
+import type { LeadCardState } from "./use-lead-chat";
 
 /** How a message from another agent reached this chat. */
 export type LeadNoteVerb = "steered" | "answered" | "asked" | "message";
@@ -20,6 +21,10 @@ export type LeadChatContextValue = {
   notes: ReadonlyMap<string, LeadNote>;
   /** Sends text to this task as the owner (quick replies, ticked attention items). */
   sendText: (text: string) => void;
+  /** The "Group: " prefix every card under the lead shares; dropped where the chat names a card. */
+  cardTitlePrefix: string;
+  /** The lead's cards (task graph), by id: the state dot of a named card. */
+  cardStates: ReadonlyMap<string, LeadCardState>;
 };
 
 /** Set only inside a lead or autopilot task's chat; null everywhere else. */
@@ -138,7 +143,17 @@ const TOOL_TYPES = new Set(["tool_call", "tool_edit", "tool_read", "tool_execute
 const DONE_STATUSES = new Set(["complete", "completed", "error", "failed", "cancelled"]);
 const LIVE_LABEL_MAX = 48;
 /** Words that only wrap the real command ("heavy pytest" runs pytest). */
-const COMMAND_WRAPPERS = new Set(["sudo", "env", "time", "timeout", "nice", "heavy", "rtk", "exec", "npx"]);
+const COMMAND_WRAPPERS = new Set([
+  "sudo",
+  "env",
+  "time",
+  "timeout",
+  "nice",
+  "heavy",
+  "rtk",
+  "exec",
+  "npx",
+]);
 /** Shell keywords a loop or test starts with; the program comes after them. */
 const SHELL_KEYWORDS = new Set(["for", "while", "until", "if", "then", "else", "do", "done", "fi"]);
 

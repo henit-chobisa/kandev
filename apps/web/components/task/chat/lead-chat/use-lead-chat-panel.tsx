@@ -17,11 +17,7 @@ import {
   type LeadChatContextValue,
   type LeadNote,
 } from "./lead-chat-context";
-import {
-  LeadLiveLine,
-  LeadQuickReplies,
-  type LeadLiveState,
-} from "./lead-chat-parts";
+import { LeadLiveLine, LeadQuickReplies, type LeadLiveState } from "./lead-chat-parts";
 import type { LeadChatInfo } from "./use-lead-chat";
 
 /**
@@ -33,7 +29,10 @@ import type { LeadChatInfo } from "./use-lead-chat";
 const LEAD_COMPOSER_COLUMN = "mx-auto box-border w-full max-w-[832px] px-9 pb-4 pt-2";
 
 type LeadFooter = {
-  aboveComposer: ReactNode;
+  /** The quick replies, in the composer box's tool row. */
+  tools: ReactNode;
+  /** The live line, in the composer box's bottom strip. */
+  live: ReactNode;
   placeholder: string;
   surfaceClassName: string;
 };
@@ -65,6 +64,7 @@ function useLastSeenForVisit(taskId: string | null, newest: number | null, visib
 
 const NO_TASK = { id: "", title: "", workflowStepId: "" };
 const EMPTY_NOTES: ReadonlyMap<string, LeadNote> = new Map();
+const NO_CARD_STATES: LeadChatContextValue["cardStates"] = new Map();
 
 function sameNotes(a: ReadonlyMap<string, LeadNote>, b: ReadonlyMap<string, LeadNote>) {
   if (a.size !== b.size) return false;
@@ -120,9 +120,11 @@ export function useLeadChatPanel({
   const parentTaskId = info?.parentTaskId ?? null;
   const notes = useStableNotes(info ? leadNotesOf(messages, parentTaskId) : EMPTY_NOTES);
   const kind = info?.kind ?? null;
+  const cardTitlePrefix = info?.cardTitlePrefix ?? "";
+  const cardStates = info?.cardStates ?? NO_CARD_STATES;
   const context = useMemo<LeadChatContextValue | null>(
-    () => (kind && taskId ? { kind, taskId, notes, sendText } : null),
-    [kind, taskId, notes, sendText],
+    () => (kind && taskId ? { kind, taskId, notes, sendText, cardTitlePrefix, cardStates } : null),
+    [kind, taskId, notes, sendText, cardTitlePrefix, cardStates],
   );
 
   const newest = timeOf(messages.at(-1)?.created_at);
@@ -148,12 +150,8 @@ export function useLeadChatPanel({
         ];
   const footer: LeadFooter | null = info
     ? {
-        aboveComposer: (
-          <>
-            {!isWorking && <LeadQuickReplies replies={replies} onSend={sendText} />}
-            <LeadLiveLine state={live} />
-          </>
-        ),
+        tools: isWorking ? null : <LeadQuickReplies replies={replies} onSend={sendText} />,
+        live: <LeadLiveLine state={live} />,
         placeholder:
           kind === "lead" ? t("chat:leadChatPlaceholderLead") : t("chat:leadChatPlaceholderCard"),
         surfaceClassName: LEAD_COMPOSER_COLUMN,

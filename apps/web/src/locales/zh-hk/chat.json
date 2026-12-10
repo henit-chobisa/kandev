@@ -264,7 +264,6 @@
   "leadChatQuickDiff": "給我看差異",
   "leadChatPlaceholderLead": "給負責人傳訊息…",
   "leadChatPlaceholderCard": "給這張卡片傳訊息… 負責人也看得到",
-  "leadChatLandsAtNextStep": "將在下一步送達",
   "leadChatMovedTo": "已移至 {{step}}",
   "leadChatCardEnded": "{{title}} 以 {{state}} 結束",
   "leadChatWorked_one": "工作了 {{duration}} · {{count}} 步",

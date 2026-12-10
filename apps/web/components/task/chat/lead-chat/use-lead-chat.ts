@@ -5,6 +5,7 @@ import { leadChatKind, type LeadChatKind } from "@/lib/tasks/lead-chat";
 import type { AppState } from "@/lib/state/store";
 import type { Message } from "@/lib/types/http";
 import { getTaskGraph } from "@/lib/api/domains/task-graph-api";
+import { sharedTitlePrefix } from "@/lib/kanban/title-prefix";
 import { listTaskSessionMessages } from "@/lib/api/domains/session-api";
 
 export type LeadChatInfo = {
@@ -17,7 +18,16 @@ export type LeadChatInfo = {
   stepName: string | null;
   childCount: number;
   blocksCount: number;
+  /** The "Group: " prefix every card under the lead shares; "" when none. */
+  cardTitlePrefix: string;
+  /** The lead's cards as the task graph last read them, by task id. */
+  cardStates: ReadonlyMap<string, LeadCardState>;
 };
+
+/** A card's state as the task graph reports it (task state, blocked, failed chain). */
+export type LeadCardState = { state: string; blocked: boolean; failed: boolean };
+
+const NO_CARDS: ReadonlyMap<string, LeadCardState> = new Map();
 
 function allLoadedTasks(state: AppState) {
   const lists = [state.kanban.tasks];
@@ -89,28 +99,43 @@ export function useLeadChatKind(taskId: string | null | undefined): LeadChatKind
 /**
  * The lead's child cards as the server counts them (the task graph, every
  * live descendant), so the header agrees with the sidebar's count even when
- * the children's boards are not loaded. `loaded` re-reads when the store's
- * own count changes (a card was added or finished).
+ * the children's boards are not loaded, and the "Group: " prefix its direct
+ * cards all share (dropped when the chat names them). `loaded` re-reads when
+ * the store's own count changes (a card was added or finished).
  */
-function useServerChildCount(taskId: string | null, enabled: boolean, loaded: number) {
-  const [count, setCount] = useState<{ taskId: string; value: number } | null>(null);
+function useServerChildren(leadId: string | null, loaded: number) {
+  const [children, setChildren] = useState<{
+    leadId: string;
+    count: number;
+    prefix: string;
+    cards: ReadonlyMap<string, LeadCardState>;
+  } | null>(null);
   useEffect(() => {
-    if (!taskId || !enabled) return;
+    if (!leadId) return;
     let cancelled = false;
-    getTaskGraph(taskId, "subtasks")
+    getTaskGraph(leadId, "subtasks")
       .then((graph) => {
         if (cancelled) return;
-        const value = graph.nodes.filter(
+        const live = graph.nodes.filter(
           (node) => node.role === "member" && node.depth > 0 && !node.archived,
-        ).length;
-        setCount({ taskId, value });
+        );
+        const prefix = sharedTitlePrefix(
+          live.filter((node) => node.depth === 1).map((node) => node.title),
+        );
+        const cards = new Map<string, LeadCardState>(
+          live.map((node) => [
+            node.id,
+            { state: node.state, blocked: node.blocked, failed: node.blocked_reason === "failed" },
+          ]),
+        );
+        setChildren({ leadId, count: live.length, prefix, cards });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [taskId, enabled, loaded]);
-  return count?.taskId === taskId ? count.value : null;
+  }, [leadId, loaded]);
+  return children?.leadId === leadId ? children : null;
 }
 
 /**
@@ -118,13 +143,8 @@ function useServerChildCount(taskId: string | null, enabled: boolean, loaded: nu
  * attachments). Long sessions load newest first, so it is read on its own
  * rather than waiting for the oldest page.
  */
-export function useSessionFirstMessage(
-  sessionId: string | null,
-  enabled: boolean,
-): Message | null {
-  const [first, setFirst] = useState<{ sessionId: string; message: Message | null } | null>(
-    null,
-  );
+export function useSessionFirstMessage(sessionId: string | null, enabled: boolean): Message | null {
+  const [first, setFirst] = useState<{ sessionId: string; message: Message | null } | null>(null);
   useEffect(() => {
     if (!sessionId || !enabled) return;
     let cancelled = false;
@@ -147,8 +167,12 @@ export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo
   const childCount = useAppStore((state) => selectChildCount(state, taskId ?? null));
   const parentTitle = useAppStore((state) => selectTaskTitle(state, task?.parentTaskId ?? null));
   const stepName = useAppStore((state) => selectStepName(state, task?.workflowStepId));
-  const serverChildCount = useServerChildCount(task?.id ?? null, kind === "lead", childCount);
-  const cards = Math.max(childCount, serverChildCount ?? 0);
+  // The lead whose cards this chat names: the task itself, or an autopilot card's parent.
+  const leadId = kind === "lead" ? (task?.id ?? null) : (task?.parentTaskId ?? null);
+  const serverChildren = useServerChildren(kind ? leadId : null, childCount);
+  const cards = Math.max(childCount, kind === "lead" ? (serverChildren?.count ?? 0) : 0);
+  const cardTitlePrefix = serverChildren?.prefix ?? "";
+  const cardStates = serverChildren?.cards ?? NO_CARDS;
   return useMemo(() => {
     if (!task || !kind) return null;
     return {
@@ -161,6 +185,8 @@ export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo
       stepName,
       childCount: cards,
       blocksCount: task.blocks?.length ?? 0,
+      cardTitlePrefix,
+      cardStates,
     };
-  }, [task, kind, parentTitle, stepName, cards]);
+  }, [task, kind, parentTitle, stepName, cards, cardTitlePrefix, cardStates]);
 }

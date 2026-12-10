@@ -3,6 +3,10 @@
 import { forwardRef, type ComponentPropsWithoutRef } from "react";
 import { IconChecklist } from "@tabler/icons-react";
 import TaskLink from "@/components/routing/task-link";
+import { useLeadChat } from "@/components/task/chat/lead-chat/lead-chat-context";
+import type { LeadCardState } from "@/components/task/chat/lead-chat/use-lead-chat";
+import { useTaskById } from "@/hooks/domains/kanban/use-task-by-id";
+import { dropTitlePrefix } from "@/lib/kanban/title-prefix";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import { useTaskColor } from "@/hooks/use-task-color";
 import type { TaskColor } from "@/lib/task-colors";
@@ -31,8 +35,99 @@ type TaskMentionChipProps = Omit<
   prefix?: string;
 };
 
+type MentionTone = "running" | "done" | "failed" | "idle";
+
+const MENTION_DOT: Record<MentionTone, string> = {
+  running: "bg-[#d97706]",
+  done: "bg-[#16a34a]",
+  failed: "bg-[#dc2626]",
+  idle: "bg-[#a8a29e]",
+};
+
+/**
+ * The card's state as a dot colour: running orange, done green, failed red,
+ * waiting or blocked grey. The loaded board task wins (it updates live); the
+ * lead's task graph answers for a card whose board is not loaded.
+ */
+function mentionTone(
+  task: { state?: string; primarySessionState?: string | null } | null,
+  card: LeadCardState | undefined,
+): MentionTone {
+  if (task) {
+    const session = task.primarySessionState;
+    if (task.state === "FAILED" || session === "FAILED") return "failed";
+    if (task.state === "COMPLETED") return "done";
+    if (session === "RUNNING" || session === "STARTING") return "running";
+    return "idle";
+  }
+  if (!card) return "idle";
+  if (card.state === "FAILED" || card.failed) return "failed";
+  if (card.state === "COMPLETED") return "done";
+  if (card.blocked) return "idle";
+  return card.state === "IN_PROGRESS" ? "running" : "idle";
+}
+
+/**
+ * A card named in a lead or autopilot chat, as an inline mention: a state dot
+ * and the title, underlined, wrapping like text (no chip box). The full title
+ * stays in the tooltip.
+ */
+const LeadTaskMention = forwardRef<
+  HTMLAnchorElement,
+  Omit<TaskMentionChipProps, "prefix"> & {
+    titlePrefix: string;
+    card: LeadCardState | undefined;
+  }
+>(function LeadTaskMention({ reference, titlePrefix, card, className, ...props }, ref) {
+  const task = useTaskById(reference.taskId);
+  return (
+    <TaskLink
+      {...props}
+      ref={ref}
+      taskId={reference.taskId}
+      title={reference.title}
+      data-testid="task-mention-chip"
+      data-lead-mention
+      className={cn("cursor-pointer", className)}
+    >
+      <span
+        aria-hidden="true"
+        data-lead-mention-dot
+        className={MENTION_DOT[mentionTone(task, card)]}
+      />
+      {dropTitlePrefix(reference.title, titlePrefix)}
+    </TaskLink>
+  );
+});
+
 export const TaskMentionChip = forwardRef<HTMLAnchorElement, TaskMentionChipProps>(
   function TaskMentionChip({ reference, prefix = "@", className, ...props }, ref) {
+    const lead = useLeadChat();
+    if (lead)
+      return (
+        <LeadTaskMention
+          {...props}
+          ref={ref}
+          reference={reference}
+          titlePrefix={lead.cardTitlePrefix}
+          card={lead.cardStates.get(reference.taskId)}
+          className={className}
+        />
+      );
+    return (
+      <PlainTaskMentionChip
+        {...props}
+        ref={ref}
+        reference={reference}
+        prefix={prefix}
+        className={className}
+      />
+    );
+  },
+);
+
+const PlainTaskMentionChip = forwardRef<HTMLAnchorElement, TaskMentionChipProps>(
+  function PlainTaskMentionChip({ reference, prefix = "@", className, ...props }, ref) {
     const { isMobile, isFinePointer } = useResponsiveBreakpoint();
     const color = useTaskColor(reference.taskId);
     return (

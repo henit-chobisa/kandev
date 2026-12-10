@@ -264,7 +264,6 @@
   "leadChatQuickDiff": "Mostra o diff",
   "leadChatPlaceholderLead": "Mensagem para o líder…",
   "leadChatPlaceholderCard": "Mensagem para este cartão… o líder também a vê",
-  "leadChatLandsAtNextStep": "Chega no próximo passo",
   "leadChatMovedTo": "Movido para {{step}}",
   "leadChatCardEnded": "{{title}} terminou como {{state}}",
   "leadChatWorked_one": "Trabalhou {{duration}} · {{count}} passo",

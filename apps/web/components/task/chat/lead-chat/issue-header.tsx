@@ -4,12 +4,12 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import type { Message } from "@/lib/types/http";
@@ -52,8 +52,7 @@ export function goalText(title: string, description: string): string {
   if (newline === -1) return text;
   const first = comparable(text.slice(0, newline));
   const heading = comparable(title);
-  if (first && heading && heading.startsWith(first))
-    return text.slice(newline + 1).trim();
+  if (first && heading && heading.startsWith(first)) return text.slice(newline + 1).trim();
   return text;
 }
 
@@ -231,16 +230,24 @@ export type LeadHeaderProps = {
  * Title, properties, goal, chips and the folded instructions. Self-contained,
  * so it can be mounted anywhere (the chat's first row today).
  */
-export function LeadHeaderBody({ info, agentName, firstMessage }: LeadHeaderProps) {
+export function LeadHeaderBody({
+  info,
+  agentName,
+  firstMessage,
+  titleAside,
+}: LeadHeaderProps & { titleAside?: ReactNode }) {
   const { t } = useTranslation("chat");
   const attachments = firstMessageAttachments(firstMessage);
   const instructions = firstMessage?.content?.trim() ? firstMessage.content : null;
   const goal = goalText(info.title, info.description);
   return (
     <div className="flex flex-col gap-2.5">
-      <h1 className="m-0 text-[20px] font-medium leading-tight tracking-[-0.01em] text-foreground">
-        {info.title}
-      </h1>
+      <div className="flex items-start gap-4">
+        <h1 className="m-0 min-w-0 flex-1 text-[20px] font-medium leading-tight tracking-[-0.01em] text-foreground">
+          {info.title}
+        </h1>
+        {titleAside}
+      </div>
       <HeaderProperties info={info} agentName={agentName} />
       <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
         {t("chat:leadChatGoal")}
@@ -284,61 +291,104 @@ function useOnScreen(ref: RefObject<HTMLElement | null>): boolean {
   return visible;
 }
 
-/** Closes on Esc or a press outside the panel and its toggle. */
-function useDismiss(
-  open: boolean,
-  close: () => void,
-  inside: RefObject<HTMLElement | null>[],
-): void {
+/** Collapses the expanded bar on Esc. */
+function useEscape(open: boolean, close: () => void): void {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (inside.some((ref) => ref.current?.contains(target))) return;
-      close();
-    };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [open, close, inside]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, close]);
+}
+
+function BarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { t } = useTranslation("chat");
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={t("chat:leadChatGoalButton")}
+      data-testid="lead-chat-header-toggle"
+      onClick={onToggle}
+      className="flex h-[26px] w-[26px] flex-none cursor-pointer items-center justify-center rounded-md border border-border/70 bg-transparent p-0 text-muted-foreground hover:text-foreground"
+    >
+      <IconChevronDown
+        className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
+/**
+ * The bar expanded: the header itself, grown down in place from the bar's
+ * row. It sits above the transcript (in the panel's bar slot), so the chat
+ * gets shorter instead of being covered; the same column, padding and page
+ * background as the header at the top of the chat, capped at 60vh.
+ */
+function ExpandedHeaderBar({
+  props,
+  slot,
+  onCollapse,
+}: {
+  props: LeadHeaderProps;
+  slot: HTMLElement;
+  onCollapse: () => void;
+}) {
+  return createPortal(
+    <div className="px-[8px]">
+      <div
+        data-testid="lead-chat-header-bar"
+        data-expanded="true"
+        className="relative mx-auto box-border w-full max-w-[816px] border-b border-border"
+      >
+        <div
+          data-testid="lead-chat-header-panel"
+          className="max-h-[60vh] overflow-y-auto px-[28px] pb-5 pt-[24px]"
+        >
+          <LeadHeaderBody {...props} titleAside={<span className="w-[26px] flex-none" />} />
+        </div>
+        <div className="absolute right-[28px] top-[23px]">
+          <BarToggle open onToggle={onCollapse} />
+        </div>
+      </div>
+    </div>,
+    slot,
+  );
 }
 
 /**
  * The slim bar a long transcript shows once the header has scrolled out:
- * title (back to the top), step, cards or blocks, and a chevron that drops
- * the whole header over the chat. Sticky inside the chat column, so nothing
+ * title (back to the top), step, cards or blocks, and a chevron that grows
+ * the bar into the whole header. Sticky inside the chat column, so nothing
  * is pinned while the real header is on screen.
  */
 function CollapsedHeaderBar({
   props,
   anchorRef,
+  slot,
 }: {
   props: LeadHeaderProps;
   anchorRef: RefObject<HTMLElement | null>;
+  slot: HTMLElement | null;
 }) {
   const { t } = useTranslation("chat");
   const { info } = props;
   const [open, setOpen] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  const insideRefs = useMemo(() => [panelRef, buttonRef], []);
-  useDismiss(open, close, insideRefs);
+  useEscape(open, close);
   const toTop = () => {
     setOpen(false);
     scrollParentOf(anchorRef.current)?.scrollTo({ top: 0, behavior: "smooth" });
   };
+  if (open && slot) return <ExpandedHeaderBar props={props} slot={slot} onCollapse={close} />;
   return (
-    <div className="sticky top-0 z-20 -mx-7 h-0">
+    <div className="sticky top-0 z-20 -mx-[28px] h-0">
       <div
         data-testid="lead-chat-header-bar"
-        className="absolute inset-x-0 top-0 box-border flex h-9 items-center gap-4 border-b border-border bg-background px-7 text-xs text-muted-foreground"
+        className="absolute inset-x-0 top-0 box-border flex h-9 items-center gap-4 border-b border-border bg-background px-[28px] text-xs text-muted-foreground"
       >
         <button
           type="button"
@@ -360,37 +410,8 @@ function CollapsedHeaderBar({
           </span>
         </span>
         <div className="flex-1" />
-        <button
-          ref={buttonRef}
-          type="button"
-          aria-expanded={open}
-          aria-label={t("chat:leadChatGoalButton")}
-          data-testid="lead-chat-header-toggle"
-          onClick={() => setOpen((value) => !value)}
-          className={cn(
-            "flex h-[26px] w-[26px] flex-none cursor-pointer items-center justify-center rounded-md border border-border/70 bg-transparent p-0 text-muted-foreground hover:text-foreground",
-            open && "bg-muted text-foreground",
-          )}
-        >
-          <IconChevronDown
-            className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
-            aria-hidden="true"
-          />
-        </button>
+        {slot && <BarToggle open={false} onToggle={() => setOpen(true)} />}
       </div>
-      {open && (
-        <div className="absolute inset-x-7 top-11">
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label={info.title}
-            data-testid="lead-chat-header-panel"
-            className="max-h-[60vh] overflow-y-auto rounded-lg border border-border bg-white dark:bg-card px-5 pb-5 pt-[18px] shadow-[0_8px_24px_rgba(40,35,25,0.12)]"
-          >
-            <LeadHeaderBody {...props} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -402,12 +423,18 @@ function CollapsedHeaderBar({
  * Its rows are siblings in the chat column, so the bar sticks for the whole
  * transcript.
  */
-export function LeadIssueHeader(props: LeadHeaderProps) {
+export function LeadIssueHeader({
+  barSlot = null,
+  ...props
+}: LeadHeaderProps & {
+  /** Where the expanded bar mounts: a box above the transcript's scroll area. */
+  barSlot?: HTMLElement | null;
+}) {
   const headerRef = useRef<HTMLDivElement>(null);
   const headerOnScreen = useOnScreen(headerRef);
   return (
     <>
-      {!headerOnScreen && <CollapsedHeaderBar props={props} anchorRef={headerRef} />}
+      {!headerOnScreen && <CollapsedHeaderBar props={props} anchorRef={headerRef} slot={barSlot} />}
       <div ref={headerRef} data-testid="lead-chat-header" className="pb-5">
         <LeadHeaderBody {...props} />
       </div>

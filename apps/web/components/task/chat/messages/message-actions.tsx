@@ -60,6 +60,8 @@ type MessageActionsProps = {
   message: Message;
   showCopy?: boolean;
   showTimestamp?: boolean;
+  /** The turn's duration (hourglass); lead and autopilot owner cards leave it out. */
+  showDuration?: boolean;
   showRawToggle?: boolean;
   hasHiddenPrompts?: boolean;
   showNavigation?: boolean;
@@ -435,6 +437,7 @@ type ResolvedMessageActionsProps = {
   message: Message;
   showCopy: boolean;
   showTimestamp: boolean;
+  showDuration: boolean;
   showRawToggle: boolean;
   hasHiddenPrompts: boolean;
   showNavigation: boolean;
@@ -457,6 +460,7 @@ function resolveMessageActionsProps(props: MessageActionsProps): ResolvedMessage
     message: props.message,
     showCopy: props.showCopy ?? true,
     showTimestamp: props.showTimestamp ?? true,
+    showDuration: props.showDuration ?? true,
     showRawToggle: props.showRawToggle ?? true,
     hasHiddenPrompts: props.hasHiddenPrompts ?? false,
     showNavigation: props.showNavigation ?? false,
@@ -478,6 +482,7 @@ export function MessageActions(props: MessageActionsProps) {
     message,
     showCopy,
     showTimestamp,
+    showDuration,
     showRawToggle,
     hasHiddenPrompts,
     showNavigation,
@@ -541,7 +546,7 @@ export function MessageActions(props: MessageActionsProps) {
         showTimestamp={showTimestamp}
         createdAt={message.created_at}
       />
-      {durationSeconds !== null && (
+      {showDuration && durationSeconds !== null && (
         <span
           data-testid="message-turn-duration"
           className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-[10px] text-muted-foreground/60 font-mono"

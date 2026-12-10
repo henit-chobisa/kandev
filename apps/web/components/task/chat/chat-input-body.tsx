@@ -12,6 +12,7 @@ import { TipTapInput } from "./tiptap-input";
 import { ChatInputFocusHint } from "./chat-input-focus-hint";
 import { ComposerPromptSuggestionHint } from "./composer-prompt-suggestion-hint";
 import { ResizeHandle } from "./resize-handle";
+import { LeadComposerStrip, useHasLeadComposerSlots } from "./lead-chat/composer-slots";
 import { ChatInputToolbar } from "./chat-input-toolbar";
 import { ContextZone } from "./context-items/context-zone";
 import { Button } from "@kandev/ui/button";
@@ -536,16 +537,20 @@ export function ChatInputBody({
   const glowClass = chatInputGlowClass(isAgentBusy, isStarting);
   const hasGlow = Boolean(glowClass);
   const drop = useChatInputDrop(addFiles);
+  // A lead or autopilot chat's box is fixed: no resize handle, and a status strip at its foot.
+  const leadBox = useHasLeadComposerSlots();
 
   return (
     <div className={cn("relative", { isolate: hasGlow })}>
       <ChatInputGlow className={glowClass} />
-      <ResizeHandle
-        planModeEnabled={planModeEnabled}
-        isAgentBusy={isAgentBusy}
-        isStarting={isStarting}
-        {...resizeHandleProps}
-      />
+      {!leadBox && (
+        <ResizeHandle
+          planModeEnabled={planModeEnabled}
+          isAgentBusy={isAgentBusy}
+          isStarting={isStarting}
+          {...resizeHandleProps}
+        />
+      )}
       <div
         className={cn(
           "flex flex-col overflow-hidden border rounded ",
@@ -569,7 +574,9 @@ export function ChatInputBody({
         <ChatInputContextArea {...contextAreaProps} />
         <div
           ref={containerRef}
-          style={{ height }}
+          // A lead chat's tool row may wrap in a narrow panel; the box grows
+          // instead of squeezing the text area.
+          style={leadBox ? { minHeight: height } : { height }}
           data-testid="chat-input-editor-shell"
           className="flex flex-col min-h-0 overflow-hidden"
         >
@@ -578,6 +585,7 @@ export function ChatInputBody({
             editorClassName={cn(editorAreaProps.editorClassName, focusHintVisible && "pr-28")}
           />
         </div>
+        <LeadComposerStrip />
       </div>
       <PromptResultRecoveryArea>{promptResultRecovery}</PromptResultRecoveryArea>
     </div>

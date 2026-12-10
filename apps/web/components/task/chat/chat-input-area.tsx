@@ -48,6 +48,7 @@ import {
   useComposerActivity,
   useComposerDisclosureContext,
 } from "./composer-disclosure";
+import { IntoLeadComposerSlot, LeadComposerSlotsProvider } from "./lead-chat/composer-slots";
 
 const PLAN_CONTEXT_PATH = "plan:context";
 
@@ -447,8 +448,12 @@ type ChatInputAreaProps = {
    * auto-start the agent" hint above the composer while the agent is
    * stopped. */
   showAgentStartHint?: boolean;
-  /** Rendered just above the composer box (lead/autopilot quick replies and live line). */
+  /** Rendered just above the composer box. */
   aboveComposer?: React.ReactNode;
+  /** Lead/autopilot chats: the quick replies, in the box's tool row. */
+  composerTools?: React.ReactNode;
+  /** Lead/autopilot chats: the live line, in the box's bottom strip. */
+  composerLive?: React.ReactNode;
 };
 
 /** Resolves whether this session's executor environment is unavailable, and why. */
@@ -595,6 +600,8 @@ export function ChatInputArea(props: ChatInputAreaProps) {
     statusTaskId = null,
     showAgentStartHint = false,
     aboveComposer,
+    composerTools,
+    composerLive,
   } = props;
   const { resolvedSessionId, taskId, isAgentBusy } = panelState;
   const disclosure = useComposerDisclosureContext();
@@ -602,69 +609,73 @@ export function ChatInputArea(props: ChatInputAreaProps) {
   const { planActions, executor, composerProps } = derived;
   const { proceedStepName, proceed, isMoving } = planActions;
   return (
-    <div
-      data-testid="chat-input-area"
-      data-input-mode={panelState.inputMode}
-      className={cn(
-        "bg-card flex-shrink-0",
-        !disclosure?.enabled && "px-2 pb-2 pt-1",
-        surfaceClassName,
-      )}
-    >
-      {disclosure?.enabled && (
-        <ComposerCIStatus
-          taskId={resolveStatusRowTaskId(taskId, statusTaskId)}
-          sessionId={resolvedSessionId}
-          standalone
-        />
-      )}
-      <ComposerDisclosureRegion className={disclosure?.enabled ? "px-2 pb-2 pt-1" : undefined}>
-        <ComposerStatusNotices
+    <LeadComposerSlotsProvider enabled={Boolean(composerTools || composerLive)}>
+      <div
+        data-testid="chat-input-area"
+        data-input-mode={panelState.inputMode}
+        className={cn(
+          "bg-card flex-shrink-0",
+          !disclosure?.enabled && "px-2 pb-2 pt-1",
+          surfaceClassName,
+        )}
+      >
+        {disclosure?.enabled && (
+          <ComposerCIStatus
+            taskId={resolveStatusRowTaskId(taskId, statusTaskId)}
+            sessionId={resolvedSessionId}
+            standalone
+          />
+        )}
+        <ComposerDisclosureRegion className={disclosure?.enabled ? "px-2 pb-2 pt-1" : undefined}>
+          <ComposerStatusNotices
+            panelState={panelState}
+            showAgentStartHint={showAgentStartHint}
+            executorUnavailable={executor.unavailable}
+            isRestarting={composerProps.isRestarting}
+          />
+          {aboveComposer}
+          <QueueAffordance
+            sessionId={resolvedSessionId}
+            detailActive={panelState.detailActive}
+            autoDeliveryBlocked={blocksQueueAutoDelivery(panelState, derived)}
+            renderStatusBar={(queueChip) => (
+              <ChatStatusBar
+                todoItems={panelState.todoItems}
+                taskId={resolveStatusRowTaskId(taskId, statusTaskId)}
+                sessionId={resolvedSessionId}
+                detailActive={panelState.detailActive}
+                sessionState={panelState.session?.state ?? null}
+                previewTarget={planActions.proceedPreviewTarget}
+                nextStepName={proceedStepName}
+                onProceed={proceed}
+                isAgentBusy={isAgentBusy}
+                hasPendingClarification={panelState.hasPendingClarification}
+                isMoving={isMoving}
+                queueChip={queueChip}
+                showScrollToLastPrompt={showScrollToLastPrompt}
+                onScrollToLastPrompt={onScrollToLastPrompt}
+                showJumpToLatest={showJumpToLatest}
+                onJumpToLatest={onJumpToLatest}
+                lastPromptScrollDirection={lastPromptScrollDirection}
+                showScrollToStart={showScrollToStart}
+                onScrollToStart={onScrollToStart}
+                onFocusComposer={() => chatInputRef.current?.focusInput()}
+              />
+            )}
+          >
+            <ChatInputContainer ref={chatInputRef} key={clarificationKey} {...composerProps} />
+          </QueueAffordance>
+          <ComposerCollapseButton />
+        </ComposerDisclosureRegion>
+        <PreviewFeedbackFallbackSurface
           panelState={panelState}
-          showAgentStartHint={showAgentStartHint}
+          taskId={taskId}
           executorUnavailable={executor.unavailable}
-          isRestarting={composerProps.isRestarting}
+          launchErrorOwned={props.launchErrorOwned}
         />
-        {aboveComposer}
-        <QueueAffordance
-          sessionId={resolvedSessionId}
-          detailActive={panelState.detailActive}
-          autoDeliveryBlocked={blocksQueueAutoDelivery(panelState, derived)}
-          renderStatusBar={(queueChip) => (
-            <ChatStatusBar
-              todoItems={panelState.todoItems}
-              taskId={resolveStatusRowTaskId(taskId, statusTaskId)}
-              sessionId={resolvedSessionId}
-              detailActive={panelState.detailActive}
-              sessionState={panelState.session?.state ?? null}
-              previewTarget={planActions.proceedPreviewTarget}
-              nextStepName={proceedStepName}
-              onProceed={proceed}
-              isAgentBusy={isAgentBusy}
-              hasPendingClarification={panelState.hasPendingClarification}
-              isMoving={isMoving}
-              queueChip={queueChip}
-              showScrollToLastPrompt={showScrollToLastPrompt}
-              onScrollToLastPrompt={onScrollToLastPrompt}
-              showJumpToLatest={showJumpToLatest}
-              onJumpToLatest={onJumpToLatest}
-              lastPromptScrollDirection={lastPromptScrollDirection}
-              showScrollToStart={showScrollToStart}
-              onScrollToStart={onScrollToStart}
-              onFocusComposer={() => chatInputRef.current?.focusInput()}
-            />
-          )}
-        >
-          <ChatInputContainer ref={chatInputRef} key={clarificationKey} {...composerProps} />
-        </QueueAffordance>
-        <ComposerCollapseButton />
-      </ComposerDisclosureRegion>
-      <PreviewFeedbackFallbackSurface
-        panelState={panelState}
-        taskId={taskId}
-        executorUnavailable={executor.unavailable}
-        launchErrorOwned={props.launchErrorOwned}
-      />
-    </div>
+        <IntoLeadComposerSlot slot="tools">{composerTools}</IntoLeadComposerSlot>
+        <IntoLeadComposerSlot slot="live">{composerLive}</IntoLeadComposerSlot>
+      </div>
+    </LeadComposerSlotsProvider>
   );
 }

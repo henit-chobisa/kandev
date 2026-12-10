@@ -19,7 +19,7 @@ import { AttachFilesButton, PlanToggleButton, SubmitButton } from "./chat-input-
 import { McpIndicator } from "./mcp-explorer/mcp-indicator";
 import { type ChatInputToolbarProps } from "./chat-input-toolbar";
 import { useLeadChat } from "./lead-chat/lead-chat-context";
-import { LeadComposerHint } from "./lead-chat/lead-chat-parts";
+import { LeadComposerToolsSlot } from "./lead-chat/composer-slots";
 import type { ContextFile } from "@/lib/state/context-files-store";
 import type { SHORTCUTS } from "@/lib/keyboard/constants";
 import { useTranslation } from "react-i18next";
@@ -131,6 +131,8 @@ function buildCollapsibleItems(props: DesktopToolbarProps): ToolbarItemConfig[] 
 function DesktopRightSection(props: {
   showCollapsed: boolean;
   rightItems: ToolbarItemConfig[];
+  /** Items that stay on the row when the toolbar folds (a lead chat's model picker). */
+  pinnedItems: ToolbarItemConfig[];
   sessionId: string | null;
   detailActive: boolean;
   taskId: string | null;
@@ -152,9 +154,12 @@ function DesktopRightSection(props: {
   composerSurface?: ChatInputToolbarProps["composerSurface"];
 }) {
   return (
-    <div className="flex items-center gap-0.5 shrink-0">
+    <div className="ml-auto flex items-center gap-0.5 shrink-0">
       {!props.showCollapsed && (
         <CollapsibleItems items={props.rightItems} testIdPrefix="toolbar-item-" />
+      )}
+      {props.showCollapsed && (
+        <CollapsibleItems items={props.pinnedItems} testIdPrefix="toolbar-item-" />
       )}
       <TokenUsageDisplay sessionId={props.sessionId} detailActive={props.detailActive} />
       {props.planModeEnabled && !props.isAgentBusy && props.onImplementPlan && (
@@ -209,6 +214,8 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
   const items = buildCollapsibleItems(props);
   const leftItems = items.filter((i) => i.section === "left" && i.visible !== false);
   const rightItems = items.filter((i) => i.section === "right" && i.visible !== false);
+  // A lead chat's row also holds the quick replies; when it folds, the model picker stays.
+  const pinnedItems = lead ? rightItems.filter((i) => i.id === "model") : [];
 
   return (
     <div
@@ -216,7 +223,10 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
       data-testid="chat-input-toolbar"
       className={cn(
         "hidden items-center gap-1 px-1 pt-0 pb-0.5 border-t border-border md:flex",
-        isCollapsed ? "overflow-x-auto scrollbar-hide" : "overflow-visible",
+        // A lead chat's row also holds the quick replies; in a narrow panel the
+        // model, account and send controls wrap to a second line, never off the box.
+        lead && "flex-wrap",
+        isCollapsed && !lead ? "overflow-x-auto scrollbar-hide" : "overflow-visible",
       )}
     >
       <div className="flex items-center gap-0.5 shrink-0">
@@ -268,11 +278,16 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
         )}
       </div>
 
-      <div className="min-w-0 flex-1">{lead && <LeadComposerHint />}</div>
+      {/* The quick replies never shrink: when the row runs out of room the
+          toolbar folds its own items instead (useToolbarCollapsed). */}
+      <div className={cn("flex flex-1 items-center", lead ? "shrink-0" : "min-w-0")}>
+        {lead && <LeadComposerToolsSlot />}
+      </div>
 
       <DesktopRightSection
         showCollapsed={showCollapsed}
         rightItems={rightItems}
+        pinnedItems={pinnedItems}
         sessionId={props.sessionId}
         detailActive={props.detailActive ?? true}
         taskId={props.taskId}

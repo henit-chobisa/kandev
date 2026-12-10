@@ -77,8 +77,8 @@
     "Geist", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
     -apple-system, "Segoe UI", sans-serif;
   --font-sans:
-    "Inter", "Figtree", "Geist", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
-    -apple-system, "Segoe UI", sans-serif;
+    "Inter", "Figtree", "Geist", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif,
+    system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-geist-mono:
     "Geist Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace, "SFMono-Regular",
     Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -540,7 +540,6 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
   scrollbar-gutter: auto;
 }
-
 
 .kanban-scroll-region::-webkit-scrollbar-track {
   background: transparent;
@@ -2748,6 +2747,11 @@ html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
   padding: 24px 28px 12px !important;
   max-width: 816px !important;
 }
+/* The whole transcript in the app's typeface (the header, owner cards, tool rows), so the
+   header at the top and the expanded bar above the chat render alike. */
+html:not(#lead-chat) [data-lead-chat] .chat-message-list {
+  font-family: var(--font-sans) !important;
+}
 html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body {
   font-family: var(--font-sans) !important;
   font-size: 13px !important;
@@ -2755,7 +2759,11 @@ html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body {
   letter-spacing: 0 !important;
   color: var(--foreground);
 }
-html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body > :is(p, ul, ol, blockquote, table, pre, div) {
+html:not(#lead-chat)
+  [data-lead-chat]
+  [data-agent-message-body]
+  .markdown-body
+  > :is(p, ul, ol, blockquote, table, pre, div) {
   margin: 0 0 8px !important;
   max-width: none !important;
 }
@@ -2810,23 +2818,35 @@ html:not(#lead-chat) [data-lead-chat] .markdown-body tr + tr td,
 html:not(#lead-chat) [data-lead-chat] .markdown-body tbody tr:first-child td {
   border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent) !important;
 }
-html:not(#lead-chat) [data-lead-chat] [data-testid="task-mention-chip"] {
-  /* The chip's own text colour is an !important utility; re-pointing its
-     token is what turns it warm. */
-  --primary: var(--foreground);
-  --color-primary: var(--foreground);
-  display: inline;
-  padding: 1px 6px !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 4px !important;
-  background: var(--muted) !important;
-  color: var(--foreground) !important;
-  font-size: inherit !important;
-  font-weight: 400 !important;
+/* A card named in the chat is an inline mention (Linear style): a 6px state dot, then the
+   title in the text colour, underlined in the border colour; it wraps like text. */
+html:not(#lead-chat) [data-lead-chat] a[data-lead-mention] {
+  display: inline !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
   box-shadow: none !important;
+  color: var(--foreground) !important;
+  font: inherit !important;
+  font-weight: 400 !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--border) !important;
+  text-decoration-thickness: 1px !important;
+  text-underline-offset: 3px !important;
+  overflow-wrap: anywhere;
 }
-html:not(#lead-chat) [data-lead-chat] [data-testid="task-mention-chip"] svg {
-  display: none;
+html:not(#lead-chat) [data-lead-chat] a[data-lead-mention]:hover {
+  text-decoration-color: var(--foreground) !important;
+}
+html:not(#lead-chat) [data-lead-chat] a[data-lead-mention] [data-lead-mention-dot] {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 5px 0 1px;
+  border-radius: 999px;
+  vertical-align: 0.1em;
 }
 /* The transcript's scroll box keeps an 8px scrollbar gutter on both edges, so the composer
    column is 16px wider and 8px more padded to line up with it at every panel width. */
@@ -2843,7 +2863,9 @@ html:not(#lead-chat) [data-lead-chat] div:has(> [data-testid="chat-input-editor-
   border-radius: 10px !important;
   background: #fff !important;
 }
-html.dark:not(#lead-chat) [data-lead-chat] :is(.markdown-body table, div:has(> [data-testid="chat-input-editor-shell"])) {
+html.dark:not(#lead-chat)
+  [data-lead-chat]
+  :is(.markdown-body table, div:has(> [data-testid="chat-input-editor-shell"])) {
   background: var(--card) !important;
 }
 html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-editor"] {
@@ -2854,4 +2876,50 @@ html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-editor"] {
 html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-toolbar"] {
   border-top: 0 !important;
   padding: 0 8px 6px !important;
+}
+/* The owner's message is a white card on the right (prototype style Q). A theme plugin paints
+   user bubbles grey and full width with !important; the id lift keeps the card. */
+html:not(#lead-chat)
+  [data-lead-chat]
+  .justify-end:has(> .group > [data-testid="user-message-bubble"]) {
+  justify-content: flex-end !important;
+}
+html:not(#lead-chat) [data-lead-chat] .group:has(> [data-testid="user-message-bubble"]) {
+  max-width: 70% !important;
+  width: auto !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="user-message-bubble"] {
+  max-width: 100% !important;
+  padding: 9px 13px !important;
+  border: 1px solid #e4e2dd !important;
+  border-radius: 12px 12px 4px 12px !important;
+  background: #fff !important;
+  box-shadow: 0 1px 2px rgba(40, 35, 25, 0.05) !important;
+  color: var(--foreground) !important;
+  font-size: 13px !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] [data-testid="user-message-bubble"] {
+  border-color: var(--border) !important;
+  background: var(--card) !important;
+}
+/* The composer's bottom strip: its chips (Autopilot, blocks, background work, queue) read as
+   quiet text, not pills. */
+html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"] {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--muted-foreground) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"]:hover {
+  color: var(--foreground) !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"] svg {
+  width: 12px;
+  height: 12px;
 }

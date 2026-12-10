@@ -415,6 +415,7 @@ function UserMessageContent({
           message={comment}
           showCopy={true}
           showTimestamp={!ownerCard}
+          showDuration={!ownerCard}
           showRawToggle={true}
           hasHiddenPrompts={hasHiddenPrompts}
           showNavigation={userNavigation.hasPrevious || userNavigation.hasNext}

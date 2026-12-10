@@ -264,7 +264,6 @@
   "leadChatQuickDiff": "Show the diff",
   "leadChatPlaceholderLead": "Message the lead…",
   "leadChatPlaceholderCard": "Message this card… the lead sees it too",
-  "leadChatLandsAtNextStep": "Lands at its next step",
   "leadChatMovedTo": "Moved to {{step}}",
   "leadChatCardEnded": "{{title}} ended as {{state}}",
   "leadChatWorked_one": "Worked {{duration}} · {{count}} step",

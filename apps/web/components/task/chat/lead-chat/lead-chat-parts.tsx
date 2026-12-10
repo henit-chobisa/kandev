@@ -235,7 +235,10 @@ export type LeadLiveState =
   | { kind: "running"; label: string | null; command: string | null; since: number | null }
   | null;
 
-/** The line directly above the composer: what the agent is doing right now. */
+/**
+ * The live line in the composer's bottom strip: what the agent is doing right
+ * now. A running agent's thin indeterminate bar lies along the strip's top edge.
+ */
 export function LeadLiveLine({ state }: { state: LeadLiveState }) {
   const { t } = useTranslation("chat");
   const formatDuration = useFormatLeadDuration();
@@ -243,12 +246,11 @@ export function LeadLiveLine({ state }: { state: LeadLiveState }) {
   if (!state) return null;
   if (state.kind === "waiting") {
     return (
-      <div
-        data-testid="lead-chat-live-line"
-        className="flex items-center gap-2 pb-2 text-xs text-foreground/80"
-      >
+      <div data-testid="lead-chat-live-line" className="flex min-w-0 items-center gap-1.5">
         <span aria-hidden="true">⧗</span>
-        <span>{t("chat:leadChatWaitingOnCards", { count: state.cards })}</span>
+        <span className="min-w-0 truncate">
+          {t("chat:leadChatWaitingOnCards", { count: state.cards })}
+        </span>
       </div>
     );
   }
@@ -257,27 +259,25 @@ export function LeadLiveLine({ state }: { state: LeadLiveState }) {
     : state.label || t("chat:leadChatWorking");
   const elapsed = state.since !== null ? formatDuration((now - state.since) / 1000) : null;
   return (
-    <div data-testid="lead-chat-live-line" className="flex flex-col gap-1.5 pb-2">
-      <div className="flex min-w-0 items-center gap-2 text-xs text-foreground/80">
-        <span
-          aria-hidden="true"
-          className="h-[7px] w-[7px] flex-none rounded-full bg-muted-foreground/70"
-        />
-        <span className="min-w-0 truncate">
-          {label}
-          {elapsed && ` · ${elapsed}`}
-        </span>
-      </div>
-      <div
+    <div data-testid="lead-chat-live-line" className="flex min-w-0 items-center gap-1.5">
+      <span
+        aria-hidden="true"
+        className="h-[7px] w-[7px] flex-none rounded-full bg-muted-foreground/70"
+      />
+      <span className="min-w-0 truncate">
+        {label}
+        {elapsed && ` · ${elapsed}`}
+      </span>
+      <span
         role="progressbar"
         aria-label={label}
-        className="h-[2px] animate-pulse rounded-full bg-muted-foreground/25"
+        className="absolute inset-x-0 top-0 h-[2px] animate-pulse bg-muted-foreground/30"
       />
     </div>
   );
 }
 
-/** Three pill replies that send straight away. */
+/** Three pill replies that send straight away (in the composer's tool row). */
 export function LeadQuickReplies({
   replies,
   onSend,
@@ -286,29 +286,17 @@ export function LeadQuickReplies({
   onSend: (text: string) => void;
 }) {
   return (
-    <div data-testid="lead-chat-quick-replies" className="mb-2 flex flex-wrap gap-1.5">
+    <div data-testid="lead-chat-quick-replies" className="contents">
       {replies.map((reply) => (
         <button
           key={reply}
           type="button"
           onClick={() => onSend(reply)}
-          className="cursor-pointer rounded-full border border-border bg-white dark:bg-card px-2.5 py-[5px] text-xs text-foreground hover:bg-muted/50"
+          className="cursor-pointer whitespace-nowrap rounded-[12px] border border-border bg-[#faf9f7] px-2 py-[3px] text-[11.5px] leading-tight text-foreground hover:bg-muted/60 dark:bg-muted/30"
         >
           {reply}
         </button>
       ))}
     </div>
-  );
-}
-
-export function LeadComposerHint() {
-  const { t } = useTranslation("chat");
-  return (
-    <span
-      data-testid="lead-chat-composer-hint"
-      className="block truncate px-1.5 text-[11.5px] text-muted-foreground"
-    >
-      {t("chat:leadChatLandsAtNextStep")}
-    </span>
   );
 }

@@ -264,7 +264,6 @@
   "leadChatQuickDiff": "差分を見せて",
   "leadChatPlaceholderLead": "リードにメッセージ…",
   "leadChatPlaceholderCard": "このカードにメッセージ… リードにも見えます",
-  "leadChatLandsAtNextStep": "次のステップで届きます",
   "leadChatMovedTo": "{{step}} に移動",
   "leadChatCardEnded": "{{title}} は {{state}} で終了",
   "leadChatWorked_one": "{{duration}} 作業 · {{count}} ステップ",

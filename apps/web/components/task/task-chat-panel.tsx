@@ -1592,8 +1592,12 @@ function SessionChatPanel({
     isVisible,
     sendText: sendLeadText,
   });
+  // A box above the transcript's scroll area: the expanded header bar mounts
+  // there, so it pushes the chat down instead of covering it.
+  const [leadBarSlot, setLeadBarSlot] = useState<HTMLDivElement | null>(null);
   const leadHeader = leadChat ? (
     <LeadIssueHeader
+      barSlot={leadBarSlot}
       info={leadChat}
       agentName={modelName ?? agentLabel}
       firstMessage={foldedFirstMessage}
@@ -1655,6 +1659,7 @@ function SessionChatPanel({
                     <LaunchWarning sessionId={resolvedSessionId} />
                   </div>
                 ) : null}
+                {leadChat && <div ref={setLeadBarSlot} className="shrink-0" />}
                 <div className="min-h-0 flex-1">
                   <TaskMarkdownFileLinkProvider
                     taskId={taskId}
@@ -1891,7 +1896,8 @@ function ChatFooter({
       launchErrorOwned={launchErrorOwned}
       placeholderOverride={leadFooter?.placeholder}
       surfaceClassName={leadFooter?.surfaceClassName}
-      aboveComposer={leadFooter?.aboveComposer}
+      composerTools={leadFooter?.tools}
+      composerLive={leadFooter?.live}
     />
   );
 }
