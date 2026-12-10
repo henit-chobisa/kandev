@@ -3976,6 +3976,14 @@ func (h *Handlers) dispatchTaskMessage(ctx context.Context, taskID string, sessi
 	}
 }
 
+// DeliverTaskMessage hands a Kandev-authored message to a task's session
+// through the message_task_kandev path: queued while the session is busy,
+// a new turn when it is idle. The orchestrator reaches it by injection.
+func (h *Handlers) DeliverTaskMessage(ctx context.Context, taskID string, session *models.TaskSession, prompt string, metadata map[string]interface{}) error {
+	_, err := h.dispatchTaskMessage(ctx, taskID, session, prompt, metadata, false, false)
+	return err
+}
+
 // sessionHasLiveClarification keeps a peer message from becoming a newer turn
 // while the target agent waits on its own question; the queue drain delivers
 // it once the question no longer owns the turn.

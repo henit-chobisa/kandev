@@ -1055,6 +1055,7 @@ type Service struct {
 	childCompletionLocksMu               sync.Mutex
 	childCompletionLocks                 map[string]*childCompletionOperationLock
 	parentChildrenCompletionWakeRecorder func(context.Context, string, string, string, string) error
+	childEndedMessenger                  ChildEndedMessenger
 	// officeTerminalCompletionLocks serializes concurrent
 	// markOfficeTaskCompletedForTerminalStep deliveries for the same task, so
 	// two deliveries racing past the taskRuntimeStateMu check above cannot
