@@ -73,6 +73,23 @@ export function LeadComposerToolsSlot() {
 }
 
 /**
+ * The quick replies' place on a phone: the mobile tool row has no room, so
+ * they get their own row above it that scrolls sideways.
+ */
+export function LeadComposerMobileToolsRow() {
+  const slots = useContext(LeadComposerSlotsContext);
+  if (!slots) return null;
+  return (
+    <div
+      data-testid="lead-chat-mobile-quick-replies"
+      className="overflow-x-auto overscroll-x-contain scrollbar-hide border-t border-border px-2 py-1.5 [&:has(>div:empty)]:hidden"
+    >
+      <div ref={slots.setters.tools} className="flex w-max items-center gap-1.5" />
+    </div>
+  );
+}
+
+/**
  * The strip along the bottom of the box: chips and the live line on the left,
  * the transcript's action icons on the right. A running agent's thin progress
  * bar lies along its top edge (the live line draws it there).

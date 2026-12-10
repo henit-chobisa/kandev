@@ -2742,9 +2742,13 @@ html:root:not(#app-font) body {
    prototype: 13px/1.6 Inter text, JetBrains Mono inline code, bordered tables, warm task chips,
    and a composer in the same 816px column. The id lift outranks a theme plugin's chat rules;
    every other task's chat is untouched. ===== */
-/* The chat column: 816px with 28px sides, the composer's column too. */
+/* The chat column: 816px with 28px sides, the composer's column too. --lead-col-pad is the
+   side padding the slim bar matches; a phone gets 14px sides so the text has room. */
+[data-lead-chat] {
+  --lead-col-pad: 28px;
+}
 html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
-  padding: 24px 28px 12px !important;
+  padding: 24px var(--lead-col-pad) 12px !important;
   max-width: 816px !important;
 }
 /* The whole transcript in the app's typeface (the header, owner cards, tool rows), so the
@@ -2857,6 +2861,26 @@ html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
 }
 html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] > * {
   max-width: none !important;
+}
+/* A phone: narrow sides for the column and the composer, and the box at full width. */
+@media (max-width: 640px) {
+  [data-lead-chat] {
+    --lead-col-pad: 14px;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
+    padding-top: 16px !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
+    padding: 6px 10px 10px !important;
+  }
+}
+/* The slim bar covers the top 36px of the transcript; the "Updating conversation" notice and
+   the history notice sit below it instead of over it. */
+html:not(#lead-chat)
+  [data-lead-chat]
+  .session-panel-content-wrapper:has([data-testid="lead-chat-header-bar"])
+  > :is([data-conversation-refresh], .conversation-refresh-feedback) {
+  top: 44px !important;
 }
 html:not(#lead-chat) [data-lead-chat] div:has(> [data-testid="chat-input-editor-shell"]) {
   border: 1px solid var(--border) !important;

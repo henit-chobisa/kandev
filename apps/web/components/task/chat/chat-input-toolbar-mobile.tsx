@@ -22,6 +22,7 @@ import type { SHORTCUTS } from "@/lib/keyboard/constants";
 import type { MCPAttachmentHistory } from "@/lib/state/slices/session-runtime/types";
 import type { PluginComposerCapability } from "@/lib/plugins/types";
 import { t } from "@/lib/i18n";
+import { LeadComposerMobileToolsRow } from "./lead-chat/composer-slots";
 
 type MobileToolbarProps = {
   planModeEnabled: boolean;
@@ -209,60 +210,63 @@ export function MobileChatInputToolbar(props: MobileToolbarProps) {
   const presentation = props.presentation ?? "mobile";
 
   return (
-    <div
-      data-testid="mobile-chat-input-toolbar"
-      data-legacy-testid="chat-input-toolbar"
-      className={`flex items-center gap-1 px-1 pt-0 pb-0.5 border-t border-border ${
-        resetConfirmationOpen ? "relative z-10 bg-background" : ""
-      }`}
-    >
-      <MobileLeftActions
-        {...props}
-        resetConfirmationOpen={resetConfirmationOpen}
-        onResetConfirmationOpenChange={setResetConfirmationOpen}
-      />
-      {!resetConfirmationOpen ? (
-        <div className="flex shrink-0 items-center gap-1">
-          <TokenUsageDisplay sessionId={props.sessionId} detailActive={props.detailActive} />
-          {props.planModeEnabled && !props.isAgentBusy && props.onImplementPlan && (
-            <ImplementPlanButton
-              onClick={props.onImplementPlan}
-              presentation={presentation}
-              disabled={Boolean(props.planActionDisabledReason)}
-              disabledReason={props.planActionDisabledReason}
-            />
-          )}
-          {!props.hideAgentControls && (
-            <ChatInputPluginActions
+    <>
+      <LeadComposerMobileToolsRow />
+      <div
+        data-testid="mobile-chat-input-toolbar"
+        data-legacy-testid="chat-input-toolbar"
+        className={`flex items-center gap-1 px-1 pt-0 pb-0.5 border-t border-border ${
+          resetConfirmationOpen ? "relative z-10 bg-background" : ""
+        }`}
+      >
+        <MobileLeftActions
+          {...props}
+          resetConfirmationOpen={resetConfirmationOpen}
+          onResetConfirmationOpenChange={setResetConfirmationOpen}
+        />
+        {!resetConfirmationOpen ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <TokenUsageDisplay sessionId={props.sessionId} detailActive={props.detailActive} />
+            {props.planModeEnabled && !props.isAgentBusy && props.onImplementPlan && (
+              <ImplementPlanButton
+                onClick={props.onImplementPlan}
+                presentation={presentation}
+                disabled={Boolean(props.planActionDisabledReason)}
+                disabledReason={props.planActionDisabledReason}
+              />
+            )}
+            {!props.hideAgentControls && (
+              <ChatInputPluginActions
+                sessionId={props.sessionId}
+                taskId={props.taskId}
+                taskTitle={props.taskTitle}
+                surface={props.composerSurface ?? (props.taskId ? "task-chat" : "quick-chat")}
+                presentation="mobile"
+                disabled={props.isDisabled}
+                submittable={!props.isDisabled && props.hasContent}
+                disabledReason={props.submitDisabledReason}
+                composer={props.composerCapability}
+              />
+            )}
+            <SubmitButton
+              isAgentBusy={props.isAgentBusy}
+              canCancelAgent={props.canCancelAgent}
               sessionId={props.sessionId}
               taskId={props.taskId}
               taskTitle={props.taskTitle}
-              surface={props.composerSurface ?? (props.taskId ? "task-chat" : "quick-chat")}
-              presentation="mobile"
-              disabled={props.isDisabled}
-              submittable={!props.isDisabled && props.hasContent}
-              disabledReason={props.submitDisabledReason}
-              composer={props.composerCapability}
+              hasContent={props.hasContent}
+              isDisabled={props.isDisabled}
+              submitDisabledReason={props.submitDisabledReason}
+              isSending={props.isSending}
+              planModeEnabled={props.planModeEnabled}
+              onCancel={props.onCancel}
+              onSubmit={props.onSubmit}
+              submitShortcut={props.submitShortcut}
+              presentation={presentation}
             />
-          )}
-          <SubmitButton
-            isAgentBusy={props.isAgentBusy}
-            canCancelAgent={props.canCancelAgent}
-            sessionId={props.sessionId}
-            taskId={props.taskId}
-            taskTitle={props.taskTitle}
-            hasContent={props.hasContent}
-            isDisabled={props.isDisabled}
-            submitDisabledReason={props.submitDisabledReason}
-            isSending={props.isSending}
-            planModeEnabled={props.planModeEnabled}
-            onCancel={props.onCancel}
-            onSubmit={props.onSubmit}
-            submitShortcut={props.submitShortcut}
-            presentation={presentation}
-          />
-        </div>
-      ) : null}
-    </div>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }

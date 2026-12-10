@@ -130,7 +130,7 @@ export function CachedHistoryFeedback({
         status="unavailable"
         error={error}
         onRetry={onRetry}
-        className="absolute inset-x-2 top-2 z-20 mb-0 ml-auto max-h-[calc(100%-1rem)] max-w-sm overflow-auto bg-card shadow-md"
+        className="conversation-refresh-feedback absolute inset-x-2 top-2 z-20 mb-0 ml-auto max-h-[calc(100%-1rem)] max-w-sm overflow-auto bg-card shadow-md"
       />
     );
   }
@@ -138,6 +138,7 @@ export function CachedHistoryFeedback({
   return (
     <div
       role="status"
+      data-conversation-refresh=""
       className="pointer-events-none absolute inset-x-2 top-2 z-20 flex justify-end"
     >
       {!unavailable && showRefresh && (

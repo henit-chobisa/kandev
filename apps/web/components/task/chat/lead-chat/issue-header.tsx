@@ -363,11 +363,11 @@ function ExpandedHeaderBar({
       >
         <div
           data-testid="lead-chat-header-panel"
-          className="max-h-[60vh] overflow-y-auto px-[28px] pb-5 pt-[24px]"
+          className="max-h-[60vh] overflow-y-auto px-[var(--lead-col-pad,28px)] pb-5 pt-[24px]"
         >
           <LeadHeaderBody {...props} titleAside={<span className="w-[26px] flex-none" />} />
         </div>
-        <div className="absolute right-[28px] top-[23px]">
+        <div className="absolute right-[var(--lead-col-pad,28px)] top-[23px]">
           <BarToggle open onToggle={onCollapse} />
         </div>
       </div>
@@ -402,10 +402,10 @@ function CollapsedHeaderBar({
   };
   if (open && slot) return <ExpandedHeaderBar props={props} slot={slot} onCollapse={close} />;
   return (
-    <div className="sticky top-0 z-20 -mx-[28px] h-0">
+    <div className="sticky top-0 z-20 -mx-[var(--lead-col-pad,28px)] h-0">
       <div
         data-testid="lead-chat-header-bar"
-        className="absolute inset-x-0 top-0 box-border flex h-9 items-center gap-4 border-b border-border bg-background px-[28px] text-xs text-muted-foreground"
+        className="absolute inset-x-0 top-0 box-border flex h-9 items-center gap-4 border-b border-border bg-background px-[var(--lead-col-pad,28px)] text-xs text-muted-foreground"
       >
         <Lift depth={10} />
         <button
