@@ -6,6 +6,11 @@ import { cn } from "@/lib/utils";
 
 export type DiffStats = { additions: number; deletions: number };
 
+/** Meta-line counts read like "+12,281 −648": grouped digits, a true minus. */
+function formatDiffCount(n: number): string {
+  return n.toLocaleString("en-US");
+}
+
 export function hasDiffStats(diffStats?: DiffStats): diffStats is DiffStats {
   return Boolean(diffStats?.additions || diffStats?.deletions);
 }
@@ -48,9 +53,13 @@ export function DiffStatsMeta({
         menuOpen ? "opacity-0" : "[@media(hover:hover)]:group-hover:opacity-0",
       )}
     >
-      {diffStats.additions > 0 && <span className="text-[#2f7a3d]">+{diffStats.additions}</span>}
+      {diffStats.additions > 0 && (
+        <span className="text-[#2f7a3d]">+{formatDiffCount(diffStats.additions)}</span>
+      )}
       {diffStats.additions > 0 && diffStats.deletions > 0 && " "}
-      {diffStats.deletions > 0 && <span className="text-[#c2413a]">-{diffStats.deletions}</span>}
+      {diffStats.deletions > 0 && (
+        <span className="text-[#c2413a]">−{formatDiffCount(diffStats.deletions)}</span>
+      )}
     </span>
   );
 }

@@ -2511,7 +2511,15 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
  * above class/attribute selectors, so these rules win however a theme is written.
  * Sizes are px: a theme that shrinks the root font must not shrink the board.
  */
-html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] [data-testid^="kanban-column-"]:not([data-testid="kanban-column-scroll"], [data-testid="kanban-column-dot"], [data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) {
+html:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-kanban-step-id]
+  [data-testid^="kanban-column-"]:not(
+    [data-testid="kanban-column-scroll"],
+    [data-testid="kanban-column-dot"],
+    [data-testid="kanban-column-empty"],
+    [data-testid="kanban-column-drop-slot"]
+  ) {
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -2519,7 +2527,16 @@ html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id
   padding: 0 !important;
   box-shadow: none !important;
 }
-html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] [data-testid^="kanban-column-"]:not([data-testid="kanban-column-scroll"], [data-testid="kanban-column-dot"], [data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) > * {
+html:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-kanban-step-id]
+  [data-testid^="kanban-column-"]:not(
+    [data-testid="kanban-column-scroll"],
+    [data-testid="kanban-column-dot"],
+    [data-testid="kanban-column-empty"],
+    [data-testid="kanban-column-drop-slot"]
+  )
+  > * {
   opacity: 1 !important;
 }
 html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-scroll"] {
@@ -2534,10 +2551,14 @@ html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban
   border-radius: 9999px !important;
   background: #8a8a84 !important;
 }
-html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"][data-last-step] {
+html:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-testid="kanban-column-dot"][data-last-step] {
   background: #2e8b4e !important;
 }
-html:not(#home-board) [data-testid="desktop-kanban-layout"] :is([data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) {
+html:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  :is([data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) {
   border-radius: 6px !important;
   margin: 0 !important;
   padding: 10px !important;
@@ -2559,13 +2580,18 @@ html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] {
 html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:hover {
   border-color: #c8c8c2 !important;
 }
-html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:is(.ring-1, .ring-2) {
+html:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-kanban-card]:is(.ring-1, .ring-2) {
   border-color: #284b63 !important;
 }
 html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] > div {
   padding: 8px 10px !important;
 }
-html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] [data-testid="task-card-title"] {
+html:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-kanban-card]
+  [data-testid="task-card-title"] {
   font-size: 12px !important;
   line-height: 1.35 !important;
   margin-top: 0 !important;
@@ -2574,11 +2600,16 @@ html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] [
 html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"] {
   background: var(--muted-foreground) !important;
 }
-html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"][data-last-step] {
+html.dark:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-testid="kanban-column-dot"][data-last-step] {
   background: rgb(16 185 129) !important;
 }
 html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] h2,
-html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] [data-testid="task-card-title"] {
+html.dark:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-kanban-card]
+  [data-testid="task-card-title"] {
   color: var(--foreground) !important;
 }
 html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] {
@@ -2588,7 +2619,9 @@ html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-ca
 html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:hover {
   border-color: color-mix(in oklab, var(--foreground) 25%, var(--border)) !important;
 }
-html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:is(.ring-1, .ring-2) {
+html.dark:not(#home-board)
+  [data-testid="desktop-kanban-layout"]
+  [data-kanban-card]:is(.ring-1, .ring-2) {
   border-color: var(--primary) !important;
 }
 /* Lanes snap to their start; keep the grid's 16px gutter so the edge fade never covers the first lane. */
@@ -2605,4 +2638,81 @@ html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-ca
     calc((100cqw - 32px - (var(--kanban-lanes, 1) - 1) * 10px) / var(--kanban-lanes, 1)),
     280px
   );
+}
+
+/* ===== Sidebar task rows (the approved D3 design). Same id lift as the Home board: a theme
+   plugin's !important rules for the old flat rows never outrank these. ===== */
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"] {
+  margin: 1px 8px !important;
+  width: calc(100% - 16px) !important;
+  border-radius: 8px !important;
+  padding-top: 8px !important;
+  padding-right: 10px !important;
+  padding-bottom: 8px !important;
+  gap: 9px !important;
+}
+/* Nested rows keep their inline indent. */
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"]:not([style*="padding-left"]) {
+  padding-left: 10px !important;
+}
+html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
+  background: #fff !important;
+  border-color: #dcd9d3 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-item-title"] {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
+html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
+  font-size: 12.5px !important;
+}
+html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span:not(.sidebar-pr-pill) {
+  color: #6f6c64 !important;
+}
+html:not(#sidebar-rows):not(.dark)
+  [data-testid="sidebar-task-meta"]
+  [data-testid="sidebar-task-diff-stats"] {
+  color: inherit !important;
+}
+/* The PR pill: "PR", blue; red when the change needs attention, purple once merged. The status
+   glyph stays inside, invisible, so its tooltip still opens on the whole pill. */
+.sidebar-pr-pill {
+  position: relative;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #3d63c9;
+  background: #e6ecfa;
+}
+.sidebar-pr-pill::before {
+  content: "PR";
+}
+.sidebar-pr-pill > * {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.sidebar-pr-pill:has(.text-red-500) {
+  color: #b4352c;
+  background: #f8e3e1;
+}
+.sidebar-pr-pill:has(.text-purple-500) {
+  color: #7a4fc2;
+  background: #eee6fa;
+}
+html.dark .sidebar-pr-pill {
+  color: #9db4f0;
+  background: rgba(61, 99, 201, 0.22);
+}
+html.dark .sidebar-pr-pill:has(.text-red-500) {
+  color: #f0a39c;
+  background: rgba(180, 53, 44, 0.25);
+}
+html.dark .sidebar-pr-pill:has(.text-purple-500) {
+  color: #c7aef2;
+  background: rgba(122, 79, 194, 0.25);
 }

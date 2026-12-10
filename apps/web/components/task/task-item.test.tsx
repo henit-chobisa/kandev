@@ -647,6 +647,10 @@ describe("TaskItem contribution badges", () => {
     const prIcon = screen.getByTestId(PR_ICON_TEST_ID);
     const mrIcon = screen.getByTestId(MR_ICON_TEST_ID);
     expect(prIcon.getAttribute("role")).toBe("img");
+    // Row details on: the PR status rides the meta line as the "PR" pill, not the title.
+    expect(
+      prIcon.closest(".sidebar-pr-pill")?.closest('[data-testid="sidebar-task-meta"]'),
+    ).toBeTruthy();
     expect(prIcon.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -691,8 +695,18 @@ describe("TaskItem contribution badges", () => {
   });
 
   it("orders PR, then MR, then the issue badge (AC22)", () => {
+    // With row details on, the PR and MR move to the meta line; this pins the title-row order.
     renderTaskItem(
-      { taskId: "t1", issueInfo: { url: "https://example.com/issues/42", number: 42 } },
+      {
+        taskId: "t1",
+        issueInfo: { url: "https://example.com/issues/42", number: 42 },
+        taskRowPresentation: {
+          detailsEnabled: false,
+          detailOrder: ["relative_time", "repository", "pull_request_number"],
+          visibleDetails: [],
+          trailing: "relative_time",
+        },
+      },
       {
         taskPRs: { byTaskId: { t1: [makePR()] } },
         taskMRs: { byWorkspaceId: { ws1: { t1: [makeMR()] } } },

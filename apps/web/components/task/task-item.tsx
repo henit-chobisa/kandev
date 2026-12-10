@@ -29,6 +29,7 @@ import type {
   TaskStatusSummaryQuotaWait,
 } from "@/lib/types/task-status-summary";
 import type { TaskWaitReason } from "@/lib/ui/waiting-reason";
+import { TaskItemChangeRequestStatus } from "./task-item-change-request-status";
 import { TaskItemLeadingBadges } from "./task-item-leading-badges";
 import {
   resolveTaskRowPresentation,
@@ -305,7 +306,8 @@ function TaskItemContent({
           prInfo={prInfo}
           showChangeRequestStatus={
             resolvedTaskRow.trailing !== "change_request_status" &&
-            resolvedTaskRow.trailing !== "none"
+            resolvedTaskRow.trailing !== "none" &&
+            !diffStatsInMeta(resolvedTaskRow)
           }
           issueInfo={issueInfo}
           agentErrorMessage={agentErrorMessage}
@@ -349,6 +351,15 @@ function TaskItemContent({
           showRepository={resolvedTaskRow.showRepository}
           showPullRequestNumber={resolvedTaskRow.showPullRequestNumber}
           diffStats={diffStatsInMeta(resolvedTaskRow) ? diffStats : undefined}
+          changeRequest={
+            diffStatsInMeta(resolvedTaskRow) && (taskId || prInfo) ? (
+              <TaskItemChangeRequestStatus
+                taskId={taskId}
+                prInfo={prInfo}
+                className="sidebar-pr-pill"
+              />
+            ) : undefined
+          }
           menuOpen={menuOpen}
         />
       )}

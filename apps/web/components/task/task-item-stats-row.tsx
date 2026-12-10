@@ -78,7 +78,12 @@ function buildDetailNodes({
     repository: hasRepository ? <RepositoryLabel label={repositoryLabel} /> : null,
     pull_request_number:
       hasPullRequestNumber && prInfo ? (
-        <span className="shrink-0 text-muted-foreground/50">#{prInfo.number}</span>
+        <span className="shrink-0 text-muted-foreground/50">
+          <span aria-hidden="true" className="sidebar-meta-sep">
+            ·{" "}
+          </span>
+          #{prInfo.number}
+        </span>
       ) : null,
   };
 }
@@ -227,6 +232,7 @@ export function TaskItemStatsRow({
   showRepository = true,
   showPullRequestNumber = true,
   diffStats,
+  changeRequest,
   menuOpen = false,
 }: {
   updatedAt?: string;
@@ -243,6 +249,8 @@ export function TaskItemStatsRow({
   showPullRequestNumber?: boolean;
   /** Git diff counts; set only when the row's trailing setting is git changes. */
   diffStats?: DiffStats;
+  /** The PR/MR status pill; on the meta line when the row shows details. */
+  changeRequest?: ReactNode;
   menuOpen?: boolean;
 }) {
   const pollMode = useAppStore((s) =>
@@ -258,7 +266,7 @@ export function TaskItemStatsRow({
     !hasStatsToRender({
       hasRelativeTime,
       hasRepository,
-      hasPullRequestNumber,
+      hasPullRequestNumber: hasPullRequestNumber || Boolean(changeRequest),
       pollMode,
       queuedCount,
       wipQueue,
@@ -279,10 +287,14 @@ export function TaskItemStatsRow({
   });
 
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-[11px]">
+    <span
+      data-testid="sidebar-task-meta"
+      className="flex min-w-0 items-center gap-[6px] text-[12.5px]"
+    >
       {detailOrder.map((detail) =>
         detailNodes[detail] ? <Fragment key={detail}>{detailNodes[detail]}</Fragment> : null,
       )}
+      {changeRequest}
       <QueuedPromptCount count={queuedCount} />
       <WipQueueIndicator wipQueue={wipQueue} />
       <LaunchQueueIndicator launchQueue={launchQueue} />

@@ -35,12 +35,12 @@ describe("TaskItem card row, meta diff stats and step track", () => {
   });
 
   it("puts the diff counts on the meta line, pushed right", () => {
-    renderTaskItem({ diffStats: { additions: 12, deletions: 3 } });
+    renderTaskItem({ diffStats: { additions: 12281, deletions: 3 } });
     const stats = screen.getByTestId("sidebar-task-diff-stats");
     expect(stats.className).toContain("ml-auto");
     expect(stats.className).toContain("tabular-nums");
-    expect(stats.querySelector(".text-\\[\\#2f7a3d\\]")?.textContent).toBe("+12");
-    expect(stats.querySelector(".text-\\[\\#c2413a\\]")?.textContent).toBe("-3");
+    expect(stats.querySelector(".text-\\[\\#2f7a3d\\]")?.textContent).toBe("+12,281");
+    expect(stats.querySelector(".text-\\[\\#c2413a\\]")?.textContent).toBe("−3");
     expect(screen.getByTestId("sidebar-task-actions-overlay")).toBeTruthy();
   });
 
