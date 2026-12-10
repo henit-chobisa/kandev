@@ -10,6 +10,7 @@ import {
   memo,
   forwardRef,
   useImperativeHandle,
+  type ReactNode,
 } from "react";
 import { cancelChatScrollMotion, listenForScrollIntent } from "./chat-scroll-motion";
 import { useChatMotion } from "@/hooks/use-chat-motion";
@@ -495,6 +496,8 @@ type NativeMessageListBodyProps = {
   launchErrorOwned: boolean;
   launchErrorStamp?: string;
   launchErrorOccurredAt?: string;
+  header?: ReactNode;
+  hiddenItemKey?: string | null;
 };
 
 /**
@@ -678,9 +681,12 @@ function NativeMessageListBody({
   launchErrorOwned,
   launchErrorStamp,
   launchErrorOccurredAt,
+  header,
+  hiddenItemKey,
 }: NativeMessageListBodyProps) {
   return (
     <div className="p-4" data-chat-content>
+      {header}
       {/* Sentinel for lazy loading older messages */}
       {hasMore && <div ref={sentinelRef} className="h-px" />}
 
@@ -717,6 +723,7 @@ function NativeMessageListBody({
         streamingMessageId={streamingMessageId}
         onScrollToMessage={onScrollToMessage}
         dividerBeforeItemKey={dividerBeforeItemKey}
+        hiddenItemKey={hiddenItemKey}
       />
 
       <NativeMessageListFooter
@@ -758,6 +765,7 @@ type TranscriptMessageItemsProps = Pick<
   | "streamingMessageId"
   | "onScrollToMessage"
   | "dividerBeforeItemKey"
+  | "hiddenItemKey"
 >;
 
 function TranscriptMessageItems({
@@ -777,6 +785,7 @@ function TranscriptMessageItems({
   streamingMessageId,
   onScrollToMessage,
   dividerBeforeItemKey,
+  hiddenItemKey,
 }: TranscriptMessageItemsProps) {
   const fallbackByItem = new Map<number, NonNullable<MessageListProps["turnChangeSummaries"]>>();
   if (sessionId) {
@@ -798,43 +807,49 @@ function TranscriptMessageItems({
       fallbackByItem.set(index, bucket);
     });
   }
-  return items.map((item, itemIndex) => (
-    <div key={getItemKey(item)}>
-      <MessageRow
-        item={item}
-        sessionId={sessionId}
-        permissionsByToolCallId={permissionsByToolCallId}
-        childrenByParentToolCallId={childrenByParentToolCallId}
-        taskId={taskId}
-        worktreePath={worktreePath}
-        onOpenFile={onOpenFile}
-        isLastGroup={item.type === "turn_group" && item.id === lastTurnGroupId}
-        activeTurnId={activeTurnId}
-        streamingMessageId={streamingMessageId}
-        onScrollToMessage={onScrollToMessage}
-        dividerBeforeItemKey={dividerBeforeItemKey}
-      />
-      <TurnChangedFilesAfterMessage
-        item={item}
-        sessionId={sessionId}
-        summaries={turnChangeSummaries}
-        enabled={showTurnChangedFiles}
-        onOpenDiff={onOpenHistoricalDiff}
-      />
-      {(fallbackByItem.get(itemIndex) ?? []).map((summary) => (
-        <div
-          key={`turn-change-fallback-${summary.id}`}
-          data-transcript-fallback-anchor={summary.fallback_anchor}
-        >
-          <TurnChangedFilesCard
-            sessionId={sessionId!}
-            summary={summary}
-            onOpenDiff={onOpenHistoricalDiff ?? NOOP_HISTORICAL_DIFF}
-          />
-        </div>
-      ))}
-    </div>
-  ));
+  return items.map((item, itemIndex) =>
+    hiddenItemKey === getItemKey(item) ? (
+      // A folded row keeps an empty, in-flow anchor with its DOM id so scroll
+      // targets and the first-message tracking still find it.
+      <div key={getItemKey(item)} id={`msg-${hiddenItemKey}`} />
+    ) : (
+      <div key={getItemKey(item)}>
+        <MessageRow
+          item={item}
+          sessionId={sessionId}
+          permissionsByToolCallId={permissionsByToolCallId}
+          childrenByParentToolCallId={childrenByParentToolCallId}
+          taskId={taskId}
+          worktreePath={worktreePath}
+          onOpenFile={onOpenFile}
+          isLastGroup={item.type === "turn_group" && item.id === lastTurnGroupId}
+          activeTurnId={activeTurnId}
+          streamingMessageId={streamingMessageId}
+          onScrollToMessage={onScrollToMessage}
+          dividerBeforeItemKey={dividerBeforeItemKey}
+        />
+        <TurnChangedFilesAfterMessage
+          item={item}
+          sessionId={sessionId}
+          summaries={turnChangeSummaries}
+          enabled={showTurnChangedFiles}
+          onOpenDiff={onOpenHistoricalDiff}
+        />
+        {(fallbackByItem.get(itemIndex) ?? []).map((summary) => (
+          <div
+            key={`turn-change-fallback-${summary.id}`}
+            data-transcript-fallback-anchor={summary.fallback_anchor}
+          >
+            <TurnChangedFilesCard
+              sessionId={sessionId!}
+              summary={summary}
+              onOpenDiff={onOpenHistoricalDiff ?? NOOP_HISTORICAL_DIFF}
+            />
+          </div>
+        ))}
+      </div>
+    ),
+  );
 }
 
 export function shouldRenderTurnChangeFallback(
@@ -1027,6 +1042,8 @@ export const NativeMessageList = memo(
       launchErrorOwned = false,
       launchErrorStamp,
       launchErrorOccurredAt,
+      header,
+      hiddenItemKey,
     }: MessageListProps,
     ref,
   ) {
@@ -1190,6 +1207,8 @@ export const NativeMessageList = memo(
             launchErrorOwned={launchErrorOwned}
             launchErrorStamp={launchErrorStamp}
             launchErrorOccurredAt={launchErrorOccurredAt}
+            header={header}
+            hiddenItemKey={hiddenItemKey}
           />
         </ChatMotionProvider>
       </SessionPanelContent>

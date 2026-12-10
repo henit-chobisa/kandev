@@ -1,0 +1,107 @@
+import { useMemo } from "react";
+import { useAppStore } from "@/components/state-provider";
+import { useTask } from "@/hooks/use-task";
+import { leadChatKind, type LeadChatKind } from "@/lib/tasks/lead-chat";
+import type { AppState } from "@/lib/state/store";
+
+export type LeadChatInfo = {
+  kind: LeadChatKind;
+  taskId: string;
+  title: string;
+  description: string;
+  parentTaskId: string | null;
+  parentTitle: string | null;
+  stepName: string | null;
+  childCount: number;
+  blocksCount: number;
+};
+
+function allLoadedTasks(state: AppState) {
+  const lists = [state.kanban.tasks];
+  for (const snapshot of Object.values(state.kanbanMulti.snapshots)) lists.push(snapshot.tasks);
+  return lists;
+}
+
+/** Loaded child tasks of `taskId`, counted once each across the board and every snapshot. */
+function selectChildCount(state: AppState, taskId: string | null): number {
+  if (!taskId) return 0;
+  const seen = new Set<string>();
+  for (const list of allLoadedTasks(state)) {
+    for (const task of list) if (task.parentTaskId === taskId) seen.add(task.id);
+  }
+  return seen.size;
+}
+
+function selectTaskTitle(state: AppState, taskId: string | null): string | null {
+  if (!taskId) return null;
+  for (const list of allLoadedTasks(state)) {
+    const found = list.find((task) => task.id === taskId);
+    if (found) return found.title;
+  }
+  return null;
+}
+
+function selectWorkflowName(state: AppState, workflowId: string | null | undefined) {
+  if (!workflowId) return null;
+  const workflow = state.workflows.items.find((item) => item.id === workflowId);
+  if (workflow) return workflow.name;
+  return state.kanbanMulti.snapshots[workflowId]?.workflowName ?? null;
+}
+
+function selectStepName(state: AppState, stepId: string | null | undefined): string | null {
+  if (!stepId) return null;
+  const fromBoard = state.kanban.steps.find((step) => step.id === stepId);
+  if (fromBoard) return fromBoard.title;
+  for (const snapshot of Object.values(state.kanbanMulti.snapshots)) {
+    const step = snapshot.steps.find((item) => item.id === stepId);
+    if (step) return step.title;
+  }
+  return null;
+}
+
+/** The display name of the session's current model, or null before it is known. */
+export function useSessionModelName(sessionId: string | null): string | null {
+  return useAppStore((state) => {
+    if (!sessionId) return null;
+    const entry = state.sessionModels.bySessionId[sessionId];
+    if (!entry?.currentModelId) return null;
+    const model = entry.models.find((item) => item.modelId === entry.currentModelId);
+    return model?.name || entry.currentModelId;
+  });
+}
+
+/**
+ * Whether this task reads as a lead or an autopilot card (lib/tasks/lead-chat),
+ * or null for every other task. The one check both the header and the chat
+ * restyle use.
+ */
+export function useLeadChatKind(taskId: string | null | undefined): LeadChatKind | null {
+  const task = useTask(taskId ?? null, false);
+  const childCount = useAppStore((state) => selectChildCount(state, taskId ?? null));
+  const workflowName = useAppStore((state) => selectWorkflowName(state, task?.workflowId));
+  if (!task) return null;
+  return leadChatKind({ autopilot: task.autopilot, childCount, workflowName });
+}
+
+/** Everything the issue header shows, or null when the task is not a lead/autopilot task. */
+export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo | null {
+  const task = useTask(taskId ?? null, false);
+  const kind = useLeadChatKind(taskId);
+  const childCount = useAppStore((state) => selectChildCount(state, taskId ?? null));
+  const parentTitle = useAppStore((state) => selectTaskTitle(state, task?.parentTaskId ?? null));
+  const stepName = useAppStore((state) => selectStepName(state, task?.workflowStepId));
+  return useMemo(() => {
+    if (!task || !kind) return null;
+    return {
+      kind,
+      taskId: task.id,
+      title: task.title,
+      description: task.description ?? "",
+      parentTaskId: task.parentTaskId ?? null,
+      parentTitle,
+      stepName,
+      childCount,
+      blocksCount: task.blocks?.length ?? 0,
+    };
+  }, [task, kind, parentTitle, stepName, childCount]);
+}

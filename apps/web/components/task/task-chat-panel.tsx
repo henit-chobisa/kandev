@@ -34,6 +34,11 @@ import {
   resolveLastPromptControls,
 } from "@/components/task/chat/message-list-shared";
 import { AnchoredLastPromptBar } from "@/components/task/chat/anchored-last-prompt-bar";
+import { LeadIssueHeader } from "@/components/task/chat/lead-chat/issue-header";
+import {
+  useLeadChatInfo,
+  useSessionModelName,
+} from "@/components/task/chat/lead-chat/use-lead-chat";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import { useIsTaskArchived } from "./task-archived-context";
 import { useChatPanelState } from "./chat/use-chat-panel-state";
@@ -1554,6 +1559,24 @@ function SessionChatPanel({
   const search = useSessionSearch(resolvedSessionId, loadMoreRaw, navigateSearchHit);
   const { label: agentLabel, name: agentName } = useSessionAgentIdentity(resolvedSessionId);
   const subscriptionUsage = useSessionSubscriptionUsage(resolvedSessionId);
+  const leadChat = useLeadChatInfo(statusTaskId ?? taskIdHint ?? taskId);
+  const modelName = useSessionModelName(resolvedSessionId);
+  // The first prompt is the step's full instructions; a lead/autopilot header
+  // folds it away. Only trusted once the oldest page is loaded.
+  const foldedFirstMessage = useMemo(
+    () =>
+      leadChat && !hasMore && firstMessageId
+        ? (allMessages.find((message) => message.id === firstMessageId) ?? null)
+        : null,
+    [leadChat, hasMore, firstMessageId, allMessages],
+  );
+  const leadHeader = leadChat ? (
+    <LeadIssueHeader
+      info={leadChat}
+      agentName={modelName ?? agentLabel}
+      firstMessage={foldedFirstMessage}
+    />
+  ) : undefined;
   usePanelSearch({
     containerRef: panelRef,
     isOpen: search.isOpen,
@@ -1652,6 +1675,8 @@ function SessionChatPanel({
                     launchErrorOccurredAt={
                       launchErrorOwned ? taskLaunchError?.occurred_at : undefined
                     }
+                    header={leadHeader}
+                    hiddenItemKey={foldedFirstMessage?.id ?? null}
                     stickyPromptBar={
                       showAnchoredBar && canMountBar && lastPromptMessage ? (
                         <AnchoredLastPromptBar

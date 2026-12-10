@@ -218,5 +218,20 @@
   "unknownError": "Ũńķńōŵń ēŕŕōŕ",
   "unpinQueuedMessages": "Ũńƥĩń ḿēśśàĝē qũēũē",
   "useWorkspaceDefault": "Ũśē ŵōŕķśƥàćē ďēƒàũĺţ...",
-  "useWorkspaceDefaultOption": "Ũśē ŵōŕķśƥàćē ďēƒàũĺţ"
+  "useWorkspaceDefaultOption": "Ũśē ŵōŕķśƥàćē ďēƒàũĺţ",
+  "leadChatBy": "Ɓŷ",
+  "leadChatByYou": "Ŷōũ",
+  "leadChatParentFallback": "Ĺēàď",
+  "leadChatStep": "Śţēƥ",
+  "leadChatAgent": "Àĝēńţ",
+  "leadChatCards": "Ćàŕďś",
+  "leadChatBlocks": "Ɓĺōćķś",
+  "leadChatMode": "Ḿōďē",
+  "leadChatAutopilot": "Àũţōƥĩĺōţ",
+  "leadChatGoal": "Ĝōàĺ",
+  "leadChatNoGoal": "Ńō ĝōàĺ ŵŕĩţţēń ŷēţ.",
+  "leadChatLeadInstructions": "Ĺēàď ĩńśţŕũćţĩōńś",
+  "leadChatCardInstructions": "Ćàŕď ĩńśţŕũćţĩōńś",
+  "leadChatTabsLabel": "Ţàśķ vĩēŵś",
+  "leadChatTabActivity": "Àćţĩvĩţŷ"
 }

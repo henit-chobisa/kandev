@@ -99,6 +99,12 @@ export type MessageListProps = {
   launchErrorStamp?: string;
   /** Timestamp used to identify unstamped synthetic rows from the active failure. */
   launchErrorOccurredAt?: string;
+  /** Rendered at the top of the scroll content, above every row; it scrolls
+   * away with the messages (the lead/autopilot issue header). */
+  header?: ReactNode;
+  /** Render key of a row that stays in the DOM as a scroll anchor but shows
+   * nothing (the first prompt a header has folded away). */
+  hiddenItemKey?: string | null;
 };
 
 /** Imperative handle exposed by `MessageList`, letting the chat panel scroll

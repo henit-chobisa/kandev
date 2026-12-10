@@ -218,5 +218,20 @@
   "unknownError": "未知错误",
   "unpinQueuedMessages": "取消固定消息队列",
   "useWorkspaceDefault": "使用工作区默认值…",
-  "useWorkspaceDefaultOption": "使用工作区默认值"
+  "useWorkspaceDefaultOption": "使用工作区默认值",
+  "leadChatBy": "创建者",
+  "leadChatByYou": "你",
+  "leadChatParentFallback": "负责人",
+  "leadChatStep": "步骤",
+  "leadChatAgent": "智能体",
+  "leadChatCards": "卡片",
+  "leadChatBlocks": "阻塞",
+  "leadChatMode": "模式",
+  "leadChatAutopilot": "自动驾驶",
+  "leadChatGoal": "目标",
+  "leadChatNoGoal": "尚未填写目标。",
+  "leadChatLeadInstructions": "负责人指令",
+  "leadChatCardInstructions": "卡片指令",
+  "leadChatTabsLabel": "任务视图",
+  "leadChatTabActivity": "动态"
 }

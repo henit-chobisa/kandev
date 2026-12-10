@@ -218,5 +218,20 @@
   "unknownError": "알 수 없는 오류",
   "unpinQueuedMessages": "메시지 대기열 고정 해제",
   "useWorkspaceDefault": "워크스페이스 기본값 사용...",
-  "useWorkspaceDefaultOption": "워크스페이스 기본값 사용"
+  "useWorkspaceDefaultOption": "워크스페이스 기본값 사용",
+  "leadChatBy": "작성자",
+  "leadChatByYou": "나",
+  "leadChatParentFallback": "리드",
+  "leadChatStep": "단계",
+  "leadChatAgent": "에이전트",
+  "leadChatCards": "카드",
+  "leadChatBlocks": "차단 대상",
+  "leadChatMode": "모드",
+  "leadChatAutopilot": "오토파일럿",
+  "leadChatGoal": "목표",
+  "leadChatNoGoal": "아직 작성된 목표가 없습니다.",
+  "leadChatLeadInstructions": "리드 지침",
+  "leadChatCardInstructions": "카드 지침",
+  "leadChatTabsLabel": "작업 보기",
+  "leadChatTabActivity": "활동"
 }
