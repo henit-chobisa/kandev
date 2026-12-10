@@ -634,7 +634,7 @@ function SubtaskToggle({
         onToggle();
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="self-center flex items-center gap-0.5 shrink-0 cursor-pointer text-[11px] text-muted-foreground/60 hover:text-foreground"
+      className="relative z-20 self-center flex items-center gap-0.5 shrink-0 cursor-pointer text-[11px] text-muted-foreground/60 hover:text-foreground"
     >
       <IconChevronDown className={cn("h-3 w-3 transition-transform", collapsed && "-rotate-90")} />
       <span>{count}</span>
