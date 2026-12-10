@@ -3142,9 +3142,10 @@ func (h *Handlers) handleMessageTask(ctx context.Context, msg *ws.Message) (*ws.
 	if req.SessionID != "" && req.SessionID == req.SenderSessionID {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeValidation, "session cannot send a message to itself", nil)
 	}
-	if req.DeliveryMode != "" && req.DeliveryMode != deliveryModeQueued && req.DeliveryMode != deliveryModeInterrupt {
+	if req.DeliveryMode != "" && req.DeliveryMode != deliveryModeQueued && req.DeliveryMode != deliveryModeInterrupt &&
+		req.DeliveryMode != deliveryModeSteer {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeValidation,
-			fmt.Sprintf("delivery_mode must be %q or %q", deliveryModeQueued, deliveryModeInterrupt), nil)
+			fmt.Sprintf("delivery_mode must be %q, %q or %q", deliveryModeQueued, deliveryModeInterrupt, deliveryModeSteer), nil)
 	}
 
 	// Sender lookup is global, not workspace-scoped: cross-workspace agent
@@ -3227,9 +3228,12 @@ func (h *Handlers) handleMessageTask(ctx context.Context, msg *ws.Message) (*ws.
 	// a parent sender.
 	isParentToChild := targetTask.ParentID != "" && targetTask.ParentID == senderTask.ID
 	wantsInterrupt := req.DeliveryMode == deliveryModeInterrupt
-	if wantsInterrupt && !isParentToChild {
+	// A steer reaches into the child's running turn, so it carries the same
+	// direct-parent authority as an interrupt.
+	wantsSteer := req.DeliveryMode == deliveryModeSteer
+	if (wantsInterrupt || wantsSteer) && !isParentToChild {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeForbidden,
-			`delivery_mode="interrupt" is only allowed when the sender is the target task's direct parent`, nil)
+			fmt.Sprintf("delivery_mode=%q is only allowed when the sender is the target task's direct parent", req.DeliveryMode), nil)
 	}
 	claim, operationErr := h.claimSendOperation(ctx, msg, operationRequest)
 	if operationErr != nil {
@@ -3268,7 +3272,18 @@ func (h *Handlers) handleMessageTask(ctx context.Context, msg *ws.Message) (*ws.
 	// pinnedTarget, not `req.SessionID != ""`: a fallback chosen because the
 	// primary is terminal is pinned too, or the idle dispatch path re-resolves
 	// it straight back to that terminal primary.
-	result, err := h.dispatchTaskMessage(dispatchCtx, req.TaskID, session, wrappedPrompt, senderMeta, wantsInterrupt, pinnedTarget)
+	var (
+		result  taskMessageDispatchResult
+		steered bool
+	)
+	if wantsSteer {
+		result, steered, err = h.steerTaskMessage(dispatchCtx, req.TaskID, session, wrappedPrompt, senderMeta)
+	}
+	if !steered && err == nil {
+		// A steer that was not admissible falls back to ordinary queued
+		// delivery: never an interrupt, never a drop.
+		result, err = h.dispatchTaskMessage(dispatchCtx, req.TaskID, session, wrappedPrompt, senderMeta, wantsInterrupt, pinnedTarget)
+	}
 	if err != nil {
 		if parentReply != nil {
 			if restoreErr := h.restoreParentQuestionPending(ctx, parentReply.message); restoreErr != nil {
@@ -3608,7 +3623,70 @@ const taskMessageStatusQueued = "queued"
 const (
 	deliveryModeQueued    = "queued"
 	deliveryModeInterrupt = "interrupt"
+	deliveryModeSteer     = "steer"
 )
+
+// taskMessageStatusSteered is the dispatch-result status when a direct
+// parent's delivery_mode="steer" message went into the child's running turn.
+const taskMessageStatusSteered = "steered"
+
+// taskMessageSteerer is the operator's mid-turn steer path, implemented by
+// *orchestrator.Service (the production sessionLauncher). It is optional so
+// launchers without steering keep ordinary queued delivery.
+type taskMessageSteerer interface {
+	SteerEligible(sessionID string, state models.TaskSessionState) bool
+	SteerRecordedMessage(ctx context.Context, taskID, sessionID, prompt, model string, planMode bool, attachments []v1.MessageAttachment) (*orchestrator.PromptResult, error)
+}
+
+var _ taskMessageSteerer = (*orchestrator.Service)(nil)
+
+// steerTaskMessage hands a direct parent's message to the same steer path the
+// operator's send takes (record the row, then SteerRecordedMessage), so a lead
+// can correct a child inside one long turn. That path owns the admission rules
+// (flag, capability, generating, empty queue, one steer in flight) and the
+// handoff. handled=false means nothing was sent and no row is left behind: the
+// caller delivers the message the ordinary queued way.
+func (h *Handlers) steerTaskMessage(
+	ctx context.Context,
+	taskID string,
+	session *models.TaskSession,
+	prompt string,
+	metadata map[string]interface{},
+) (taskMessageDispatchResult, bool, error) {
+	steerer, ok := h.sessionLauncher.(taskMessageSteerer)
+	if !ok || !steerer.SteerEligible(session.ID, session.State) {
+		return taskMessageDispatchResult{}, false, nil
+	}
+	// A steer never overtakes a queued message. The orchestrator would queue it
+	// too, but the ordinary queue keeps the entry attributed to the agent.
+	if queue := h.sessionLauncher.GetMessageQueue(); queue != nil {
+		if status := queue.GetStatus(ctx, session.ID); status != nil && status.Count > 0 {
+			return taskMessageDispatchResult{}, false, nil
+		}
+	}
+	// Record first, as message.add does for the operator, so the row carries
+	// the sender metadata. Without a row the steer would land unrecorded.
+	recorded := h.recordUserMessage(ctx, taskID, session.ID, prompt, metadata)
+	if recorded == nil {
+		return taskMessageDispatchResult{}, false, nil
+	}
+	steer, err := steerer.SteerRecordedMessage(ctx, taskID, session.ID, prompt, "", false, nil)
+	if errors.Is(err, orchestrator.ErrSteerNotEligible) {
+		// Refused before any dispatch, so nothing was sent: queue it instead.
+		h.deleteRecordedUserMessageWithoutTurnRollback(ctx, recorded)
+		return taskMessageDispatchResult{}, false, nil
+	}
+	if err != nil {
+		// The steer may already be in flight (see forwardMessageAsSteer), so a
+		// queued copy could deliver it twice. Surface the error instead.
+		return taskMessageDispatchResult{}, true, fmt.Errorf("steer dispatch failed; the message may already have been delivered: %w", err)
+	}
+	status := taskMessageStatusSteered
+	if steer != nil && steer.StopReason == orchestrator.SteerQueuedStopReason {
+		status = taskMessageStatusQueued
+	}
+	return taskMessageDispatchResult{status: status, sessionID: session.ID, messageID: messageIDOf(recorded)}, true, nil
+}
 
 // queuedEntryID is set only by queueTaskMessage (the message queue's
 // returned entry id) so queueThenInterruptTaskMessage can target that exact

@@ -1114,6 +1114,92 @@ func TestHandleMessageTask_InvalidDeliveryMode_Rejected(t *testing.T) {
 	assertWSError(t, resp, ws.ErrorCodeValidation)
 }
 
+// steerableOrchestrator adds the operator steer path to fakeOrchestrator.
+// steerEnabled stands for the whole eligibility check (flag, capability,
+// generating RUNNING session).
+type steerableOrchestrator struct {
+	*fakeOrchestrator
+	steerEnabled bool
+	steerCalls   []string
+}
+
+func (f *steerableOrchestrator) SteerEligible(_ string, state models.TaskSessionState) bool {
+	return f.steerEnabled && state == models.TaskSessionStateRunning
+}
+
+func (f *steerableOrchestrator) SteerRecordedMessage(_ context.Context, _, _, prompt, _ string, _ bool, _ []v1.MessageAttachment) (*orchestrator.PromptResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.steerEnabled {
+		return nil, orchestrator.ErrSteerNotEligible
+	}
+	f.steerCalls = append(f.steerCalls, prompt)
+	return &orchestrator.PromptResult{}, nil
+}
+
+// TestHandleMessageTask_SteerDeliveryMode pins delivery_mode="steer": only a
+// direct parent may ask, and a steer that is not admissible is queued, never
+// interrupted or dropped.
+func TestHandleMessageTask_SteerDeliveryMode(t *testing.T) {
+	cases := []struct {
+		name          string
+		nonParent     bool
+		steerEnabled  bool
+		queuedBefore  bool
+		wantForbidden bool
+		wantStatus    string
+		wantSteers    int
+		wantQueued    int
+	}{
+		{name: "direct parent on steer-capable generating session steers", steerEnabled: true, wantStatus: "steered", wantSteers: 1},
+		{name: "queued message present queues behind it", steerEnabled: true, queuedBefore: true, wantStatus: "queued", wantQueued: 2},
+		{name: "non-parent is rejected like interrupt", nonParent: true, steerEnabled: true, wantForbidden: true},
+		{name: "steering flag off queues", steerEnabled: false, wantStatus: "queued", wantQueued: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo := newTestTaskService(t)
+			var sender, target *models.Task
+			var sess *models.TaskSession
+			if tc.nonParent {
+				sender, target, sess = seedTaskWithSession(t, svc, repo, models.TaskSessionStateRunning)
+			} else {
+				sender, target, sess = seedChildTaskWithSession(t, svc, repo, models.TaskSessionStateRunning)
+			}
+			h, orch := newMessageTaskHandler(t, svc, repo)
+			steerer := &steerableOrchestrator{fakeOrchestrator: orch, steerEnabled: tc.steerEnabled}
+			h.sessionLauncher = steerer
+
+			if tc.queuedBefore {
+				first := makeWSMessage(t, ws.ActionMCPMessageTask, senderPayloadWithMode(target.ID, "earlier", sender.ID, "queued"))
+				resp, err := h.handleMessageTask(context.Background(), first)
+				require.NoError(t, err)
+				require.Equal(t, ws.MessageTypeResponse, resp.Type)
+			}
+
+			msg := makeWSMessage(t, ws.ActionMCPMessageTask, senderPayloadWithMode(target.ID, "change course", sender.ID, "steer"))
+			resp, err := h.handleMessageTask(context.Background(), msg)
+			require.NoError(t, err)
+			if tc.wantForbidden {
+				assertWSError(t, resp, ws.ErrorCodeForbidden)
+			} else {
+				require.Equal(t, ws.MessageTypeResponse, resp.Type)
+				var payload map[string]interface{}
+				require.NoError(t, json.Unmarshal(resp.Payload, &payload))
+				assert.Equal(t, tc.wantStatus, payload["status"])
+			}
+
+			assert.Len(t, steerer.steerCalls, tc.wantSteers)
+			for _, prompt := range steerer.steerCalls {
+				assert.Contains(t, prompt, "change course")
+			}
+			status := orch.queue.GetStatus(context.Background(), sess.ID)
+			assert.Equal(t, tc.wantQueued, status.Count)
+			assert.Empty(t, orch.interruptCalls, "a steer must never fall back to an interrupt")
+		})
+	}
+}
+
 func TestHandleMessageTask_AppendsPromptReferenceExpansions(t *testing.T) {
 	svc, repo := newTestTaskService(t)
 	sender, target, sess := seedTaskWithSession(t, svc, repo, models.TaskSessionStateRunning)

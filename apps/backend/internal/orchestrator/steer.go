@@ -22,6 +22,11 @@ var ErrSteerNotEligible = errors.New("session is not eligible for mid-turn steer
 // pending work rather than dispatched immediately. Callers treat it as success.
 const steerQueuedStopReason = "steer_queued"
 
+// SteerQueuedStopReason exports steerQueuedStopReason so an agent-sent steer
+// (message_task_kandev) can report "queued" rather than "steered" when the
+// admission rules queued it behind pending work.
+const SteerQueuedStopReason = steerQueuedStopReason
+
 // SteerEligible reports whether a prompt to sessionID right now would be
 // delivered as a mid-turn steer rather than queued. It is a pure read used by
 // the composer contract and by the message handler before it decides to steer.
