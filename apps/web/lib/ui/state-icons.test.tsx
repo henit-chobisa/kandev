@@ -3,6 +3,7 @@ import { isValidElement, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { TooltipProvider } from "@kandev/ui/tooltip";
 import { RunningIcon } from "@/components/running-icon";
+import { RingDoneIcon } from "@/lib/ui/ring-status-icons";
 import {
   IconCheck,
   IconCircleCheck,
@@ -197,7 +198,7 @@ describe("getTaskStateIcon — waiting-for-input variants", () => {
 describe("getTaskStateIcon — task-level activity tri-state", () => {
   //  (a) generating → the shared running icon, blue
   //  (b) background → the shared running icon, violet; NEVER the done check
-  //  (c) done       → the coarse check (IconCheck)
+  //  (c) done       → the coarse done ring (RingDoneIcon)
   it("(a) generating shows the running spinner even when the coarse state is done", () => {
     // Most-active-wins: a generating session outranks a finished primary that
     // would otherwise render the done check.
@@ -210,14 +211,14 @@ describe("getTaskStateIcon — task-level activity tri-state", () => {
     const bg = getTaskStateIcon("COMPLETED", undefined, { foregroundActivity: "background" });
     expect(iconType(bg)).toBe(RunningIcon);
     expect(iconClassName(bg)).toContain("text-violet-500");
-    expect(iconType(bg)).not.toBe(IconCheck);
+    expect(iconType(bg)).not.toBe(RingDoneIcon);
   });
 
   it("(c) falls through to the coarse task state when no session is active", () => {
     expect(iconType(getTaskStateIcon("COMPLETED", undefined, { foregroundActivity: null }))).toBe(
-      IconCheck,
+      RingDoneIcon,
     );
-    expect(iconType(getTaskStateIcon("COMPLETED", undefined))).toBe(IconCheck);
+    expect(iconType(getTaskStateIcon("COMPLETED", undefined))).toBe(RingDoneIcon);
   });
 
   it("safe fallback: an in-progress task with a MISSING aggregate reads not-done, never a check", () => {
@@ -230,9 +231,9 @@ describe("getTaskStateIcon — task-level activity tri-state", () => {
     const missingUndefined = getTaskStateIcon("IN_PROGRESS", undefined);
     const missingNull = getTaskStateIcon("IN_PROGRESS", undefined, { foregroundActivity: null });
     expect(iconType(missingUndefined)).toBe(RunningIcon);
-    expect(iconType(missingUndefined)).not.toBe(IconCheck);
+    expect(iconType(missingUndefined)).not.toBe(RingDoneIcon);
     expect(iconType(missingNull)).toBe(RunningIcon);
-    expect(iconType(missingNull)).not.toBe(IconCheck);
+    expect(iconType(missingNull)).not.toBe(RingDoneIcon);
   });
 
   it("draws generating and background with the shared running icon, apart from done by SHAPE", () => {
@@ -270,7 +271,7 @@ describe("getTaskStateIcon — task-level activity tri-state", () => {
 });
 
 describe("getTaskStateIcon — status markers", () => {
-  it("renders the accessible warning triangle with the tooltip label", () => {
+  it("renders the accessible attention ring with the tooltip label", () => {
     const { container } = render(
       <TooltipProvider>
         {getTaskStateIcon("REVIEW", undefined, { interrupted: true })}
@@ -278,9 +279,9 @@ describe("getTaskStateIcon — status markers", () => {
     );
     const icon = container.querySelector('[data-testid="task-state-interrupted"]');
     expect(icon).not.toBeNull();
-    expect(icon?.className).toContain("tabler-icon-alert-triangle");
-    expect(icon?.className).not.toContain("tabler-icon-alert-circle");
-    expect(icon?.className).toContain("text-yellow-500");
+    expect(icon?.tagName.toLowerCase()).toBe("svg");
+    expect(icon?.querySelectorAll("circle").length).toBe(2);
+    expect(icon?.getAttribute("class")).toContain("text-[#d9822b]");
     expect(container.querySelector('[aria-label="Interrupted by restart"]')).not.toBeNull();
     // The icon itself is decorative; the label lives on the trigger.
     expect(icon?.getAttribute("aria-hidden")).toBe("true");
@@ -288,7 +289,7 @@ describe("getTaskStateIcon — status markers", () => {
 
   it("keeps terminal state icons over a lingering interrupted marker", () => {
     expect(iconType(getTaskStateIcon("COMPLETED", undefined, { interrupted: true }))).toBe(
-      IconCheck,
+      RingDoneIcon,
     );
     expect(iconType(getTaskStateIcon("FAILED", undefined, { interrupted: true }))).toBe(IconX);
     expect(iconType(getTaskStateIcon("CANCELLED", undefined, { interrupted: true }))).toBe(IconX);
@@ -339,7 +340,7 @@ describe("getTaskStateIcon — status markers", () => {
 
   it("keeps terminal state icons over a lingering auto-start-failed marker", () => {
     expect(iconType(getTaskStateIcon("COMPLETED", undefined, { autoStartFailed: true }))).toBe(
-      IconCheck,
+      RingDoneIcon,
     );
     expect(iconType(getTaskStateIcon("FAILED", undefined, { autoStartFailed: true }))).toBe(IconX);
     expect(iconType(getTaskStateIcon("CANCELLED", undefined, { autoStartFailed: true }))).toBe(

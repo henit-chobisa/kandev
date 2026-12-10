@@ -24,6 +24,12 @@ import type {
 import { RunningIcon } from "@/components/running-icon";
 import { cn } from "@/lib/utils";
 import {
+  RING_ATTENTION_CLASS,
+  RING_DONE_CLASS,
+  RingAttentionIcon,
+  RingDoneIcon,
+} from "@/lib/ui/ring-status-icons";
+import {
   WaitingReasonTaskIcon,
   waitReasonClass,
   waitReasonGlyph,
@@ -58,7 +64,7 @@ const TASK_STATE_ICONS: Record<TaskState, IconConfig> = {
   REVIEW: { Icon: IconCheck, className: STYLE_WARNING },
   BLOCKED: { Icon: IconAlertCircle, className: STYLE_WARNING },
   WAITING_FOR_INPUT: { Icon: IconMessageQuestion, className: STYLE_WARNING },
-  COMPLETED: { Icon: IconCheck, className: "text-green-500" },
+  COMPLETED: { Icon: RingDoneIcon, className: RING_DONE_CLASS },
   FAILED: { Icon: IconX, className: STYLE_ERROR },
   CANCELLED: { Icon: IconX, className: STYLE_ERROR },
   TODO: { Icon: IconAlertCircle, className: STYLE_MUTED },
@@ -124,11 +130,11 @@ const PENDING_PERMISSION_ICON: IconConfig = {
 };
 
 // The task-level interrupted affordance: the session was mid-turn when the
-// backend died and the task has not been resumed. Use the shared warning
-// triangle styling so this durable marker reads as attention-needed state.
+// backend died and the task has not been resumed. The attention ring, so this
+// durable marker reads as attention-needed state.
 const TASK_INTERRUPTED_ICON: IconConfig = {
-  Icon: IconAlertTriangle,
-  className: STYLE_WARNING,
+  Icon: RingAttentionIcon,
+  className: RING_ATTENTION_CLASS,
 };
 
 // The task-level auto-start-failed affordance: a workflow step's
@@ -235,10 +241,10 @@ export function InterruptedTaskIcon({ className }: { className?: string }) {
           tabIndex={0}
           className="flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500 focus-visible:ring-offset-1"
         >
-          <IconAlertTriangle
+          <RingAttentionIcon
             aria-hidden="true"
             data-testid="task-state-interrupted"
-            className={cn(STYLE_WARNING, className)}
+            className={cn(className, RING_ATTENTION_CLASS)}
           />
         </span>
       </TooltipTrigger>

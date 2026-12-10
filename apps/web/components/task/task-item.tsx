@@ -261,6 +261,7 @@ type TaskItemContentProps = {
   diffStats?: DiffStats;
   menuOpen: boolean;
   stepTrackSteps?: StepTrackStep[];
+  stepTrackLive?: boolean;
 };
 
 function TaskItemContent({
@@ -291,6 +292,7 @@ function TaskItemContent({
   diffStats,
   menuOpen,
   stepTrackSteps,
+  stepTrackLive,
 }: TaskItemContentProps) {
   const { t } = useTranslation();
   return (
@@ -368,6 +370,7 @@ function TaskItemContent({
           steps={stepTrackSteps}
           currentStepId={workflowStepId}
           primarySessionId={primarySessionId}
+          live={stepTrackLive}
         />
       )}
     </div>
@@ -417,13 +420,16 @@ function diffStatsInMeta(resolvedTaskRow: ResolvedTaskRowPresentation): boolean 
   return resolvedTaskRow.detailsEnabled && resolvedTaskRow.trailing === "git_changes";
 }
 
-/** The step track shows only while the task's agent session is active. */
+const FINISHED_TASK_STATES = new Set<TaskItemProps["state"]>(["COMPLETED", "CANCELLED"]);
+
+/** The step track shows on every task still moving through its workflow. */
 function activeStepTrackSteps(
-  sessionState: TaskItemProps["sessionState"],
   state: TaskItemProps["state"],
+  isOnLastWorkflowStep: boolean,
   workflowSteps: StepTrackStep[] | undefined,
 ): StepTrackStep[] | undefined {
-  return classifyTask(sessionState, state) === "in_progress" ? workflowSteps : undefined;
+  if (isOnLastWorkflowStep || FINISHED_TASK_STATES.has(state)) return undefined;
+  return workflowSteps;
 }
 
 // eslint-disable-next-line max-lines-per-function
@@ -489,7 +495,8 @@ export const TaskItem = memo(function TaskItem({
   const taskColor = useTaskColor(taskId);
   const manualColor = manualTaskColorPresentation(taskColor);
   const indent = computeRowIndent(resolveRowDepth(depth, isSubTask));
-  const stepTrackSteps = activeStepTrackSteps(sessionState, state, workflowSteps);
+  const stepTrackSteps = activeStepTrackSteps(state, isOnLastWorkflowStep, workflowSteps);
+  const stepTrackLive = classifyTask(sessionState, state) === "in_progress";
 
   return (
     <div
@@ -561,6 +568,7 @@ export const TaskItem = memo(function TaskItem({
         diffStats={diffStats}
         menuOpen={effectiveMenuOpen}
         stepTrackSteps={stepTrackSteps}
+        stepTrackLive={stepTrackLive}
       />
       <TaskItemActions
         archiveConfirmation={archiveConfirmation}

@@ -45,11 +45,23 @@ describe("TaskItem card row, meta diff stats and step track", () => {
   });
 
   it.each([
-    ["IN_PROGRESS", "RUNNING", true],
-    ["REVIEW", "WAITING_FOR_INPUT", false],
-    ["COMPLETED", "COMPLETED", false],
-  ] as const)("state %s / session %s shows the step track: %s", (state, sessionState, shown) => {
-    renderTaskItem({ state, sessionState, workflowStepId: "build", workflowSteps: STEPS });
-    expect(screen.queryByTestId("sidebar-task-step-track") !== null).toBe(shown);
-  });
+    ["IN_PROGRESS", "RUNNING", false, true, true],
+    ["REVIEW", "WAITING_FOR_INPUT", false, true, false],
+    ["REVIEW", "WAITING_FOR_INPUT", true, false, false],
+    ["COMPLETED", "COMPLETED", false, false, false],
+    ["CANCELLED", "CANCELLED", false, false, false],
+  ] as const)(
+    "state %s / session %s / last step %s shows the step track: %s, pulsing: %s",
+    (state, sessionState, isOnLastWorkflowStep, shown, pulsing) => {
+      renderTaskItem({
+        state,
+        sessionState,
+        isOnLastWorkflowStep,
+        workflowStepId: "build",
+        workflowSteps: STEPS,
+      });
+      expect(screen.queryByTestId("sidebar-task-step-track") !== null).toBe(shown);
+      expect(document.querySelector(".step-track-current") !== null).toBe(pulsing);
+    },
+  );
 });

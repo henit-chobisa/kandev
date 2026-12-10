@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import {
-  IconCircleCheck,
-  IconCircleDashed,
-  IconMessageQuestion,
-  IconProgressCheck,
-  IconShieldQuestion,
-} from "@tabler/icons-react";
+import { IconCircleDashed, IconMessageQuestion, IconShieldQuestion } from "@tabler/icons-react";
 import { RunningIcon } from "@/components/running-icon";
+import {
+  RING_DONE_CLASS,
+  RING_HALF_CLASS,
+  RingDoneIcon,
+  RingHalfIcon,
+} from "@/lib/ui/ring-status-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import type { ForegroundActivity, TaskSessionState, TaskState } from "@/lib/types/http";
@@ -119,19 +119,19 @@ function TaskReviewIcon({
 }: Pick<TaskStateIconProps, "isOnLastWorkflowStep" | "accessibleLabel">) {
   if (isOnLastWorkflowStep) {
     return withAccessibleLabel(
-      <IconCircleCheck
+      <RingDoneIcon
         aria-hidden="true"
         data-testid="task-state-workflow-complete"
-        className="mt-[1px] h-3.5 w-3.5 shrink-0 text-green-500"
+        className={`mt-[1px] h-3.5 w-3.5 shrink-0 ${RING_DONE_CLASS}`}
       />,
       accessibleLabel,
     );
   }
   return withAccessibleLabel(
-    <IconProgressCheck
+    <RingHalfIcon
       aria-hidden="true"
       data-testid="task-state-turn-finished"
-      className="mt-[1px] h-3.5 w-3.5 shrink-0 text-green-500"
+      className={`mt-[1px] h-3.5 w-3.5 shrink-0 ${RING_HALF_CLASS}`}
     />,
     accessibleLabel,
   );
@@ -139,10 +139,10 @@ function TaskReviewIcon({
 
 function TaskReadyIcon({ accessibleLabel }: Pick<TaskStateIconProps, "accessibleLabel">) {
   return withAccessibleLabel(
-    <IconCircleCheck
+    <RingDoneIcon
       aria-hidden="true"
       data-testid="task-state-ready"
-      className="mt-[1px] h-3.5 w-3.5 shrink-0 text-green-500"
+      className={`mt-[1px] h-3.5 w-3.5 shrink-0 ${RING_DONE_CLASS}`}
     />,
     accessibleLabel,
   );

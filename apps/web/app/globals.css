@@ -2643,33 +2643,40 @@ html.dark:not(#home-board)
 /* ===== Sidebar task rows (the approved D3 design). Same id lift as the Home board: a theme
    plugin's !important rules for the old flat rows never outrank these. ===== */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] {
-  margin: 1px 8px !important;
+  margin: 2px 8px !important;
   width: calc(100% - 16px) !important;
-  border-radius: 8px !important;
-  padding-top: 8px !important;
-  padding-right: 10px !important;
-  padding-bottom: 8px !important;
-  gap: 9px !important;
+  border-radius: 10px !important;
+  padding-top: 11px !important;
+  padding-right: 12px !important;
+  padding-bottom: 11px !important;
+  gap: 10px !important;
 }
 /* Nested rows keep their inline indent. */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"]:not([style*="padding-left"]) {
-  padding-left: 10px !important;
+  padding-left: 12px !important;
 }
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   background: #fff !important;
-  border-color: #dcd9d3 !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  border-color: #d9d7d2 !important;
+  box-shadow: 0 1px 2px rgba(40, 35, 25, 0.06) !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-item-title"] {
-  font-size: 13px !important;
-  font-weight: 400 !important;
+  font-size: 14px !important;
+  font-weight: 450 !important;
+  letter-spacing: -0.005em;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
-  font-size: 11.5px !important;
+  font-size: 12.5px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] {
+  margin-top: 4px;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-label"] {
+  font-size: 12px !important;
 }
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span:not(.sidebar-pr-pill) {
-  color: #6f6c64 !important;
+  color: #5f5a55 !important;
 }
 html:not(#sidebar-rows):not(.dark)
   [data-testid="sidebar-task-meta"]
@@ -2715,4 +2722,17 @@ html.dark .sidebar-pr-pill:has(.text-red-500) {
 html.dark .sidebar-pr-pill:has(.text-purple-500) {
   color: #c7aef2;
   background: rgba(122, 79, 194, 0.25);
+}
+
+/* ===== One typeface: Inter, bundled in /fonts/inter. The id lift outranks a theme plugin's
+   --font-sans (koala sets Geist). ===== */
+html:root:not(#app-font) {
+  --font-sans:
+    "Inter", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+html:root:not(#app-font) body {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
 }
