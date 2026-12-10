@@ -1345,7 +1345,9 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   padding: 0.25rem 0.5rem;
   font-size: 13px;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: "anywhere" lets column sizing break between any two letters,
+     so short columns collapsed to one letter wide ("St/at/e"). */
+  overflow-wrap: break-word;
   white-space: normal;
 }
 
@@ -1362,7 +1364,7 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 
 .markdown-body td:not(:first-child) code {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .markdown-body thead {
