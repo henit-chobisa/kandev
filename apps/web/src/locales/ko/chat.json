@@ -271,5 +271,10 @@
   "leadChatWorked_other": "{{duration}} 작업 · {{count}}단계",
   "leadChatSteps_one": "{{count}}단계",
   "leadChatSteps_other": "{{count}}단계",
-  "leadChatDoneItem": "완료: {{item}}"
+  "leadChatDoneItem": "완료: {{item}}",
+  "leadChatShowMore": "더 보기",
+  "leadChatShowLess": "접기",
+  "leadChatGoalButton": "목표",
+  "leadChatBackToTop": "맨 위로",
+  "leadChatRunningCommand": "{{command}} 실행 중"
 }

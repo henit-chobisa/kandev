@@ -18,19 +18,22 @@ import {
   type LeadNote,
 } from "./lead-chat-context";
 import {
-  LeadComposerHint,
   LeadLiveLine,
   LeadQuickReplies,
   type LeadLiveState,
 } from "./lead-chat-parts";
 import type { LeadChatInfo } from "./use-lead-chat";
 
-/** The composer column; the transcript uses the same one (message-list-native). */
-const LEAD_COMPOSER_COLUMN = "mx-auto box-border w-full max-w-[816px] px-7 pb-4 pt-2";
+/**
+ * The composer column; the transcript uses the same one (message-list-native).
+ * The transcript's scroll box keeps an 8px scrollbar gutter on each edge, so
+ * this box is 16px wider and 8px more padded: both contents are 760px wide,
+ * or the same narrower width in a narrow panel.
+ */
+const LEAD_COMPOSER_COLUMN = "mx-auto box-border w-full max-w-[832px] px-9 pb-4 pt-2";
 
 type LeadFooter = {
   aboveComposer: ReactNode;
-  belowComposer: ReactNode;
   placeholder: string;
   surfaceClassName: string;
 };
@@ -151,7 +154,6 @@ export function useLeadChatPanel({
             <LeadLiveLine state={live} />
           </>
         ),
-        belowComposer: <LeadComposerHint />,
         placeholder:
           kind === "lead" ? t("chat:leadChatPlaceholderLead") : t("chat:leadChatPlaceholderCard"),
         surfaceClassName: LEAD_COMPOSER_COLUMN,

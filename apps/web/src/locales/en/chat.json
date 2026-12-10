@@ -271,5 +271,10 @@
   "leadChatWorked_other": "Worked {{duration}} · {{count}} steps",
   "leadChatSteps_one": "{{count}} step",
   "leadChatSteps_other": "{{count}} steps",
-  "leadChatDoneItem": "Done: {{item}}"
+  "leadChatDoneItem": "Done: {{item}}",
+  "leadChatShowMore": "Show more",
+  "leadChatShowLess": "Show less",
+  "leadChatGoalButton": "Goal",
+  "leadChatBackToTop": "Back to the top",
+  "leadChatRunningCommand": "Running {{command}}"
 }

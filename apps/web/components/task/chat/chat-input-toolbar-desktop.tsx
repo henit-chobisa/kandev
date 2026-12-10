@@ -18,6 +18,8 @@ import { ContextPopover } from "./context-popover";
 import { AttachFilesButton, PlanToggleButton, SubmitButton } from "./chat-input-toolbar-primitives";
 import { McpIndicator } from "./mcp-explorer/mcp-indicator";
 import { type ChatInputToolbarProps } from "./chat-input-toolbar";
+import { useLeadChat } from "./lead-chat/lead-chat-context";
+import { LeadComposerHint } from "./lead-chat/lead-chat-parts";
 import type { ContextFile } from "@/lib/state/context-files-store";
 import type { SHORTCUTS } from "@/lib/keyboard/constants";
 import { useTranslation } from "react-i18next";
@@ -199,6 +201,7 @@ function DesktopRightSection(props: {
 
 export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
   const { t } = useTranslation();
+  const lead = useLeadChat();
   const toolbarRef = useRef<HTMLDivElement>(null);
   const isCollapsed = useToolbarCollapsed(toolbarRef);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -265,7 +268,7 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
         )}
       </div>
 
-      <div className="flex-1" />
+      <div className="min-w-0 flex-1">{lead && <LeadComposerHint />}</div>
 
       <DesktopRightSection
         showCollapsed={showCollapsed}

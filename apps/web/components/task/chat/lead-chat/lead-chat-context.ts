@@ -135,29 +135,80 @@ export function dayKey(time: number): string {
 }
 
 const TOOL_TYPES = new Set(["tool_call", "tool_edit", "tool_read", "tool_execute", "tool_search"]);
-const DONE_STATUSES = new Set(["complete", "error", "cancelled"]);
-const LIVE_LABEL_MAX = 60;
+const DONE_STATUSES = new Set(["complete", "completed", "error", "failed", "cancelled"]);
+const LIVE_LABEL_MAX = 48;
+/** Words that only wrap the real command ("heavy pytest" runs pytest). */
+const COMMAND_WRAPPERS = new Set(["sudo", "env", "time", "timeout", "nice", "heavy", "rtk", "exec", "npx"]);
+/** Shell keywords a loop or test starts with; the program comes after them. */
+const SHELL_KEYWORDS = new Set(["for", "while", "until", "if", "then", "else", "do", "done", "fi"]);
 
 /**
- * What a running agent is doing: the newest unfinished tool call's short
- * label (null when none is running) and when the current turn started.
+ * The program a shell command runs, for the live line: the first word after
+ * any `cd …` and `&&`, past wrappers and VAR=value pairs, without its path.
+ * "cd apps/web && heavy pnpm test" gives "pnpm".
+ */
+export function shellProgram(command: string): string | null {
+  const segments = command.split(/&&|\|\||;|\n/);
+  for (const segment of segments) {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0 || words[0] === "cd") continue;
+    if (SHELL_KEYWORDS.has(words[0]) && words[0] !== "do" && words[0] !== "then") continue;
+    for (const raw of words) {
+      // NAME=$(cmd …) runs cmd; any other NAME=value only sets a variable.
+      const word = raw.replace(/^[A-Za-z_][A-Za-z0-9_]*=(?=\$\()/, "");
+      if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || SHELL_KEYWORDS.has(word)) continue;
+      if (word.startsWith("-")) continue;
+      const bare = word.replace(/^\$\(/, "").replace(/^["']|["']$/g, "");
+      const program = bare.split("/").pop() ?? "";
+      if (!/^[\w.+-]+$/.test(program) || COMMAND_WRAPPERS.has(program)) continue;
+      if (/^\d+[smh]?$/.test(program)) continue;
+      return program.length > LIVE_LABEL_MAX ? program.slice(0, LIVE_LABEL_MAX) : program;
+    }
+  }
+  return null;
+}
+
+type LiveToolMetadata = {
+  title?: string;
+  status?: string;
+  normalized?: { shell_exec?: { command?: string } };
+};
+
+/**
+ * What a running agent is doing, from the current turn only: the newest
+ * unfinished tool call's short label (a shell's program in `command`, any
+ * other tool's title in `label`; both null when none runs) and when the turn
+ * started.
  */
 export function liveActivityOf(messages: readonly Message[]): {
   label: string | null;
+  command: string | null;
   since: number | null;
 } {
-  let label: string | null = null;
-  for (let index = messages.length - 1; index >= 0 && label === null; index--) {
-    const message = messages[index];
-    if (!TOOL_TYPES.has(message.type)) continue;
-    const metadata = message.metadata as { title?: string; status?: string } | undefined;
-    if (metadata?.status && DONE_STATUSES.has(metadata.status)) continue;
-    const text = (metadata?.title || message.content || "").trim().split("\n")[0];
-    if (text) label = text.length > LIVE_LABEL_MAX ? `${text.slice(0, LIVE_LABEL_MAX)}…` : text;
-  }
   const turnId = [...messages].reverse().find((message) => message.turn_id)?.turn_id;
-  const first = turnId ? messages.find((message) => message.turn_id === turnId) : undefined;
-  return { label, since: timeOf(first?.created_at) };
+  const turn = turnId ? messages.filter((message) => message.turn_id === turnId) : [];
+  for (let index = turn.length - 1; index >= 0; index--) {
+    const message = turn[index];
+    if (!TOOL_TYPES.has(message.type)) continue;
+    const metadata = message.metadata as LiveToolMetadata | undefined;
+    if (metadata?.status && DONE_STATUSES.has(metadata.status)) continue;
+    const shell = metadata?.normalized?.shell_exec?.command;
+    if (message.type === "tool_execute" || shell) {
+      // A shell that has only just started carries its tool name ("Terminal")
+      // in place of the command; the label waits for the real command.
+      const command = shell ?? message.content ?? "";
+      const placeholder = command.trim() === (metadata?.title ?? "").trim() && !shell;
+      const program = placeholder ? null : shellProgram(command);
+      if (program) return { label: null, command: program, since: timeOf(turn[0]?.created_at) };
+      if (placeholder) continue;
+    }
+    const text = (metadata?.title || "").trim().split("\n")[0];
+    if (text) {
+      const label = text.length > LIVE_LABEL_MAX ? `${text.slice(0, LIVE_LABEL_MAX)}…` : text;
+      return { label, command: null, since: timeOf(turn[0]?.created_at) };
+    }
+  }
+  return { label: null, command: null, since: timeOf(turn[0]?.created_at) };
 }
 
 const LAST_SEEN_PREFIX = "kandev.leadChat.lastSeen.";

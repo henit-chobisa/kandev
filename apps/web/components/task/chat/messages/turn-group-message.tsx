@@ -383,13 +383,21 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
   const { t } = useTranslation("chat");
   const lead = useLeadChat();
   const formatDuration = useFormatLeadDuration();
-  const isGroupRunning = hasRunningTool(group.messages, isTurnActive);
+  // A lead/autopilot chat calls a group running only while it is the live end
+  // of the running turn; an earlier group whose tool never reported a final
+  // status has still finished.
+  const isGroupRunning =
+    hasRunningTool(group.messages, isTurnActive) && (!lead || (isTurnActive && isLastGroup));
   const hasPending = hasPendingPermission(group.messages, permissionsByToolCallId);
 
   const [manualExpandState, setManualExpandState] = useState<boolean | null>(null);
 
-  // Auto behavior: expand if running, has pending, or is the last group while turn is active
-  const autoExpanded = isGroupRunning || hasPending || (isTurnActive && isLastGroup);
+  // Auto behavior: expand if running, has pending, or is the last group while
+  // turn is active. A lead/autopilot chat keeps every group folded to its
+  // "Worked … · n steps" line unless a permission waits on it.
+  const autoExpanded = lead
+    ? hasPending
+    : isGroupRunning || hasPending || (isTurnActive && isLastGroup);
   const isExpanded = manualExpandState ?? autoExpanded;
 
   const handleToggle = useCallback(() => {
@@ -402,7 +410,8 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
   // calls and nothing else.
   const span = lead ? groupSpanSeconds(group.messages) : null;
   let rawDescription: string;
-  if (isGroupRunning) rawDescription = getActiveGroupDescription(group.messages);
+  if (isGroupRunning && lead) rawDescription = t("chat:leadChatWorking");
+  else if (isGroupRunning) rawDescription = getActiveGroupDescription(group.messages);
   else if (lead)
     rawDescription =
       span !== null

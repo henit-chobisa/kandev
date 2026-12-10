@@ -271,5 +271,10 @@
   "leadChatWorked_other": "工作了 {{duration}} · {{count}} 步",
   "leadChatSteps_one": "{{count}} 步",
   "leadChatSteps_other": "{{count}} 步",
-  "leadChatDoneItem": "完成：{{item}}"
+  "leadChatDoneItem": "完成：{{item}}",
+  "leadChatShowMore": "展开",
+  "leadChatShowLess": "收起",
+  "leadChatGoalButton": "目标",
+  "leadChatBackToTop": "回到顶部",
+  "leadChatRunningCommand": "正在运行 {{command}}"
 }

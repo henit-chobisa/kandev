@@ -385,7 +385,7 @@ function UserMessageContent({
               ? "max-w-full rounded-[12px_12px_4px_12px] border border-border px-[13px] py-[9px] text-[13px] leading-relaxed shadow-[0_1px_2px_rgba(40,35,25,0.05)]"
               : "rounded-2xl px-4 py-2.5",
             isFavorite && "bg-yellow-200/50 dark:bg-yellow-500/10",
-            !isFavorite && (ownerCard ? "bg-card" : "bg-primary/30"),
+            !isFavorite && (ownerCard ? "bg-white dark:bg-card" : "bg-primary/30"),
           )}
         >
           {hasAttachments && (

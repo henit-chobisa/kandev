@@ -271,5 +271,10 @@
   "leadChatWorked_other": "Ŵōŕķēď {{duration}} · {{count}} śţēƥś",
   "leadChatSteps_one": "{{count}} śţēƥ",
   "leadChatSteps_other": "{{count}} śţēƥś",
-  "leadChatDoneItem": "Ďōńē: {{item}}"
+  "leadChatDoneItem": "Ďōńē: {{item}}",
+  "leadChatShowMore": "Śĥōŵ ḿōŕē",
+  "leadChatShowLess": "Śĥōŵ ĺēśś",
+  "leadChatGoalButton": "Ĝōàĺ",
+  "leadChatBackToTop": "ßàćķ ţō ţĥē ţōƥ",
+  "leadChatRunningCommand": "Ŕũńńĩńĝ {{command}}"
 }

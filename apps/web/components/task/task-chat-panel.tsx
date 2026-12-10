@@ -39,6 +39,7 @@ import { LeadChatContext } from "@/components/task/chat/lead-chat/lead-chat-cont
 import { useLeadChatPanel } from "@/components/task/chat/lead-chat/use-lead-chat-panel";
 import {
   useLeadChatInfo,
+  useSessionFirstMessage,
   useSessionModelName,
 } from "@/components/task/chat/lead-chat/use-lead-chat";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
@@ -1564,14 +1565,16 @@ function SessionChatPanel({
   const leadChat = useLeadChatInfo(statusTaskId ?? taskIdHint ?? taskId);
   const modelName = useSessionModelName(resolvedSessionId);
   // The first prompt is the step's full instructions; a lead/autopilot header
-  // folds it away. Only trusted once the oldest page is loaded.
-  const foldedFirstMessage = useMemo(
-    () =>
-      leadChat && !hasMore && firstMessageId
-        ? (allMessages.find((message) => message.id === firstMessageId) ?? null)
-        : null,
-    [leadChat, hasMore, firstMessageId, allMessages],
-  );
+  // folds it away. A long session loads newest first, so the header reads the
+  // first prompt on its own and the oldest loaded page is only a fallback.
+  const fetchedFirstMessage = useSessionFirstMessage(resolvedSessionId, Boolean(leadChat));
+  const foldedFirstMessage = useMemo(() => {
+    if (!leadChat) return null;
+    if (fetchedFirstMessage) return fetchedFirstMessage;
+    return !hasMore && firstMessageId
+      ? (allMessages.find((message) => message.id === firstMessageId) ?? null)
+      : null;
+  }, [leadChat, fetchedFirstMessage, hasMore, firstMessageId, allMessages]);
   // Stable, so the lead chat context does not change on every send.
   const handleSubmitRef = useRef(handleSubmit);
   useEffect(() => {
@@ -1625,6 +1628,7 @@ function SessionChatPanel({
           <PanelRoot
             ref={panelRef}
             data-testid="session-chat"
+            data-lead-chat={leadChat?.kind}
             data-panel-kind="session"
             data-session-id={resolvedSessionId ?? undefined}
             data-detail-active={detailActive ? "true" : "false"}
@@ -1888,7 +1892,6 @@ function ChatFooter({
       placeholderOverride={leadFooter?.placeholder}
       surfaceClassName={leadFooter?.surfaceClassName}
       aboveComposer={leadFooter?.aboveComposer}
-      belowComposer={leadFooter?.belowComposer}
     />
   );
 }

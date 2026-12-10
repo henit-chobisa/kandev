@@ -2738,3 +2738,120 @@ html:root:not(#app-font) body {
 [data-slot="scroll-area-thumb"]:hover {
   background: var(--scrollbar-thumb-hover);
 }
+
+/* ===== Lead and autopilot chats (data-lead-chat on the session panel) read like the approved
+   prototype: 13px/1.6 Inter text, JetBrains Mono inline code, bordered tables, warm task chips,
+   and a composer in the same 816px column. The id lift outranks a theme plugin's chat rules;
+   every other task's chat is untouched. ===== */
+/* The chat column: 816px with 28px sides, the composer's column too. */
+html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
+  padding: 24px 28px 12px !important;
+  max-width: 816px !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body {
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  letter-spacing: 0 !important;
+  color: var(--foreground);
+}
+html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body > :is(p, ul, ol, blockquote, table, pre, div) {
+  margin: 0 0 8px !important;
+  max-width: none !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body > :last-child {
+  margin-bottom: 0 !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body :is(h1, h2, h3, h4) {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  margin: 12px 0 4px !important;
+  color: var(--foreground) !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body :not(pre) > code {
+  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 11.5px !important;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
+  border: 0 !important;
+  background-color: #f1efeb !important;
+  color: var(--foreground) !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] .markdown-body :not(pre) > code {
+  background-color: var(--muted) !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body table {
+  width: 100% !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+  border-collapse: separate !important;
+  border-spacing: 0;
+  overflow: hidden;
+  background: #fff;
+  font-size: 12px !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body :is(th, td) {
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+  line-height: 1.5;
+  border: 0 !important;
+  text-align: left;
+  vertical-align: top;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body th {
+  background: #f3f2ef !important;
+  font-weight: 500 !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] .markdown-body th {
+  background: var(--muted) !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body tr + tr td,
+html:not(#lead-chat) [data-lead-chat] .markdown-body tbody tr:first-child td {
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent) !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="task-mention-chip"] {
+  /* The chip's own text colour is an !important utility; re-pointing its
+     token is what turns it warm. */
+  --primary: var(--foreground);
+  --color-primary: var(--foreground);
+  display: inline;
+  padding: 1px 6px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 4px !important;
+  background: var(--muted) !important;
+  color: var(--foreground) !important;
+  font-size: inherit !important;
+  font-weight: 400 !important;
+  box-shadow: none !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="task-mention-chip"] svg {
+  display: none;
+}
+/* The transcript's scroll box keeps an 8px scrollbar gutter on both edges, so the composer
+   column is 16px wider and 8px more padded to line up with it at every panel width. */
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
+  background: transparent !important;
+  max-width: 832px !important;
+  padding: 8px 36px 16px !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] > * {
+  max-width: none !important;
+}
+html:not(#lead-chat) [data-lead-chat] div:has(> [data-testid="chat-input-editor-shell"]) {
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] :is(.markdown-body table, div:has(> [data-testid="chat-input-editor-shell"])) {
+  background: var(--card) !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-editor"] {
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  padding: 12px 14px 8px !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-toolbar"] {
+  border-top: 0 !important;
+  padding: 0 8px 6px !important;
+}

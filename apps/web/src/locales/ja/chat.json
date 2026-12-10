@@ -271,5 +271,10 @@
   "leadChatWorked_other": "{{duration}} 作業 · {{count}} ステップ",
   "leadChatSteps_one": "{{count}} ステップ",
   "leadChatSteps_other": "{{count}} ステップ",
-  "leadChatDoneItem": "完了: {{item}}"
+  "leadChatDoneItem": "完了: {{item}}",
+  "leadChatShowMore": "もっと見る",
+  "leadChatShowLess": "閉じる",
+  "leadChatGoalButton": "目標",
+  "leadChatBackToTop": "先頭に戻る",
+  "leadChatRunningCommand": "{{command}} を実行中"
 }

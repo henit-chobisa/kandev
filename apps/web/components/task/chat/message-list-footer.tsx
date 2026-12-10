@@ -5,6 +5,7 @@ import { useSessionComposerRecovery } from "./session-recovery-context";
 import { AgentStatus } from "@/components/task/chat/messages/agent-status";
 import { MessageRenderer } from "@/components/task/chat/message-renderer";
 import { filterLaunchErrorMessages } from "./message-list-shared";
+import { useLeadChat } from "./lead-chat/lead-chat-context";
 
 type MessageListFooterProps = {
   sessionState?: TaskSessionState;
@@ -58,6 +59,9 @@ export function MessageListFooter({
   launchErrorOccurredAt,
 }: MessageListFooterProps) {
   const composerOwner = useSessionComposerRecovery(sessionId);
+  // A lead/autopilot chat says what the agent is doing in its live line over
+  // the composer; this row would repeat it. Failures still show here.
+  const leadHidesStatus = useLeadChat() !== null && sessionState !== "FAILED";
   const currentActionableFailure = findCurrentActionableFailure(messages, footerActionMessages);
   const recoveryOwnsFailure =
     !launchErrorOwned &&
@@ -73,6 +77,7 @@ export function MessageListFooter({
   return (
     <>
       {!composerOwner?.model &&
+        !leadHidesStatus &&
         !recoveryOwnsFailure &&
         !(launchErrorOwned && sessionState === "FAILED") && (
           <AgentStatus

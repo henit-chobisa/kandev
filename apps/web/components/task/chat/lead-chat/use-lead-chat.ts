@@ -1,8 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppStore } from "@/components/state-provider";
 import { useTask } from "@/hooks/use-task";
 import { leadChatKind, type LeadChatKind } from "@/lib/tasks/lead-chat";
 import type { AppState } from "@/lib/state/store";
+import type { Message } from "@/lib/types/http";
+import { getTaskGraph } from "@/lib/api/domains/task-graph-api";
+import { listTaskSessionMessages } from "@/lib/api/domains/session-api";
 
 export type LeadChatInfo = {
   kind: LeadChatKind;
@@ -83,6 +86,60 @@ export function useLeadChatKind(taskId: string | null | undefined): LeadChatKind
   return leadChatKind({ autopilot: task.autopilot, childCount, workflowName });
 }
 
+/**
+ * The lead's child cards as the server counts them (the task graph, every
+ * live descendant), so the header agrees with the sidebar's count even when
+ * the children's boards are not loaded. `loaded` re-reads when the store's
+ * own count changes (a card was added or finished).
+ */
+function useServerChildCount(taskId: string | null, enabled: boolean, loaded: number) {
+  const [count, setCount] = useState<{ taskId: string; value: number } | null>(null);
+  useEffect(() => {
+    if (!taskId || !enabled) return;
+    let cancelled = false;
+    getTaskGraph(taskId, "subtasks")
+      .then((graph) => {
+        if (cancelled) return;
+        const value = graph.nodes.filter(
+          (node) => node.role === "member" && node.depth > 0 && !node.archived,
+        ).length;
+        setCount({ taskId, value });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId, enabled, loaded]);
+  return count?.taskId === taskId ? count.value : null;
+}
+
+/**
+ * The session's first prompt (the step's full instructions and the owner's
+ * attachments). Long sessions load newest first, so it is read on its own
+ * rather than waiting for the oldest page.
+ */
+export function useSessionFirstMessage(
+  sessionId: string | null,
+  enabled: boolean,
+): Message | null {
+  const [first, setFirst] = useState<{ sessionId: string; message: Message | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!sessionId || !enabled) return;
+    let cancelled = false;
+    listTaskSessionMessages(sessionId, { limit: 1, sort: "asc" })
+      .then((page) => {
+        if (!cancelled) setFirst({ sessionId, message: page.messages[0] ?? null });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, enabled]);
+  return first?.sessionId === sessionId ? first.message : null;
+}
+
 /** Everything the issue header shows, or null when the task is not a lead/autopilot task. */
 export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo | null {
   const task = useTask(taskId ?? null, false);
@@ -90,6 +147,8 @@ export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo
   const childCount = useAppStore((state) => selectChildCount(state, taskId ?? null));
   const parentTitle = useAppStore((state) => selectTaskTitle(state, task?.parentTaskId ?? null));
   const stepName = useAppStore((state) => selectStepName(state, task?.workflowStepId));
+  const serverChildCount = useServerChildCount(task?.id ?? null, kind === "lead", childCount);
+  const cards = Math.max(childCount, serverChildCount ?? 0);
   return useMemo(() => {
     if (!task || !kind) return null;
     return {
@@ -100,8 +159,8 @@ export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo
       parentTaskId: task.parentTaskId ?? null,
       parentTitle,
       stepName,
-      childCount,
+      childCount: cards,
       blocksCount: task.blocks?.length ?? 0,
     };
-  }, [task, kind, parentTitle, stepName, childCount]);
+  }, [task, kind, parentTitle, stepName, cards]);
 }

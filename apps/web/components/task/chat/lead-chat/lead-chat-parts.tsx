@@ -232,7 +232,7 @@ function useNow(enabled: boolean): number {
 
 export type LeadLiveState =
   | { kind: "waiting"; cards: number }
-  | { kind: "running"; label: string | null; since: number | null }
+  | { kind: "running"; label: string | null; command: string | null; since: number | null }
   | null;
 
 /** The line directly above the composer: what the agent is doing right now. */
@@ -245,21 +245,23 @@ export function LeadLiveLine({ state }: { state: LeadLiveState }) {
     return (
       <div
         data-testid="lead-chat-live-line"
-        className="flex items-center gap-2 pb-2 text-xs text-muted-foreground"
+        className="flex items-center gap-2 pb-2 text-xs text-foreground/80"
       >
         <span aria-hidden="true">⧗</span>
         <span>{t("chat:leadChatWaitingOnCards", { count: state.cards })}</span>
       </div>
     );
   }
-  const label = state.label || t("chat:leadChatWorking");
+  const label = state.command
+    ? t("chat:leadChatRunningCommand", { command: state.command })
+    : state.label || t("chat:leadChatWorking");
   const elapsed = state.since !== null ? formatDuration((now - state.since) / 1000) : null;
   return (
     <div data-testid="lead-chat-live-line" className="flex flex-col gap-1.5 pb-2">
-      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-foreground/80">
         <span
           aria-hidden="true"
-          className="h-[7px] w-[7px] flex-none rounded-full bg-orange-600 shadow-[0_0_0_3px] shadow-orange-100 dark:shadow-orange-950"
+          className="h-[7px] w-[7px] flex-none rounded-full bg-muted-foreground/70"
         />
         <span className="min-w-0 truncate">
           {label}
@@ -269,10 +271,8 @@ export function LeadLiveLine({ state }: { state: LeadLiveState }) {
       <div
         role="progressbar"
         aria-label={label}
-        className="h-[3px] overflow-hidden rounded-sm bg-border/60"
-      >
-        <div className="h-full w-full animate-pulse bg-orange-300 dark:bg-orange-800" />
-      </div>
+        className="h-[2px] animate-pulse rounded-full bg-muted-foreground/25"
+      />
     </div>
   );
 }
@@ -292,7 +292,7 @@ export function LeadQuickReplies({
           key={reply}
           type="button"
           onClick={() => onSend(reply)}
-          className="cursor-pointer rounded-full border border-border bg-card px-2.5 py-[5px] text-xs text-foreground hover:bg-muted/50"
+          className="cursor-pointer rounded-full border border-border bg-white dark:bg-card px-2.5 py-[5px] text-xs text-foreground hover:bg-muted/50"
         >
           {reply}
         </button>
@@ -304,11 +304,11 @@ export function LeadQuickReplies({
 export function LeadComposerHint() {
   const { t } = useTranslation("chat");
   return (
-    <div
+    <span
       data-testid="lead-chat-composer-hint"
-      className="px-1 pt-1.5 text-[11.5px] text-muted-foreground"
+      className="block truncate px-1.5 text-[11.5px] text-muted-foreground"
     >
       {t("chat:leadChatLandsAtNextStep")}
-    </div>
+    </span>
   );
 }
