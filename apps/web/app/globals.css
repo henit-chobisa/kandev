@@ -2645,15 +2645,15 @@ html.dark:not(#home-board)
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] {
   margin: 2px 8px !important;
   width: calc(100% - 16px) !important;
-  border-radius: 10px !important;
-  padding-top: 11px !important;
-  padding-right: 12px !important;
-  padding-bottom: 11px !important;
-  gap: 10px !important;
+  border-radius: 9px !important;
+  padding-top: 9px !important;
+  padding-right: 10px !important;
+  padding-bottom: 9px !important;
+  gap: 8px !important;
 }
 /* Nested rows keep their inline indent. */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"]:not([style*="padding-left"]) {
-  padding-left: 12px !important;
+  padding-left: 10px !important;
 }
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   background: #fff !important;
@@ -2661,19 +2661,27 @@ html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   box-shadow: 0 1px 2px rgba(40, 35, 25, 0.06) !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-item-title"] {
-  font-size: 14px !important;
+  font-size: 12px !important;
   font-weight: 450 !important;
   letter-spacing: -0.005em;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
-  font-size: 12.5px !important;
+  font-size: 10.75px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] {
-  margin-top: 4px;
+  margin-top: 3px;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] > span:first-child > span {
+  width: 19px !important;
+  height: 3.5px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-label"] {
-  font-size: 12px !important;
+  font-size: 10.25px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid^="task-state-"] {
+  width: 12px !important;
+  height: 12px !important;
 }
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span:not(.sidebar-pr-pill) {
   color: #5f5a55 !important;
@@ -2687,11 +2695,11 @@ html:not(#sidebar-rows):not(.dark)
    glyph stays inside, invisible, so its tooltip still opens on the whole pill. */
 .sidebar-pr-pill {
   position: relative;
-  padding: 0 5px;
-  border-radius: 4px;
-  font-size: 10px;
+  padding: 0 4.5px;
+  border-radius: 3.5px;
+  font-size: 9px;
   font-weight: 500;
-  line-height: 15px;
+  line-height: 13.5px;
   color: #3d63c9;
   background: #e6ecfa;
 }
