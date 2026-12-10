@@ -424,6 +424,8 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
+// leadWorkSessionReader offers the removed "lead has unfinished cards" read,
+// so a row proves the service no longer asks it.
 type leadWorkSessionReader struct {
 	fakeSessionReader
 	leads bool
@@ -449,7 +451,7 @@ func TestServiceHoldReasons(t *testing.T) {
 		want    HoldReason
 	}{
 		{"running session", true, false, Update{Enabled: &enabled}, 0, HoldWork},
-		{"lead waiting on a working card", false, true, Update{Enabled: &enabled}, 0, HoldWork},
+		{"idle lead with parked cards", false, true, Update{Enabled: &enabled}, 0, ""},
 		{"nothing at work", false, false, Update{Enabled: &enabled}, 0, ""},
 		{"away with no work", false, false, Update{AwayMinutes: &away}, 0, HoldAway},
 		{"away ended", false, false, Update{AwayMinutes: &away}, 181 * time.Minute, ""},

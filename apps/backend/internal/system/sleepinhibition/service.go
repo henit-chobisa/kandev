@@ -369,12 +369,13 @@ func (s *Service) probeCapability(ctx context.Context) bool {
 }
 
 // holdReason decides whether the Mac is held awake and why: work (a running
-// or starting session, or a lead with a child still in a working step), an
-// away hold, or the grace period after the last work. Callers hold
-// reconcileMu.
+// or starting session, a lead's or a card's alike), an away hold, or the
+// grace period after the last work. An idle lead whose cards wait in Review,
+// Backlog or on blockers is not work, so the Mac is never held awake forever.
+// Callers hold reconcileMu.
 func (s *Service) holdReason(ctx context.Context, settings Settings, now time.Time, away bool) (HoldReason, *time.Time, error) {
 	if settings.Enabled {
-		working, err := s.hasWork(ctx)
+		working, err := s.hasWorkingSession(ctx)
 		if err != nil {
 			return "", nil, err
 		}
@@ -395,18 +396,6 @@ func (s *Service) holdReason(ctx context.Context, settings Settings, now time.Ti
 		s.lastWorkAt = time.Time{}
 	}
 	return "", nil, nil
-}
-
-func (s *Service) hasWork(ctx context.Context) (bool, error) {
-	working, err := s.hasWorkingSession(ctx)
-	if err != nil || working {
-		return working, err
-	}
-	leads, ok := s.sessions.(LeadWorkReader)
-	if !ok {
-		return false, nil
-	}
-	return leads.HasLeadWithWorkingChildren(ctx)
 }
 
 func (s *Service) clearLeaseStatus(ctx context.Context) {

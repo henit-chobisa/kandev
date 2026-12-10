@@ -133,13 +133,6 @@ type SessionReader interface {
 	ListActiveTaskSessions(ctx context.Context) ([]*models.TaskSession, error)
 }
 
-// LeadWorkReader is the optional SessionReader capability that reports a
-// lead still waiting on a child in a working step. That lead's session is
-// idle, but its cards are at work, so the Mac stays awake.
-type LeadWorkReader interface {
-	HasLeadWithWorkingChildren(ctx context.Context) (bool, error)
-}
-
 type Lease interface {
 	Release() error
 	Done() <-chan error
