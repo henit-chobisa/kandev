@@ -3078,3 +3078,13 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
     font-size: 16px !important;
   }
 }
+
+/* iPhone: keep the composer clear of the screen's rounded bottom corners and home bar. A screen with the
+   mobile session tab bar already sits above them, so only views without it get the inset. */
+@media (hover: none) and (pointer: coarse) {
+  html:not(#safe-area) body:not(:has([data-testid="mobile-session-nav-panels"])) [data-testid="chat-input-area"] {
+    padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    padding-left: max(12px, env(safe-area-inset-left)) !important;
+    padding-right: max(12px, env(safe-area-inset-right)) !important;
+  }
+}
