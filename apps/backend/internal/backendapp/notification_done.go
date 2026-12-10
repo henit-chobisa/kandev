@@ -146,12 +146,15 @@ func (n *taskDoneNotifier) handle(ctx context.Context, taskID string, transition
 	children, _ := n.tasks.ListChildren(ctx, task.ID)
 	n.sink.HandleTaskDone(ctx, task.ID, occurrence, step.Name, len(children) > 0, n.prLines(ctx, task.ID, children))
 	if task.ParentID != "" {
-		n.handleParent(ctx, task.ParentID, latest.ID, steps)
+		n.handleParent(ctx, task.ParentID, steps)
 	}
 }
 
 // handleParent notifies a lead once its last child reaches a finished step.
-func (n *taskDoneNotifier) handleParent(ctx context.Context, parentID string, transitionID int64, steps *doneStepCache) {
+// The occurrence is the lead plus the latest transition among all its
+// children, the one that completed the set, so a later check triggered by
+// another child produces the same key and the lead is told once.
+func (n *taskDoneNotifier) handleParent(ctx context.Context, parentID string, steps *doneStepCache) {
 	parent, err := n.tasks.GetTask(ctx, parentID)
 	if err != nil || parent == nil || parent.ArchivedAt != nil {
 		return
@@ -168,8 +171,28 @@ func (n *taskDoneNotifier) handleParent(ctx context.Context, parentID string, tr
 			return
 		}
 	}
-	occurrence := fmt.Sprintf("%s:children-done:%d", parentID, transitionID)
+	completedBy := n.latestChildTransition(ctx, children)
+	if completedBy == 0 || n.alreadySeen(parentID+":children-done", completedBy) {
+		return
+	}
+	occurrence := fmt.Sprintf("%s:children-done:%d", parentID, completedBy)
 	n.sink.HandleTaskDone(ctx, parentID, occurrence, "", true, n.prLines(ctx, parentID, children))
+}
+
+// latestChildTransition returns the highest step transition id among
+// children, or 0 when none can be read.
+func (n *taskDoneNotifier) latestChildTransition(ctx context.Context, children []*taskmodels.Task) int64 {
+	var latest int64
+	for _, child := range children {
+		transitions, err := n.tasks.ListTaskStepTransitions(ctx, child.ID, 0, 1)
+		if err != nil {
+			return 0
+		}
+		if len(transitions) > 0 && transitions[0].ID > latest {
+			latest = transitions[0].ID
+		}
+	}
+	return latest
 }
 
 // prLines lists the pull requests of a task and its children as "#12 Title".

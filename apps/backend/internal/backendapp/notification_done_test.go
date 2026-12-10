@@ -81,15 +81,19 @@ func TestTaskDoneNotifier(t *testing.T) {
 		tasks []*taskmodels.Task
 		tr    taskmodels.StepTransition
 		want  []string
+		later map[string]taskmodels.StepTransition // other children's transitions, handled after a
 	}{
-		{"enters waiting for merge", []*taskmodels.Task{card("a", "", "wfm")}, move(7, "review", "wfm", time.Minute), []string{"a:done:7"}},
-		{"moves inside a working step", []*taskmodels.Task{card("a", "", "review")}, move(7, "build", "review", time.Minute), nil},
-		{"finished to finished", []*taskmodels.Task{card("a", "", "done")}, move(7, "wfm", "done", time.Minute), nil},
-		{"old transition", []*taskmodels.Task{card("a", "", "wfm")}, move(7, "review", "wfm", time.Hour), nil},
+		{"enters waiting for merge", []*taskmodels.Task{card("a", "", "wfm")}, move(7, "review", "wfm", time.Minute), []string{"a:done:7"}, nil},
+		{"moves inside a working step", []*taskmodels.Task{card("a", "", "review")}, move(7, "build", "review", time.Minute), nil, nil},
+		{"finished to finished", []*taskmodels.Task{card("a", "", "done")}, move(7, "wfm", "done", time.Minute), nil, nil},
+		{"old transition", []*taskmodels.Task{card("a", "", "wfm")}, move(7, "review", "wfm", time.Hour), nil, nil},
 		{"last child finishes the lead", []*taskmodels.Task{card("lead", "", "build"), card("a", "lead", "wfm"), card("b", "lead", "done")},
-			move(9, "review", "wfm", time.Minute), []string{"a:done:9", "lead:children-done:9"}},
+			move(9, "review", "wfm", time.Minute), []string{"a:done:9", "lead:children-done:9"}, nil},
 		{"a child still at work", []*taskmodels.Task{card("lead", "", "build"), card("a", "lead", "wfm"), card("b", "lead", "review")},
-			move(9, "review", "wfm", time.Minute), []string{"a:done:9"}},
+			move(9, "review", "wfm", time.Minute), []string{"a:done:9"}, nil},
+		{"a second child's update repeats no feature done", []*taskmodels.Task{card("lead", "", "build"), card("a", "lead", "wfm"), card("b", "lead", "wfm")},
+			move(9, "review", "wfm", time.Minute), []string{"a:done:9", "lead:children-done:9", "b:done:8"},
+			map[string]taskmodels.StepTransition{"b": move(8, "review", "wfm", 2*time.Minute)}},
 	}
 	for _, tc := range cases {
 		tasks := &doneFakeTasks{tasks: map[string]*taskmodels.Task{}, transitions: map[string]taskmodels.StepTransition{"a": tc.tr}}
@@ -99,8 +103,14 @@ func TestTaskDoneNotifier(t *testing.T) {
 		sink := &doneFakeSink{}
 		notifier := &taskDoneNotifier{tasks: tasks, steps: steps, sink: sink, now: func() time.Time { return now },
 			prs: doneFakePRs{"a": {{PRNumber: 12, PRTitle: "Add stalled event"}}}}
+		for id, tr := range tc.later {
+			tasks.transitions[id] = tr
+		}
 		notifier.handle(context.Background(), "a", tc.tr.ID)
 		notifier.handle(context.Background(), "a", tc.tr.ID)
+		for id, tr := range tc.later {
+			notifier.handle(context.Background(), id, tr.ID)
+		}
 		var got []string
 		for _, call := range sink.calls {
 			got = append(got, call.occurrence)
