@@ -2740,16 +2740,16 @@ html:root:not(#app-font) body {
 
 /* ===== Lead and autopilot chats (data-lead-chat on the session panel) read like the approved
    prototype: 13px/1.6 Inter text, JetBrains Mono inline code, bordered tables, warm task chips,
-   and a composer in the same 816px column. The id lift outranks a theme plugin's chat rules;
+   and a composer in the same 1272px column. The id lift outranks a theme plugin's chat rules;
    every other task's chat is untouched. ===== */
-/* The chat column: 816px with 28px sides, the composer's column too. --lead-col-pad is the
+/* The chat column: 1272px with 28px sides (1216px of content), the composer's column too. --lead-col-pad is the
    side padding the slim bar matches; a phone gets 14px sides so the text has room. */
 [data-lead-chat] {
   --lead-col-pad: 28px;
 }
 html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
   padding: 24px var(--lead-col-pad) 12px !important;
-  max-width: 816px !important;
+  max-width: 1272px !important;
 }
 /* The whole transcript in the app's typeface (the header, owner cards, tool rows), so the
    header at the top and the expanded bar above the chat render alike. */
@@ -2770,6 +2770,15 @@ html:not(#lead-chat)
   > :is(p, ul, ol, blockquote, table, pre, div) {
   margin: 0 0 8px !important;
   max-width: none !important;
+}
+/* Running text stays near 80 characters a line in the wide column, so lines stay easy to
+   track; tables and code blocks use the full width. */
+html:not(#lead-chat)
+  [data-lead-chat]
+  [data-agent-message-body]
+  .markdown-body
+  > :is(p, ul, ol, blockquote, h1, h2, h3, h4) {
+  max-width: 80ch !important;
 }
 html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body > :last-child {
   margin-bottom: 0 !important;
@@ -2856,7 +2865,7 @@ html:not(#lead-chat) [data-lead-chat] a[data-lead-mention] [data-lead-mention-do
    column is 16px wider and 8px more padded to line up with it at every panel width. */
 html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
   background: transparent !important;
-  max-width: 832px !important;
+  max-width: 1288px !important;
   padding: 8px 36px 16px !important;
 }
 html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] > * {

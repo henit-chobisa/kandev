@@ -691,7 +691,7 @@ function NativeMessageListBody({
   const lead = useLeadChat();
   return (
     <div
-      className={lead ? "mx-auto box-border w-full max-w-[816px] px-7 pb-3 pt-6" : "p-4"}
+      className={lead ? "mx-auto box-border w-full max-w-[1272px] px-7 pb-3 pt-6" : "p-4"}
       data-chat-content
     >
       {header}

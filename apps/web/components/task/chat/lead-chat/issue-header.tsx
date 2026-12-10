@@ -359,7 +359,7 @@ function ExpandedHeaderBar({
       <div
         data-testid="lead-chat-header-bar"
         data-expanded="true"
-        className="relative mx-auto box-border w-full max-w-[816px] border-b border-border"
+        className="relative mx-auto box-border w-full max-w-[1272px] border-b border-border"
       >
         <div
           data-testid="lead-chat-header-panel"

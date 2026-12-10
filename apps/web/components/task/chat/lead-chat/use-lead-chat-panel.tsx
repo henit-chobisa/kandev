@@ -26,7 +26,7 @@ import type { LeadChatInfo } from "./use-lead-chat";
  * this box is 16px wider and 8px more padded: both contents are 760px wide,
  * or the same narrower width in a narrow panel.
  */
-const LEAD_COMPOSER_COLUMN = "mx-auto box-border w-full max-w-[832px] px-9 pb-4 pt-2";
+const LEAD_COMPOSER_COLUMN = "mx-auto box-border w-full max-w-[1288px] px-9 pb-4 pt-2";
 
 type LeadFooter = {
   /** The quick replies, in the composer box's tool row. */
