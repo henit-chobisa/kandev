@@ -106,6 +106,20 @@ describe("decideSubmitShortcut", () => {
     });
   });
 
+  describe("touch screen", () => {
+    it("Return starts a new line even when Enter sends on desktop", () => {
+      expect(
+        decideSubmitShortcut({
+          pressed: "enter",
+          disabled: false,
+          submitKey: "enter",
+          isSuggestionMenuOpen: false,
+          isTouch: true,
+        }),
+      ).toBe("defer");
+    });
+  });
+
   describe("submitKey=cmd_enter", () => {
     it("does not submit on Enter — defers (suggestion or newline)", () => {
       expect(

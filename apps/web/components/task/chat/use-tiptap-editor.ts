@@ -499,15 +499,22 @@ export function decideSubmitShortcut(args: {
   disabled: boolean;
   submitKey: "enter" | "cmd_enter";
   isSuggestionMenuOpen: boolean;
+  /** A touch screen (phone keyboard): Return always starts a new line; the send button sends. */
+  isTouch?: boolean;
 }): SubmitShortcutDecision {
   if (args.disabled) return "consume-noop";
   if (args.pressed === "enter") {
+    if (args.isTouch) return "defer";
     if (args.submitKey !== "enter") return "defer";
     if (args.isSuggestionMenuOpen) return "defer";
     return "submit";
   }
   if (args.submitKey !== "cmd_enter") return "defer";
   return "submit";
+}
+
+function isTouchScreen(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches === true;
 }
 
 // ── Submit keymap hook ──────────────────────────────────────────────
@@ -541,6 +548,7 @@ function useSubmitKeymap(refs: {
             disabled: !!disabledRef.current,
             submitKey: submitKeyRef.current ?? "cmd_enter",
             isSuggestionMenuOpen: isSuggestionMenuOpenRef.current,
+            isTouch: isTouchScreen(),
           });
           if (decision === "consume-noop") return true;
           if (decision === "submit") {
