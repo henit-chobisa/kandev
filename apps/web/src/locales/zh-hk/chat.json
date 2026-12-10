@@ -275,5 +275,6 @@
   "leadChatShowLess": "收起",
   "leadChatGoalButton": "目標",
   "leadChatBackToTop": "回到頂部",
+  "leadChatMore": "更多",
   "leadChatRunningCommand": "正在執行 {{command}}"
 }

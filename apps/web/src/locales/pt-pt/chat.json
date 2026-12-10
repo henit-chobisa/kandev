@@ -275,5 +275,6 @@
   "leadChatShowLess": "Mostrar menos",
   "leadChatGoalButton": "Objetivo",
   "leadChatBackToTop": "Voltar ao topo",
+  "leadChatMore": "Mais",
   "leadChatRunningCommand": "A executar {{command}}"
 }

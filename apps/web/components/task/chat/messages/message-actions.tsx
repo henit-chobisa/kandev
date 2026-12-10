@@ -511,6 +511,7 @@ export function MessageActions(props: MessageActionsProps) {
 
   return (
     <div
+      data-message-actions=""
       className={cn(
         "flex items-center gap-2 mt-2 focus-within:opacity-100 transition-opacity",
         actionRowVisibility,

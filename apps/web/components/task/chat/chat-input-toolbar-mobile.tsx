@@ -22,7 +22,11 @@ import type { SHORTCUTS } from "@/lib/keyboard/constants";
 import type { MCPAttachmentHistory } from "@/lib/state/slices/session-runtime/types";
 import type { PluginComposerCapability } from "@/lib/plugins/types";
 import { t } from "@/lib/i18n";
-import { LeadComposerMobileToolsRow } from "./lead-chat/composer-slots";
+import {
+  LeadComposerMobileToolsRow,
+  LeadMobileMore,
+  useHasLeadComposerSlots,
+} from "./lead-chat/composer-slots";
 
 type MobileToolbarProps = {
   planModeEnabled: boolean;
@@ -208,6 +212,22 @@ export function MobileChatInputToolbar(props: MobileToolbarProps) {
   const { isMobile } = useResponsiveBreakpoint();
   const resetConfirmationOpen = resetRequested && !isMobile;
   const presentation = props.presentation ?? "mobile";
+  // A lead or autopilot chat folds the usage ring and the account picker into
+  // one "…" so the tool row stays one calm line on a phone.
+  const lead = useHasLeadComposerSlots();
+  const plugins = props.hideAgentControls ? null : (
+    <ChatInputPluginActions
+      sessionId={props.sessionId}
+      taskId={props.taskId}
+      taskTitle={props.taskTitle}
+      surface={props.composerSurface ?? (props.taskId ? "task-chat" : "quick-chat")}
+      presentation="mobile"
+      disabled={props.isDisabled}
+      submittable={!props.isDisabled && props.hasContent}
+      disabledReason={props.submitDisabledReason}
+      composer={props.composerCapability}
+    />
+  );
 
   return (
     <>
@@ -226,7 +246,9 @@ export function MobileChatInputToolbar(props: MobileToolbarProps) {
         />
         {!resetConfirmationOpen ? (
           <div className="flex shrink-0 items-center gap-1">
-            <TokenUsageDisplay sessionId={props.sessionId} detailActive={props.detailActive} />
+            {!lead && (
+              <TokenUsageDisplay sessionId={props.sessionId} detailActive={props.detailActive} />
+            )}
             {props.planModeEnabled && !props.isAgentBusy && props.onImplementPlan && (
               <ImplementPlanButton
                 onClick={props.onImplementPlan}
@@ -235,18 +257,13 @@ export function MobileChatInputToolbar(props: MobileToolbarProps) {
                 disabledReason={props.planActionDisabledReason}
               />
             )}
-            {!props.hideAgentControls && (
-              <ChatInputPluginActions
-                sessionId={props.sessionId}
-                taskId={props.taskId}
-                taskTitle={props.taskTitle}
-                surface={props.composerSurface ?? (props.taskId ? "task-chat" : "quick-chat")}
-                presentation="mobile"
-                disabled={props.isDisabled}
-                submittable={!props.isDisabled && props.hasContent}
-                disabledReason={props.submitDisabledReason}
-                composer={props.composerCapability}
-              />
+            {lead ? (
+              <LeadMobileMore testId="lead-chat-toolbar-more">
+                <TokenUsageDisplay sessionId={props.sessionId} detailActive={props.detailActive} />
+                {plugins}
+              </LeadMobileMore>
+            ) : (
+              plugins
             )}
             <SubmitButton
               isAgentBusy={props.isAgentBusy}

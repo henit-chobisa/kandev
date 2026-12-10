@@ -412,7 +412,8 @@ function CollapsedHeaderBar({
           type="button"
           onClick={toTop}
           title={t("chat:leadChatBackToTop")}
-          className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[13px] font-medium text-foreground"
+          // A phone's page header already names the task; the bar keeps step and cards.
+          className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[13px] font-medium text-foreground max-sm:hidden"
         >
           {info.title}
         </button>
@@ -421,6 +422,9 @@ function CollapsedHeaderBar({
             {t("chat:leadChatStep")} <span className="text-foreground">{info.stepName}</span>
           </span>
         )}
+        <span aria-hidden="true" className="-mx-2.5 hidden max-sm:inline">
+          ·
+        </span>
         <span className="flex-none whitespace-nowrap">
           {info.kind === "lead" ? t("chat:leadChatCards") : t("chat:leadChatBlocks")}{" "}
           <span className="text-foreground">

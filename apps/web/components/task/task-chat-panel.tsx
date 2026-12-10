@@ -2,6 +2,7 @@
 
 /* eslint-disable max-lines -- this component composes the complete transcript surface. */
 
+import { markTappedLeadMessage } from "./chat/lead-chat/tap-message";
 import { SessionlessChatContentContext } from "./sessionless-chat-content";
 import { SelectionActionSlotProvider } from "@/components/shared/selection-action-slot";
 import {
@@ -1638,6 +1639,7 @@ function SessionChatPanel({
             data-detail-active={detailActive ? "true" : "false"}
             tabIndex={-1}
             onMouseDown={handlePanelMouseDown}
+            onClick={leadChat ? markTappedLeadMessage : undefined}
             className="outline-none"
           >
             <div ref={launchQueueStatusRef} className="shrink-0">

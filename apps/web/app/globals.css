@@ -2880,7 +2880,67 @@ html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] > * {
     padding-top: 16px !important;
   }
   html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
-    padding: 6px 10px 10px !important;
+    padding: 6px 12px 10px !important;
+  }
+  /* The tool row is one calm 40px line: 36px borderless tap areas, the mode as plain text,
+     the model as its icon alone, and send as a filled 32px dark circle. */
+  html:not(#lead-chat) [data-lead-chat] [data-testid="mobile-chat-input-toolbar"] {
+    min-height: 40px;
+    padding: 2px 4px 2px 2px !important;
+    border-top-color: #efede9 !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-testid="mobile-chat-input-toolbar"] button {
+    height: 36px !important;
+    min-height: 36px !important;
+    min-width: 36px !important;
+    padding: 0 8px !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  html:not(#lead-chat)
+    [data-lead-chat]
+    [data-testid="model-config-trigger"]
+    > :not([data-testid="model-provider-icon"]) {
+    display: none !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-testid="model-provider-icon"] {
+    opacity: 1 !important;
+  }
+  html:not(#lead-chat)
+    [data-lead-chat]
+    [data-testid="mobile-chat-input-toolbar"]
+    button[data-testid="submit-message-button"] {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    background: var(--foreground) !important;
+    color: var(--background) !important;
+  }
+  /* The next-step button: 32px, no heavy border, on the composer's right edge. */
+  html:not(#lead-chat) [data-lead-chat] [data-testid="proceed-next-step"] {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 10px !important;
+    border-color: transparent !important;
+    background: color-mix(in oklab, var(--muted) 60%, transparent) !important;
+    box-shadow: none !important;
+  }
+  /* Each message's action row shows only once the message is tapped. */
+  html:not(#lead-chat) [data-lead-chat] [data-message-actions] {
+    display: none !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-message-tapped] [data-message-actions] {
+    display: flex !important;
+    opacity: 1 !important;
+  }
+  /* The "…" menus hold full-size controls. */
+  html:not(#lead-chat) [data-lead-chat] [data-lead-mobile-more] button {
+    height: 36px !important;
+    min-height: 36px !important;
   }
 }
 /* The slim bar covers the top 36px of the transcript; the "Updating conversation" notice and

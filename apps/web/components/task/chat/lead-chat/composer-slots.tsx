@@ -2,6 +2,10 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { IconDots } from "@tabler/icons-react";
+import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
+import { cn } from "@/lib/utils";
 
 /**
  * A lead or autopilot chat has ONE composer box: the quick replies sit in its
@@ -90,12 +94,56 @@ export function LeadComposerMobileToolsRow() {
 }
 
 /**
+ * A "…" button that folds secondary controls on a phone. The content stays
+ * mounted (a slot may portal into it) and only shows while open; a tap on
+ * any control inside closes it.
+ */
+export function LeadMobileMore({
+  testId,
+  contentRef,
+  children,
+}: {
+  testId: string;
+  contentRef?: (element: HTMLElement | null) => void;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation("chat");
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative flex flex-none items-center">
+      <button
+        type="button"
+        data-testid={testId}
+        aria-label={t("chat:leadChatMore")}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground"
+      >
+        <IconDots className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <div
+        ref={contentRef}
+        data-lead-mobile-more=""
+        onClick={() => setOpen(false)}
+        className={cn(
+          "absolute bottom-full right-0 z-30 mb-1 flex items-center gap-1 rounded-md border border-border bg-popover p-1 shadow-md",
+          !open && "hidden",
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The strip along the bottom of the box: chips and the live line on the left,
  * the transcript's action icons on the right. A running agent's thin progress
  * bar lies along its top edge (the live line draws it there).
  */
 export function LeadComposerStrip() {
   const slots = useContext(LeadComposerSlotsContext);
+  const { isMobile } = useResponsiveBreakpoint();
   if (!slots) return null;
   return (
     <div
@@ -106,15 +154,22 @@ export function LeadComposerStrip() {
         <div
           ref={slots.setters.chips}
           data-lead-strip-chips
-          className="flex flex-none items-center gap-2.5 empty:hidden"
+          // On a phone the chips scroll sideways instead of pushing the "…" out.
+          className="flex flex-none items-center gap-2.5 empty:hidden max-sm:min-w-0 max-sm:shrink max-sm:overflow-x-auto max-sm:scrollbar-hide"
         />
         <div ref={slots.setters.live} className="min-w-0 flex-1" />
       </div>
-      <div
-        ref={slots.setters.actions}
-        data-lead-strip-actions
-        className="flex flex-none items-center"
-      />
+      {isMobile ? (
+        // A phone folds the transcript's action icons into one "…" so the
+        // status line gets the width.
+        <LeadMobileMore testId="lead-chat-strip-more" contentRef={slots.setters.actions} />
+      ) : (
+        <div
+          ref={slots.setters.actions}
+          data-lead-strip-actions
+          className="flex flex-none items-center"
+        />
+      )}
     </div>
   );
 }

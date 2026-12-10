@@ -275,5 +275,6 @@
   "leadChatShowLess": "閉じる",
   "leadChatGoalButton": "目標",
   "leadChatBackToTop": "先頭に戻る",
+  "leadChatMore": "その他",
   "leadChatRunningCommand": "{{command}} を実行中"
 }

@@ -275,5 +275,6 @@
   "leadChatShowLess": "접기",
   "leadChatGoalButton": "목표",
   "leadChatBackToTop": "맨 위로",
+  "leadChatMore": "더 보기",
   "leadChatRunningCommand": "{{command}} 실행 중"
 }

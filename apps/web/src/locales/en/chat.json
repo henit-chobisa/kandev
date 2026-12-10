@@ -275,5 +275,6 @@
   "leadChatShowLess": "Show less",
   "leadChatGoalButton": "Goal",
   "leadChatBackToTop": "Back to the top",
+  "leadChatMore": "More",
   "leadChatRunningCommand": "Running {{command}}"
 }
