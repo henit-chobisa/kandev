@@ -778,7 +778,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("server.writeTimeout", 30)
 	v.SetDefault("server.webInternalUrl", "")
 	v.SetDefault("server.webTitlePrefix", "")
-	v.SetDefault("notifications.webPushSubject", "mailto:admin@localhost.invalid")
+	v.SetDefault("notifications.webPushSubject", "https://github.com/kdlbs/kandev")
 	v.SetDefault("notifications.webPushAllowedHosts", "")
 	v.SetDefault("notifications.webhookAllowPrivateNetworks", false)
 

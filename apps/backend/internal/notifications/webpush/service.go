@@ -25,7 +25,7 @@ import (
 const (
 	// DefaultSubject is the VAPID "sub" claim used when none is configured.
 	// Push services use it only to contact the operator about abusive senders.
-	DefaultSubject = "mailto:admin@localhost.invalid"
+	DefaultSubject = "https://github.com/kdlbs/kandev"
 
 	// DefaultTTL is how long a push service may hold a message for an offline
 	// device. A stale "agent finished" alert is noise, so keep it short.
@@ -143,7 +143,9 @@ func NewService(repo store.WebPushRepository, sender Sender, subject string, log
 func NormalizeSubject(subject string) string {
 	subject = strings.TrimSpace(subject)
 	switch {
-	case subject == "":
+	case subject == "", strings.HasSuffix(subject, ".invalid"):
+		// Apple's push service answers 403 to a .invalid subject, so the old placeholder
+		// default is replaced too.
 		return DefaultSubject
 	case strings.HasPrefix(subject, "mailto:"), strings.HasPrefix(subject, "https://"):
 		return subject

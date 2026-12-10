@@ -97,7 +97,7 @@ var startupCatalog = []CatalogEntry{
 	{Key: "auth.tokenDuration", EnvVars: []string{"KANDEV_AUTH_TOKENDURATION"}, Owner: "auth", Default: "3600"},
 	{Key: "auth.sessionTTLHours", EnvVars: []string{"KANDEV_AUTH_SESSIONTTLHOURS"}, Owner: "auth", Default: "720"},
 	{Key: "auth.cookieName", EnvVars: []string{"KANDEV_AUTH_COOKIE_NAME"}, Owner: "auth", Default: ""},
-	{Key: "notifications.webPushSubject", EnvVars: []string{"KANDEV_WEBPUSH_SUBJECT"}, Owner: "notifications", Default: "mailto:admin@localhost.invalid"},
+	{Key: "notifications.webPushSubject", EnvVars: []string{"KANDEV_WEBPUSH_SUBJECT"}, Owner: "notifications", Default: "https://github.com/kdlbs/kandev"},
 	{Key: "notifications.stalledAfter", EnvVars: []string{"KANDEV_NOTIFICATIONS_STALLED_AFTER"}, Owner: "notifications", Default: "10m", Description: "How long a session at work may sit idle, with nothing running and nothing asked, before it is reported as stalled."},
 	{Key: "notifications.webPushAllowedHosts", EnvVars: []string{"KANDEV_WEBPUSH_ALLOWED_HOSTS"}, Owner: "notifications", Default: "", Description: "Comma-separated host suffixes for a self-hosted Web Push service."},
 	{Key: "logging.level", EnvVars: []string{"KANDEV_LOG_LEVEL"}, Owner: "logging", Default: "info"},

@@ -418,7 +418,7 @@ backend.
 
 | YAML key | Environment variable | Default | Current behavior |
 | --- | --- | --- | --- |
-| `notifications.webPushSubject` | `KANDEV_WEBPUSH_SUBJECT` | `mailto:admin@localhost.invalid` | Contact address sent to the push service. Use a `mailto:` or `https:` URL. A plain email address becomes a `mailto:` URL. |
+| `notifications.webPushSubject` | `KANDEV_WEBPUSH_SUBJECT` | `https://github.com/kdlbs/kandev` | Contact address sent to the push service. Use a `mailto:` or `https:` URL. A plain email address becomes a `mailto:` URL. |
 | `notifications.webPushAllowedHosts` | `KANDEV_WEBPUSH_ALLOWED_HOSTS` | empty | Comma-separated DNS suffixes for a self-hosted push service. Kandev also allows the standard Google, Mozilla, Apple, and Windows push hosts. |
 
 Only add a host suffix for a push service that you operate and trust. Users
