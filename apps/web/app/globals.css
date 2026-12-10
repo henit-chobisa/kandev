@@ -15,8 +15,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono:
-    "Monaspace Neon", "Geist Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace,
-    SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    "JetBrains Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, monospace;
   --font-mono-size: 12px;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -2187,7 +2187,7 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 }
 
 .shiki-code-block pre.shiki code {
-  font-family: var(--font-geist-mono, ui-monospace, monospace);
+  font-family: var(--font-mono, ui-monospace, monospace);
 }
 
 .debug {
@@ -2640,7 +2640,7 @@ html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-ite
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
-  font-size: 10.75px !important;
+  font-size: 11px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] {
   margin-top: 3px;
@@ -2650,7 +2650,7 @@ html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] > span:first-chi
   height: 3.5px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-label"] {
-  font-size: 10.25px !important;
+  font-size: 11px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid^="task-state-"] {
   width: 12px !important;
@@ -2705,12 +2705,16 @@ html.dark .sidebar-pr-pill:has(.text-purple-500) {
   background: rgba(122, 79, 194, 0.25);
 }
 
-/* ===== One typeface: Inter, bundled in /fonts/inter. The id lift outranks a theme plugin's
-   --font-sans (koala sets Geist). ===== */
+/* ===== One typeface: Inter, bundled in /fonts/inter, and one monospace: JetBrains Mono, bundled
+   in /fonts/jetbrains-mono. The id lift outranks a theme plugin's --font-sans and --font-mono
+   (koala sets Geist and Geist Mono). ===== */
 html:root:not(#app-font) {
   --font-sans:
     "Inter", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
     -apple-system, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, monospace;
 }
 html:root:not(#app-font) {
   font-feature-settings: "cv11", "ss01";
@@ -2733,6 +2737,36 @@ html:root:not(#app-font) .dockview-theme-kandev .dv-tab {
 html:root:not(#app-font) .dockview-theme-kandev .dv-tab.dv-active-tab {
   font-weight: 500;
   color: var(--foreground);
+}
+
+/* ===== One type scale: 11 / 12 / 13 / 15 / 20px. Tailwind's text-* steps are rem, so a theme's
+   15px root (koala) scaled them to 11.25, 13.125, 16.875 and 22.5px; they are pinned in px here.
+   Arbitrary sizes snap to the nearest step, and nothing readable sits below 11px. ===== */
+html:root:not(#app-font) {
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 15px;
+  --text-xl: 20px;
+  --text-2xl: 20px;
+}
+html:root:not(#app-font)
+  :is(
+    .text-\[9px\],
+    .text-\[10px\],
+    .text-\[10\.5px\],
+    .text-\[0\.65rem\],
+    .text-\[0\.7rem\],
+    .text-\[0\.72rem\]
+  ) {
+  font-size: 11px;
+}
+html:root:not(#app-font) :is(.text-\[11\.5px\], .text-\[0\.75rem\], .text-\[0\.8rem\]) {
+  font-size: 12px;
+}
+html:root:not(#app-font)
+  :is(.text-\[12\.5px\], .text-\[13\.5px\], .text-\[14px\], .text-\[0\.875rem\]) {
+  font-size: 13px;
 }
 
 /* Radix scroll areas wear the same rail as native scrollbars (see *::-webkit-scrollbar). */
@@ -2809,7 +2843,7 @@ html:not(#lead-chat) [data-lead-chat] .markdown-body :is(h1, h2, h3, h4) {
 }
 html:not(#lead-chat) [data-lead-chat] .markdown-body :not(pre) > code {
   font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace !important;
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   padding: 1px 5px !important;
   border-radius: 4px !important;
   border: 0 !important;
@@ -3023,7 +3057,7 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
   background: none !important;
   box-shadow: none !important;
   color: var(--muted-foreground) !important;
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   font-weight: 400 !important;
 }
 html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"]:hover {

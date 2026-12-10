@@ -424,7 +424,7 @@ function MessageMetaInfo({
   return (
     <>
       {showModel && sessionConfigText && (
-        <span className="min-w-0 truncate text-[10px] text-muted-foreground/60 font-mono">
+        <span className="min-w-0 truncate text-[11px] text-muted-foreground/60 font-sans tabular-nums">
           {sessionConfigText}
         </span>
       )}
@@ -550,7 +550,7 @@ export function MessageActions(props: MessageActionsProps) {
       {showDuration && durationSeconds !== null && (
         <span
           data-testid="message-turn-duration"
-          className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-[10px] text-muted-foreground/60 font-mono"
+          className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-[11px] text-muted-foreground/60 font-sans tabular-nums"
         >
           <IconHourglass className="h-3 w-3 shrink-0" aria-hidden="true" />
           {formatPromptDuration(durationSeconds, {

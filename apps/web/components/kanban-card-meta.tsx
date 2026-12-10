@@ -24,9 +24,8 @@ export function useKanbanCardPR(taskId: string): TaskPR | null {
   return pickPR(useAppStore((s) => getTaskPRsForCurrentWorkspace(s, taskId)));
 }
 
-/** The plugin's mono stack: Geist Mono first, then the app's mono fonts. */
-const MONO_FONT =
-  "[font-family:'Geist_Mono',var(--font-geist-mono,var(--font-mono,ui-monospace)),monospace]";
+/** Card meta (repo, PR number, counts) is not code: the app's Inter, with even-width digits. */
+const META_FONT = "font-sans tabular-nums";
 
 /** Repository short names, primary first, then " #<PR>" when the task has one. */
 function refText(task: Task, repositories: Repository[], pr: TaskPR | null): string {
@@ -78,7 +77,7 @@ export function KanbanCardRefRow({ task, pr }: { task: Task; pr: TaskPR | null }
       <span
         className={cn(
           "min-w-0 flex-1 truncate text-[11px] leading-[1.3] text-[#6b6b66] dark:text-muted-foreground",
-          MONO_FONT,
+          META_FONT,
         )}
       >
         {refText(task, repositories, pr)}
@@ -203,7 +202,7 @@ export function KanbanCardStatusRow({
         <span
           className={cn(
             "whitespace-nowrap text-[#55554f] dark:text-muted-foreground",
-            MONO_FONT,
+            META_FONT,
             nextLine,
           )}
         >

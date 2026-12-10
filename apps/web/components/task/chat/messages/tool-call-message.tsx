@@ -26,6 +26,7 @@ import {
   useResolvedPermission,
 } from "./use-permission-handlers";
 import { t } from "@/lib/i18n";
+import { shortToolTitle } from "./tool-row-label";
 
 const TOOL_ICON_RULES: Array<{ keywords: string[]; Icon: typeof IconCode }> = [
   { keywords: ["edit", "replace", "write", "save"], Icon: IconEdit },
@@ -242,7 +243,9 @@ export const ToolCallMessage = memo(function ToolCallMessage({
                 effectivePermissionPending && "text-amber-600 dark:text-amber-400",
               )}
             >
-              <span className="font-mono text-xs text-muted-foreground">{title}</span>
+              <span className="font-sans text-[13px] text-muted-foreground" title={title}>
+                {shortToolTitle(title)}
+              </span>
               {inlineOutput && (
                 <span
                   className={cn(
