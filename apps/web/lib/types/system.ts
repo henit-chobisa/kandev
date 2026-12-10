@@ -266,13 +266,28 @@ export type SleepInhibitionIssue =
 
 export interface SleepInhibitionSettings {
   enabled: boolean;
+  /** Minutes the host stays awake after the last work ends; absent means 15. */
+  grace_minutes?: number;
+  /** RFC 3339 time an away hold ends; absent when none is set. */
+  away_until?: string;
 }
+
+export type SleepInhibitionHoldReason = "work" | "grace" | "away";
 
 export interface SleepInhibitionStatus {
   platform: SleepInhibitionPlatform;
   supported: boolean;
   active: boolean;
   issue?: SleepInhibitionIssue;
+  reason?: SleepInhibitionHoldReason;
+  hold_until?: string;
+}
+
+/** A partial change: away_minutes starts an away hold from now, 0 cancels it. */
+export interface SleepInhibitionPatch {
+  enabled?: boolean;
+  grace_minutes?: number;
+  away_minutes?: number;
 }
 
 export interface SleepInhibitionResponse {

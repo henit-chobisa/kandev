@@ -43,6 +43,21 @@ type Service struct {
 	signal            chan struct{}
 	subscription      bus.Subscription
 	wg                sync.WaitGroup
+
+	// now is the clock; lastWorkAt is when work was last seen, which starts
+	// the grace period. lastWorkAt is read and written under reconcileMu.
+	now        func() time.Time
+	lastWorkAt time.Time
+}
+
+// WithClock replaces the service clock. Tests use it to step through the
+// grace period and the away hold.
+func WithClock(now func() time.Time) Option {
+	return func(service *Service) {
+		if now != nil {
+			service.now = now
+		}
+	}
 }
 
 // leaseWatch binds a lease completion channel to the generation that owned it.
@@ -63,6 +78,7 @@ func NewService(store *Store, sessions SessionReader, inhibitor Inhibitor, event
 		logger:            log,
 		reconcileInterval: defaultReconcileInterval,
 		status:            statusFor(inhibitor),
+		now:               time.Now,
 	}
 	for _, option := range options {
 		option(service)
@@ -160,6 +176,45 @@ func (s *Service) Update(ctx context.Context, settings Settings) (Response, erro
 	return s.Get(ctx)
 }
 
+// Apply changes some settings and keeps the rest. An away hold starts now
+// and lasts AwayMinutes; zero cancels it.
+func (s *Service) Apply(ctx context.Context, update Update) (Response, error) {
+	if s.store == nil {
+		return Response{}, errors.New("sleep inhibition settings store is unavailable")
+	}
+	settings, err := s.loadSettings(ctx)
+	if err != nil {
+		if !IsInvalidPersisted(err) {
+			return Response{}, err
+		}
+		settings = Settings{}
+	}
+	if update.Enabled != nil {
+		settings.Enabled = *update.Enabled
+	}
+	if update.GraceMinutes != nil {
+		settings.GraceMinutes = clampMinutes(*update.GraceMinutes, MaxGraceMinutes)
+	}
+	if update.AwayMinutes != nil {
+		settings.AwayUntil = nil
+		if minutes := clampMinutes(*update.AwayMinutes, MaxAwayMinutes); minutes > 0 {
+			until := s.now().UTC().Add(time.Duration(minutes) * time.Minute)
+			settings.AwayUntil = &until
+		}
+	}
+	return s.Update(ctx, settings)
+}
+
+func clampMinutes(minutes, limit int) int {
+	if minutes < 0 {
+		return 0
+	}
+	if minutes > limit {
+		return limit
+	}
+	return minutes
+}
+
 func (s *Service) handleSessionEvent(context.Context, *bus.Event) error {
 	s.signalReconcile()
 	return nil
@@ -218,7 +273,12 @@ func (s *Service) reconcile(ctx context.Context) leaseWatch {
 		}
 	}
 
+	now := s.now()
+	away := settings.AwayUntil != nil && now.Before(*settings.AwayUntil)
 	if !settings.Enabled {
+		s.lastWorkAt = time.Time{}
+	}
+	if !settings.Enabled && !away {
 		s.clearLeaseStatus(ctx)
 		return leaseWatch{}
 	}
@@ -227,16 +287,20 @@ func (s *Service) reconcile(ctx context.Context) leaseWatch {
 		return s.currentLeaseWatch()
 	}
 
-	working, err := s.hasWorkingSession(ctx)
+	reason, until, err := s.holdReason(ctx, settings, now, away)
 	if err != nil {
 		s.warn("Unable to read active task sessions for sleep inhibition", err)
 		return s.currentLeaseWatch()
 	}
 
-	if !working {
+	if reason == "" {
 		s.clearLeaseStatus(ctx)
 		return leaseWatch{}
 	}
+	s.setStatus(func(status *Status) {
+		status.Reason = reason
+		status.HoldUntil = until
+	})
 
 	s.mu.Lock()
 	lease := s.lease
@@ -304,10 +368,53 @@ func (s *Service) probeCapability(ctx context.Context) bool {
 	return true
 }
 
+// holdReason decides whether the Mac is held awake and why: work (a running
+// or starting session, or a lead with a child still in a working step), an
+// away hold, or the grace period after the last work. Callers hold
+// reconcileMu.
+func (s *Service) holdReason(ctx context.Context, settings Settings, now time.Time, away bool) (HoldReason, *time.Time, error) {
+	if settings.Enabled {
+		working, err := s.hasWork(ctx)
+		if err != nil {
+			return "", nil, err
+		}
+		if working {
+			s.lastWorkAt = now
+			return HoldWork, nil, nil
+		}
+	}
+	if away {
+		until := *settings.AwayUntil
+		return HoldAway, &until, nil
+	}
+	if settings.Enabled && !s.lastWorkAt.IsZero() {
+		until := s.lastWorkAt.Add(settings.Grace())
+		if now.Before(until) {
+			return HoldGrace, &until, nil
+		}
+		s.lastWorkAt = time.Time{}
+	}
+	return "", nil, nil
+}
+
+func (s *Service) hasWork(ctx context.Context) (bool, error) {
+	working, err := s.hasWorkingSession(ctx)
+	if err != nil || working {
+		return working, err
+	}
+	leads, ok := s.sessions.(LeadWorkReader)
+	if !ok {
+		return false, nil
+	}
+	return leads.HasLeadWithWorkingChildren(ctx)
+}
+
 func (s *Service) clearLeaseStatus(ctx context.Context) {
 	s.releaseLease(ctx)
 	s.setStatus(func(status *Status) {
 		status.Active = false
+		status.Reason = ""
+		status.HoldUntil = nil
 		if status.Supported {
 			status.Issue = ""
 		} else {

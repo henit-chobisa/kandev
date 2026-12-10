@@ -26,13 +26,20 @@ func handleGet(service *Service) gin.HandlerFunc {
 func handleUpdate(service *Service) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var request struct {
-			Enabled *bool `json:"enabled"`
+			Enabled      *bool `json:"enabled"`
+			GraceMinutes *int  `json:"grace_minutes"`
+			AwayMinutes  *int  `json:"away_minutes"`
 		}
-		if err := ctx.ShouldBindJSON(&request); err != nil || request.Enabled == nil {
+		if err := ctx.ShouldBindJSON(&request); err != nil ||
+			(request.Enabled == nil && request.GraceMinutes == nil && request.AwayMinutes == nil) {
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "enabled must be a boolean"})
 			return
 		}
-		response, err := service.Update(ctx.Request.Context(), Settings{Enabled: *request.Enabled})
+		response, err := service.Apply(ctx.Request.Context(), Update{
+			Enabled:      request.Enabled,
+			GraceMinutes: request.GraceMinutes,
+			AwayMinutes:  request.AwayMinutes,
+		})
 		if err != nil {
 			if errors.Is(err, ErrInvalidPersisted) {
 				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load sleep inhibition settings"})

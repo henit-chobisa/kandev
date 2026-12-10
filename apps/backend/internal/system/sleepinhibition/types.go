@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/kandev/kandev/internal/task/models"
 )
@@ -66,15 +67,61 @@ func IssueFromError(err error) IssueCode {
 	return IssueRequestFailed
 }
 
+// DefaultGraceMinutes is how long the Mac stays awake after the last work
+// ends, so a stalled or done notification still goes out.
+const DefaultGraceMinutes = 15
+
+// MaxGraceMinutes and MaxAwayMinutes bound what a client may ask for.
+const (
+	MaxGraceMinutes = 240
+	MaxAwayMinutes  = 24 * 60
+)
+
 type Settings struct {
 	Enabled bool `json:"enabled"`
+	// GraceMinutes keeps the Mac awake this long after the last work ends.
+	// Zero means DefaultGraceMinutes.
+	GraceMinutes int `json:"grace_minutes,omitempty"`
+	// AwayUntil keeps the Mac awake until this time even with no work, so
+	// work can be started from a phone later. Nil when no away hold is set.
+	AwayUntil *time.Time `json:"away_until,omitempty"`
 }
+
+// Grace is the effective grace period.
+func (s Settings) Grace() time.Duration {
+	minutes := s.GraceMinutes
+	if minutes <= 0 {
+		minutes = DefaultGraceMinutes
+	}
+	return time.Duration(minutes) * time.Minute
+}
+
+// HoldReason says why the Mac is held awake.
+type HoldReason string
+
+const (
+	HoldWork  HoldReason = "work"
+	HoldGrace HoldReason = "grace"
+	HoldAway  HoldReason = "away"
+)
 
 type Status struct {
 	Platform  Platform  `json:"platform"`
 	Supported bool      `json:"supported"`
 	Active    bool      `json:"active"`
 	Issue     IssueCode `json:"issue,omitempty"`
+	// Reason and HoldUntil describe the current hold: work (until it ends),
+	// grace or away (until HoldUntil). Empty when nothing is held.
+	Reason    HoldReason `json:"reason,omitempty"`
+	HoldUntil *time.Time `json:"hold_until,omitempty"`
+}
+
+// Update is a partial change to Settings. AwayMinutes starts an away hold of
+// that many minutes from now; zero cancels it.
+type Update struct {
+	Enabled      *bool
+	GraceMinutes *int
+	AwayMinutes  *int
 }
 
 type Response struct {
@@ -84,6 +131,13 @@ type Response struct {
 
 type SessionReader interface {
 	ListActiveTaskSessions(ctx context.Context) ([]*models.TaskSession, error)
+}
+
+// LeadWorkReader is the optional SessionReader capability that reports a
+// lead still waiting on a child in a working step. That lead's session is
+// idle, but its cards are at work, so the Mac stays awake.
+type LeadWorkReader interface {
+	HasLeadWithWorkingChildren(ctx context.Context) (bool, error)
 }
 
 type Lease interface {

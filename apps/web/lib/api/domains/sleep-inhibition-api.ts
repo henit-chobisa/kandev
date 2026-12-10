@@ -1,5 +1,9 @@
 import { fetchJson, fetchJsonWithRetry, type ApiRequestOptions } from "../client";
-import type { SleepInhibitionResponse, SleepInhibitionSettings } from "@/lib/types/system";
+import type {
+  SleepInhibitionPatch,
+  SleepInhibitionResponse,
+  SleepInhibitionSettings,
+} from "@/lib/types/system";
 
 const SLEEP_INHIBITION_PATH = "/api/v1/system/sleep-inhibition";
 
@@ -22,6 +26,21 @@ export async function updateSleepInhibitionSettings(
       ...(options?.init ?? {}),
       method: "PATCH",
       body: JSON.stringify(payload),
+    },
+  });
+}
+
+/** Changes some settings and keeps the rest (grace period, away hold). */
+export async function patchSleepInhibition(
+  patch: SleepInhibitionPatch,
+  options?: ApiRequestOptions,
+): Promise<SleepInhibitionResponse> {
+  return fetchJson<SleepInhibitionResponse>(SLEEP_INHIBITION_PATH, {
+    ...options,
+    init: {
+      ...(options?.init ?? {}),
+      method: "PATCH",
+      body: JSON.stringify(patch),
     },
   });
 }

@@ -16,7 +16,8 @@ import (
 func TestServiceReconcilesOneSharedLeaseAcrossWorkingSessions(t *testing.T) {
 	reader := &fakeSessionReader{}
 	inhibitor := &fakeInhibitor{platform: PlatformLinux, supported: true}
-	service := newTestService(t, reader, inhibitor)
+	clock := newFakeClock()
+	service := newTestService(t, reader, inhibitor, WithClock(clock.now))
 
 	if err := service.Start(context.Background()); err != nil {
 		t.Fatalf("start: %v", err)
@@ -40,7 +41,14 @@ func TestServiceReconcilesOneSharedLeaseAcrossWorkingSessions(t *testing.T) {
 		t.Fatalf("acquire count with two working sessions = %d, want 1", got)
 	}
 
+	// Work ended: the grace period keeps the lease, then it is released.
 	reader.set(session(models.TaskSessionStateWaitingForInput))
+	publishSessionEvent(t, service)
+	time.Sleep(10 * time.Millisecond)
+	if got := inhibitor.releaseCount(); got != 0 {
+		t.Fatalf("release count inside the grace period = %d, want 0", got)
+	}
+	clock.advance(DefaultGraceMinutes*time.Minute + time.Second)
 	publishSessionEvent(t, service)
 	waitFor(t, func() bool { return inhibitor.releaseCount() == 1 })
 
@@ -393,4 +401,81 @@ func (l *fakeLease) fail(err error) {
 		l.done <- err
 		close(l.done)
 	})
+}
+
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func newFakeClock() *fakeClock {
+	return &fakeClock{t: time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)}
+}
+
+func (c *fakeClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
+type leadWorkSessionReader struct {
+	fakeSessionReader
+	leads bool
+}
+
+func (r *leadWorkSessionReader) HasLeadWithWorkingChildren(context.Context) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.leads, nil
+}
+
+func TestServiceHoldReasons(t *testing.T) {
+	ctx := context.Background()
+	away := 180
+	off := 0
+	enabled := true
+	cases := []struct {
+		name    string
+		working bool
+		leads   bool
+		update  Update
+		advance time.Duration
+		want    HoldReason
+	}{
+		{"running session", true, false, Update{Enabled: &enabled}, 0, HoldWork},
+		{"lead waiting on a working card", false, true, Update{Enabled: &enabled}, 0, HoldWork},
+		{"nothing at work", false, false, Update{Enabled: &enabled}, 0, ""},
+		{"away with no work", false, false, Update{AwayMinutes: &away}, 0, HoldAway},
+		{"away ended", false, false, Update{AwayMinutes: &away}, 181 * time.Minute, ""},
+		{"away cancelled", false, false, Update{AwayMinutes: &off}, 0, ""},
+	}
+	for _, tc := range cases {
+		reader := &leadWorkSessionReader{leads: tc.leads}
+		if tc.working {
+			reader.set(session(models.TaskSessionStateRunning))
+		}
+		inhibitor := &fakeInhibitor{platform: PlatformDarwin, supported: true}
+		clock := newFakeClock()
+		eventBus := bus.NewMemoryEventBus(logger.Default())
+		service := NewService(NewStore(&memoryRawStore{}), reader, inhibitor, eventBus, nil, WithClock(clock.now))
+		if _, err := service.Apply(ctx, tc.update); err != nil {
+			t.Fatalf("%s: apply: %v", tc.name, err)
+		}
+		clock.advance(tc.advance)
+		service.reconcile(ctx)
+		response, err := service.Get(ctx)
+		if err != nil {
+			t.Fatalf("%s: get: %v", tc.name, err)
+		}
+		if response.Status.Reason != tc.want || response.Status.Active != (tc.want != "") {
+			t.Errorf("%s: reason = %q active = %v, want %q", tc.name, response.Status.Reason, response.Status.Active, tc.want)
+		}
+		service.Stop()
+	}
 }
