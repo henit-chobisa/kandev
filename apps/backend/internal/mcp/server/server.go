@@ -1827,6 +1827,27 @@ Removing the last edge unblocks the task but does NOT start it: an automatic sta
 	)
 }
 
+// registerSetTaskBlockersTool registers set_task_blockers_kandev, task mode
+// only: a lead replaces the full list of tasks one direct child waits for.
+func (s *Server) registerSetTaskBlockersTool() {
+	s.mcpServer.AddTool(
+		mcp.NewTool("set_task_blockers_kandev",
+			mcp.WithDescription(`Replace the full list of tasks a direct child task waits for. Only the child's direct parent may call this. blocked_by is the complete new list: pass [] to clear every blocker, or the ids that should remain. Ids must be tasks in the same workspace; self-blocks and cycles are rejected. When the new list leaves nothing unfinished and the child was created to start when unblocked, it starts now, as if its last blocker had finished. Returns the child's resulting depends_on list.`),
+			mcp.WithReadOnlyHintAnnotation(false),
+			mcp.WithDestructiveHintAnnotation(false),
+			mcp.WithIdempotentHintAnnotation(true),
+			mcp.WithOpenWorldHintAnnotation(false),
+			mcp.WithString(mcpKeyTaskID, mcp.Required(), mcp.Description("The direct child task's full UUID.")),
+			mcp.WithArray("blocked_by",
+				mcp.Required(),
+				mcp.Description("The complete list of task ids the child waits for. [] clears all blockers."),
+				mcp.Items(map[string]any{"type": "string"}),
+			),
+		),
+		s.wrapHandler("set_task_blockers_kandev", s.setTaskBlockersHandler()),
+	)
+}
+
 // registerSpawnSessionTool registers spawn_session_kandev. Spawns an ADDITIONAL
 // agent session on an existing task (usually the caller's own) — unlike
 // create_task_kandev, no new task is created: the spawned session shares the

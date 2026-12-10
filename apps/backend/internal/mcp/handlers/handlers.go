@@ -329,6 +329,7 @@ type Handlers struct {
 	walkthroughService     *service.WalkthroughService
 	sessionLauncher        SessionLauncher
 	taskStopper            TaskStopper
+	unblockedLauncher      UnblockedTaskLauncher
 	externalSessionControl ExternalSessionControl
 	titleBranchRenamer     TaskTitleBranchRenamer
 	stopTaskGetter         func(context.Context, string) (*models.Task, error)
@@ -500,6 +501,12 @@ func (h *Handlers) SetPromptReader(reader PromptReader) {
 	h.promptReader = reader
 }
 
+// SetUnblockedTaskLauncher wires the orchestrator-owned start of a task whose
+// blockers a direct parent just edited away.
+func (h *Handlers) SetUnblockedTaskLauncher(launcher UnblockedTaskLauncher) {
+	h.unblockedLauncher = launcher
+}
+
 // SetTaskStopper wires the orchestrator-owned halt operation.
 func (h *Handlers) SetTaskStopper(stopper TaskStopper) {
 	h.taskStopper = stopper
@@ -655,6 +662,7 @@ func (h *Handlers) registerTaskMutationHandlers(d *guardedMCPDispatcher) {
 	d.RegisterFunc(ws.ActionMCPUpdateTaskChangeRequestAutomation, h.handleUpdateTaskChangeRequestAutomation)
 	d.RegisterFunc(ws.ActionMCPAddTaskDependency, h.handleAddTaskDependency)
 	d.RegisterFunc(ws.ActionMCPRemoveTaskDependency, h.handleRemoveTaskDependency)
+	d.RegisterFunc(ws.ActionMCPSetTaskBlockers, h.handleSetTaskBlockers)
 	d.RegisterFunc(ws.ActionMCPAddBranchToTask, h.handleAddBranchToTask)
 	d.RegisterFunc(ws.ActionMCPAddWorkspaceSources, h.handleAddWorkspaceSources)
 	d.RegisterFunc(ws.ActionMCPUpdateRepositoryBaseBranch, h.handleUpdateRepositoryBaseBranch)

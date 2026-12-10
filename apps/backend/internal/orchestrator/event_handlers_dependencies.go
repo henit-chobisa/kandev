@@ -102,10 +102,42 @@ func (s *Service) evaluateDependentAfterPredecessorChange(
 		}
 		return
 	}
-	// Every predecessor resolved successfully. Publish, then enter the SAME
-	// auto-start chokepoint every other automated launch uses, so the existing
-	// deferred-launch claim keeps this to one session even if WIP promotion
-	// reaches the task at the same moment.
+	// Every predecessor resolved successfully.
+	s.startUnblockedDependent(ctx, dependentID, predecessorID)
+}
+
+// LaunchIfUnblocked starts a task whose blockers a direct parent just edited
+// (set_task_blockers_kandev). When the edit leaves nothing unresolved, the task
+// takes the same path as one whose last predecessor finished: it launches only
+// if it recorded a start-when-unblocked intent, through the same chokepoint.
+// A task still waiting on something is left alone.
+func (s *Service) LaunchIfUnblocked(ctx context.Context, taskID string) {
+	if s.dependencyReader == nil {
+		return
+	}
+	// A task with no deferred launch has nothing to fire; skip the resolution
+	// event too, so an edit on an ordinary card announces nothing.
+	if task, err := s.repo.GetTask(ctx, taskID); err != nil || task == nil ||
+		!taskservice.HasStartWhenUnblockedIntent(task) {
+		return
+	}
+	blocked, _, err := s.dependencyReader.DependencyGate(ctx, taskID)
+	if err != nil {
+		s.logger.Warn("blocker edit: gate lookup failed",
+			zap.String("task_id", taskID), zap.Error(err))
+		return
+	}
+	if blocked {
+		return
+	}
+	s.startUnblockedDependent(ctx, taskID, "")
+}
+
+// startUnblockedDependent publishes the resolution, then enters the SAME
+// auto-start chokepoint every other automated launch uses, so the existing
+// deferred-launch claim keeps this to one session even if WIP promotion
+// reaches the task at the same moment.
+func (s *Service) startUnblockedDependent(ctx context.Context, dependentID, predecessorID string) {
 	s.publishDependenciesResolved(ctx, dependentID, predecessorID)
 	task, err := s.repo.GetTask(ctx, dependentID)
 	if err != nil || task == nil {

@@ -2802,6 +2802,7 @@ func registerMCPAndDebugRoutes(
 	mcpHandlers.SetPromptWriter(p.services.Prompts, func() bool { return p.authSvc != nil && p.authSvc.Mode() != auth.ModeDisabled })
 	mcpHandlers.SetTaskStopper(p.orchestratorSvc)
 	if p.orchestratorSvc != nil {
+		mcpHandlers.SetUnblockedTaskLauncher(p.orchestratorSvc)
 		mcpHandlers.SetExternalSessionControl(p.orchestratorSvc)
 	}
 	mcpHandlers.SetAgentPermissionService(p.orchestratorSvc)

@@ -503,6 +503,7 @@ const (
 	ActionMCPUpdateTaskChangeRequestAutomation     = "mcp.update_task_change_request_automation"
 	ActionMCPAddTaskDependency                     = "mcp.add_task_dependency"
 	ActionMCPRemoveTaskDependency                  = "mcp.remove_task_dependency"
+	ActionMCPSetTaskBlockers                       = "mcp.set_task_blockers"
 	ActionMCPAddBranchToTask                       = "mcp.add_branch_to_task"
 	ActionMCPAddWorkspaceSources                   = "mcp.add_workspace_sources"
 	ActionMCPUpdateRepositoryBaseBranch            = "mcp.update_repository_base_branch"
