@@ -3079,12 +3079,18 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
   }
 }
 
-/* iPhone: keep the composer clear of the screen's rounded bottom corners and home bar. A screen with the
-   mobile session tab bar already sits above them, so only views without it get the inset. */
+/* iPhone: where the composer is the last thing on screen (no session tab bar under it), it hugs the
+   screen's own rounded bottom corners instead of floating near them: edge to edge, the bottom corners
+   follow the screen curve, and its last row sits above the home bar. */
 @media (hover: none) and (pointer: coarse) {
-  html:not(#safe-area) body:not(:has([data-testid="mobile-session-nav-panels"])) [data-testid="chat-input-area"] {
-    padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
-    padding-left: max(12px, env(safe-area-inset-left)) !important;
-    padding-right: max(12px, env(safe-area-inset-right)) !important;
+  html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] {
+    padding: 6px 0 0 0 !important;
+  }
+  html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] :has(> [data-testid="lead-chat-composer-strip"]) {
+    border-radius: 18px 18px 52px 52px !important;
+    border-bottom-width: 0 !important;
+  }
+  html:not(#hug) [data-testid="threads-board"] [data-testid="lead-chat-composer-strip"] {
+    padding: 8px 32px max(14px, env(safe-area-inset-bottom)) !important;
   }
 }
