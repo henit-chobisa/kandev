@@ -239,6 +239,15 @@ export type LeadLiveState =
  * The live line in the composer's bottom strip: what the agent is doing right
  * now. A running agent's thin indeterminate bar lies along the strip's top edge.
  */
+/** "mcp__kandev__get_task_conversation_kandev" reads as "Kandev: get task conversation". */
+function readableToolName(name: string): string {
+  const m = /^mcp__([a-z0-9-]+)__(.+)$/i.exec(name);
+  if (!m) return name;
+  const server = m[1];
+  const tool = m[2].replace(new RegExp(`_${server}$`, "i"), "").replace(/_/g, " ");
+  return `${server.charAt(0).toUpperCase()}${server.slice(1)}: ${tool}`;
+}
+
 export function LeadLiveLine({ state }: { state: LeadLiveState }) {
   const { t } = useTranslation("chat");
   const formatDuration = useFormatLeadDuration();
@@ -256,7 +265,7 @@ export function LeadLiveLine({ state }: { state: LeadLiveState }) {
   }
   const label = state.command
     ? t("chat:leadChatRunningCommand", { command: state.command })
-    : state.label || t("chat:leadChatWorking");
+    : (state.label && readableToolName(state.label)) || t("chat:leadChatWorking");
   const elapsed = state.since !== null ? formatDuration((now - state.since) / 1000) : null;
   return (
     <div data-testid="lead-chat-live-line" className="flex min-w-0 items-center gap-1.5">

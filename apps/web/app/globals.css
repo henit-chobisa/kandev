@@ -3067,3 +3067,14 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
   width: 12px;
   height: 12px;
 }
+
+/* iOS zooms the page into any text field under 16px. On touch screens every field is 16px, so typing never zooms. */
+@media (hover: none) and (pointer: coarse) {
+  html:not(#no-zoom) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  html:not(#no-zoom) textarea,
+  html:not(#no-zoom) select,
+  html:not(#no-zoom) [contenteditable="true"],
+  html:not(#lead-chat):not(#no-zoom) [data-lead-chat] [data-testid="chat-input-editor"] {
+    font-size: 16px !important;
+  }
+}
