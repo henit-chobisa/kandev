@@ -332,6 +332,8 @@ export type SessionBackendMessageMap = {
     TaskSessionNotificationPayload
   >;
   "session.failed": BackendMessage<"session.failed", TaskSessionNotificationPayload>;
+  "session.stalled": BackendMessage<"session.stalled", TaskSessionNotificationPayload>;
+  "task.done": BackendMessage<"task.done", TaskSessionNotificationPayload>;
   "session.agentctl_starting": BackendMessage<
     "session.agentctl_starting",
     TaskSessionAgentctlPayload

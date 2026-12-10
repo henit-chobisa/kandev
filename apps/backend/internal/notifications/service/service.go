@@ -308,6 +308,22 @@ var webPushDefaultEvents = []string{
 	EventTaskSessionPermissionAsked,
 	EventTaskSessionFailed,
 	EventTaskSessionTurnFinished,
+	EventTaskSessionStalled,
+	EventTaskDone,
+}
+
+// loopEvents are the walk-away events: a card that stalled, a feature that
+// is done. They start on for the providers that reach a person away from the
+// screen (Web Push and macOS system notifications) and off for the rest.
+var loopEvents = []string{EventTaskSessionStalled, EventTaskDone}
+
+// loopEventsOfferedKey marks, in a provider's config, that loopEvents were
+// switched on for it once. A provider created before these events existed
+// gets them once; after that the user's choice stands.
+const loopEventsOfferedKey = "loop_events_offered"
+
+func loopEventsDefaultOn(providerType models.ProviderType) bool {
+	return providerType == models.ProviderTypeWebPush || providerType == models.ProviderTypeSystem
 }
 
 // EnsureWebPushProvider creates the user's Web Push provider on first use. An
@@ -333,7 +349,7 @@ func (s *Service) EnsureWebPushProvider(ctx context.Context, userID string) erro
 		UserID:  userID,
 		Name:    "Web Push",
 		Type:    models.ProviderTypeWebPush,
-		Config:  map[string]interface{}{},
+		Config:  map[string]interface{}{loopEventsOfferedKey: true},
 		Enabled: true,
 	}, webPushDefaultEvents)
 }
@@ -716,7 +732,7 @@ func (s *Service) ensureDefaultProviders(ctx context.Context, userID string) err
 			return err
 		}
 	}
-	return nil
+	return s.offerLoopEvents(ctx, providers)
 }
 
 // ensureSystemProvider creates the system notification provider if the adapter is available.
@@ -731,15 +747,55 @@ func (s *Service) ensureSystemProvider(ctx context.Context, userID string) error
 		Name:   "System Notifications",
 		Type:   models.ProviderTypeSystem,
 		Config: map[string]interface{}{
-			"sound_enabled": false,
+			"sound_enabled":      false,
+			loopEventsOfferedKey: true,
 		},
 		Enabled: true,
 	}
-	return s.repo.CreateProviderWithSubscriptions(ctx, provider, []string{
+	return s.repo.CreateProviderWithSubscriptions(ctx, provider, append([]string{
 		EventTaskSessionClarificationAsked,
 		EventOfficeInboxItem,
 		EventSystemUpdateAvailable,
-	})
+	}, loopEvents...))
+}
+
+// offerLoopEvents switches loopEvents on, once, for an existing Web Push or
+// system provider created before they existed. Callers hold
+// defaultProvidersMu.
+func (s *Service) offerLoopEvents(ctx context.Context, providers []*models.Provider) error {
+	for _, provider := range providers {
+		if !loopEventsDefaultOn(provider.Type) {
+			continue
+		}
+		if offered, _ := provider.Config[loopEventsOfferedKey].(bool); offered {
+			continue
+		}
+		subs, err := s.repo.ListSubscriptionsByProvider(ctx, provider.ID)
+		if err != nil {
+			return err
+		}
+		events := make([]string, 0, len(subs)+len(loopEvents))
+		for _, sub := range subs {
+			if sub.Enabled && !containsEvent(events, sub.EventType) {
+				events = append(events, sub.EventType)
+			}
+		}
+		for _, event := range loopEvents {
+			if !containsEvent(events, event) {
+				events = append(events, event)
+			}
+		}
+		config := make(map[string]interface{}, len(provider.Config)+1)
+		for key, value := range provider.Config {
+			config[key] = value
+		}
+		config[loopEventsOfferedKey] = true
+		provider.Config = config
+		if err := s.repo.UpdateProviderWithSubscriptions(ctx, provider, &events); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // TestProvider fires a test notification through a provider the caller owns.
