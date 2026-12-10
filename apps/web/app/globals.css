@@ -128,9 +128,9 @@
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --scrollbar-thumb: oklch(0.78 0 0);
-  --scrollbar-thumb-hover: oklch(0.66 0 0);
-  --scrollbar-track: var(--background);
+  --scrollbar-thumb: rgba(60, 50, 40, 0.18);
+  --scrollbar-thumb-hover: rgba(60, 50, 40, 0.32);
+  --scrollbar-track: transparent;
   --sidebar-ring: var(--ring);
 
   --git-addition: 63 185 80;
@@ -187,9 +187,9 @@
   --sidebar-accent: #2a2a2a;
   --sidebar-accent-foreground: #d4d4d4;
   --sidebar-border: #262626;
-  --scrollbar-thumb: rgba(100, 100, 100, 0.5);
-  --scrollbar-thumb-hover: rgba(130, 130, 130, 0.6);
-  --scrollbar-track: var(--background);
+  --scrollbar-thumb: rgba(200, 200, 200, 0.22);
+  --scrollbar-thumb-hover: rgba(200, 200, 200, 0.38);
+  --scrollbar-track: transparent;
   --sidebar-ring: var(--ring);
 
   --git-addition: 63 185 80;
@@ -510,19 +510,20 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   }
 }
 
+/* One scroll rail everywhere: 8px, no track, a soft rounded thumb (2px inset). */
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
-*::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
   background: var(--scrollbar-track);
-  border-radius: 8px;
 }
 
 *::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 8px;
+  border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -543,18 +544,6 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   scrollbar-width: thin;
 }
 
-:root:not(.dark) .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
-  --scrollbar-thumb: #d0d0ca;
-}
-
-.kanban-scroll-region[data-kanban-scroll-axis="horizontal"]::-webkit-scrollbar {
-  height: 6px;
-}
-
-.kanban-scroll-region[data-kanban-scroll-axis="horizontal"]::-webkit-scrollbar-thumb {
-  border: 0;
-  border-radius: 3px;
-}
 
 .kanban-scroll-region::-webkit-scrollbar-track {
   background: transparent;
@@ -2745,17 +2734,22 @@ html:root:not(#app-font) body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* The sidebar scroll rail: thin, no track, a soft rounded thumb. Cards keep clear of it. */
-html:not(#sidebar-rows) .task-sidebar-scroll-root [data-slot="scroll-area-scrollbar"] {
-  width: 8px !important;
-  padding: 2px !important;
+/* Radix scroll areas wear the same rail as native scrollbars (see *::-webkit-scrollbar). */
+[data-slot="scroll-area-scrollbar"] {
+  padding: 2px;
   border: 0 !important;
-  background: transparent !important;
+  background: transparent;
 }
-html:not(#sidebar-rows) .task-sidebar-scroll-root [data-slot="scroll-area-thumb"] {
-  border-radius: 999px !important;
-  background: rgba(60, 50, 40, 0.18) !important;
+[data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+  width: 8px;
 }
-html:not(#sidebar-rows) .task-sidebar-scroll-root [data-slot="scroll-area-thumb"]:hover {
-  background: rgba(60, 50, 40, 0.32) !important;
+[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] {
+  height: 8px;
+}
+[data-slot="scroll-area-thumb"] {
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+}
+[data-slot="scroll-area-thumb"]:hover {
+  background: var(--scrollbar-thumb-hover);
 }
