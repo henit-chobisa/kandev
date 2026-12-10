@@ -322,6 +322,34 @@ describe("TaskTitleHoverCard — subtask cap and dismissal", () => {
 
     expect(onParentClick).not.toHaveBeenCalled();
   });
+
+  it("lets a right-click on the title reach the card's context menu", () => {
+    const onParentContextMenu = vi.fn();
+    render(
+      <StateProvider
+        initialState={{
+          kanban: {
+            workflowId: "wf-1",
+            steps: [],
+            tasks: [
+              makeTask({ id: "parent-1" }),
+              makeTask({ id: "child-1", parentTaskId: "parent-1" }),
+            ],
+          },
+        }}
+      >
+        <div onContextMenu={onParentContextMenu} data-testid="parent-row">
+          <TaskTitleHoverCard taskId="parent-1" title={LONG_TITLE}>
+            <span data-testid="trigger">{LONG_TITLE}</span>
+          </TaskTitleHoverCard>
+        </div>
+      </StateProvider>,
+    );
+
+    fireEvent.contextMenu(screen.getByTestId(PREVIEW_TRIGGER_TEST_ID));
+
+    expect(onParentContextMenu).toHaveBeenCalledTimes(1);
+  });
 });
 
 type TitleCardProps = Partial<{
