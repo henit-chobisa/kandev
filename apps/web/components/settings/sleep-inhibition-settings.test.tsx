@@ -85,7 +85,7 @@ describe("SleepInhibitionSettings", () => {
     const tooltip = (await screen.findAllByRole("tooltip"))[0];
     expect(tooltip).toBeTruthy();
     expect(tooltip?.textContent).toContain("macOS runs");
-    expect(tooltip?.textContent).toContain("/usr/bin/caffeinate -i -w <kandev-pid>");
+    expect(tooltip?.textContent).toContain("/usr/bin/caffeinate -i -s -w <kandev-pid>");
     expect(tooltip?.textContent).toContain("Windows calls");
     expect(tooltip?.textContent).toContain("Linux asks systemd-logind");
   });
