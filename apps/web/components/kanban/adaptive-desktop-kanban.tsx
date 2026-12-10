@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowStep } from "@/components/kanban-column";
 import { useDesktopKanbanPan } from "@/hooks/domains/kanban/use-desktop-kanban-pan";
@@ -82,7 +82,8 @@ export function AdaptiveDesktopKanban({
             <div
               ref={laneGridRef}
               data-testid="desktop-kanban-lane-grid"
-              className="flex h-full min-h-0 w-max flex-none gap-2.5 px-4"
+              className="flex h-full min-h-0 w-max flex-none gap-[10px] px-[16px]"
+              style={{ "--kanban-lanes": steps.length } as CSSProperties}
             >
               {steps.map((step) => (
                 <div

@@ -101,12 +101,13 @@ function HomeBoardColumnHeader({
   return (
     <div
       ref={headerRef}
-      className="mb-1.5 flex min-h-[22px] shrink-0 items-center gap-1.5 px-[3px] pt-[3px] pb-[2px]"
+      className="mb-[6px] flex min-h-[22px] shrink-0 items-center gap-[6px] px-[3px] pt-[3px] pb-[2px]"
     >
       <div
         data-testid="kanban-column-dot"
+        data-last-step={isLastStep || undefined}
         className={cn(
-          "h-2 w-2 shrink-0 rounded-full",
+          "h-[8px] w-[8px] shrink-0 rounded-full",
           isLastStep ? "bg-[#2e8b4e] dark:bg-emerald-500" : "bg-[#8a8a84] dark:bg-muted-foreground",
         )}
       />
@@ -363,7 +364,7 @@ function EmptyLane() {
   return (
     <div
       data-testid="kanban-column-empty"
-      className="rounded-md border border-dashed border-[#d6d6d0] p-2.5 text-[11px] text-[#6b6b66] dark:border-border dark:text-muted-foreground"
+      className="rounded-[6px] border border-dashed border-[#d6d6d0] p-[10px] text-[11px] text-[#6b6b66] dark:border-border dark:text-muted-foreground"
     >
       {t("kanban:homeBoard.nothingHere")}
     </div>
@@ -375,7 +376,7 @@ function DropSlot() {
     <div
       data-testid="kanban-column-drop-slot"
       aria-hidden="true"
-      className="mx-1 mt-0.5 h-[76px] shrink-0 rounded-md border-[1.5px] border-dashed border-[#284b63] bg-[#284b63]/[.06] dark:border-primary dark:bg-primary/10"
+      className="mx-[4px] mt-[2px] h-[76px] shrink-0 rounded-[6px] border-[1.5px] border-dashed border-[#284b63] bg-[#284b63]/[.06] dark:border-primary dark:bg-primary/10"
     />
   );
 }

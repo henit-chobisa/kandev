@@ -74,7 +74,7 @@ function KanbanCardPriorityBars({ priority }: { priority?: Task["priority"] }) {
 export function KanbanCardRefRow({ task, pr }: { task: Task; pr: TaskPR | null }) {
   const repositories = useActiveWorkspaceRepositories();
   return (
-    <div className="flex items-center gap-1.5" data-testid="kanban-card-ref-row">
+    <div className="flex items-center gap-[6px]" data-testid="kanban-card-ref-row">
       <span
         className={cn(
           "min-w-0 flex-1 truncate text-[11px] leading-[1.3] text-[#6b6b66] dark:text-muted-foreground",
@@ -101,14 +101,14 @@ export function KanbanCardNextRow({ task, state }: { task: Task; state: CardStat
     <div
       data-testid="kanban-card-next-row"
       className={cn(
-        "flex items-start gap-1.5 text-[11px] leading-[1.4]",
+        "flex items-start gap-[6px] text-[11px] leading-[1.4]",
         needs ? "text-[#8a4300] dark:text-amber-400" : "text-[#1f4fa8] dark:text-blue-400",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "mt-1 h-1.5 w-1.5 flex-none rounded-[3px]",
+          "mt-[4px] h-[6px] w-[6px] flex-none rounded-[3px]",
           needs ? "bg-[#d9730d] dark:bg-amber-400" : "bg-[#2f5fd0] dark:bg-blue-400",
           !needs && "motion-safe:animate-pulse",
         )}
@@ -130,7 +130,7 @@ const CHECKS_TONE_CLASS: Record<ChecksChip["tone"], string> = {
   neutral: "bg-[#f0f0ec] text-[#44443f] dark:bg-muted dark:text-muted-foreground",
 };
 
-const CHIP_CLASS = "rounded-[5px] px-1.5 py-px";
+const CHIP_CLASS = "rounded-[5px] px-[6px] py-px";
 
 export function KanbanCardStatusRow({
   task,
@@ -146,7 +146,7 @@ export function KanbanCardStatusRow({
   const diff = pr ? formatDiff(pr.additions, pr.deletions) : "";
   const ago = task.updatedAt ? formatCardAge(task.updatedAt, t("common:justNow")) : "";
   // With a diff, chips stay on one line and diff + time move to the next, 6px below.
-  const nextLine = diff ? "mt-1.5" : undefined;
+  const nextLine = diff ? "mt-[6px]" : undefined;
   return (
     <div
       data-testid="kanban-card-status-row"

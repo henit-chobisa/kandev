@@ -2502,3 +2502,107 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
     border: 2px dashed var(--primary);
   }
 }
+
+/*
+ * Home board: hold the approved look against theme plugins.
+ * Theme plugins (koala and the like) paint every kanban column and card with
+ * !important rules. The Home board is the designed board, so it keeps its own
+ * surface. ":not(#home-board)" matches every element and only lifts specificity
+ * above class/attribute selectors, so these rules win however a theme is written.
+ * Sizes are px: a theme that shrinks the root font must not shrink the board.
+ */
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] [data-testid^="kanban-column-"]:not([data-testid="kanban-column-scroll"], [data-testid="kanban-column-dot"], [data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] [data-testid^="kanban-column-"]:not([data-testid="kanban-column-scroll"], [data-testid="kanban-column-dot"], [data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) > * {
+  opacity: 1 !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-scroll"] {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"] {
+  width: 8px !important;
+  height: 8px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background: #8a8a84 !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"][data-last-step] {
+  background: #2e8b4e !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] :is([data-testid="kanban-column-empty"], [data-testid="kanban-column-drop-slot"]) {
+  border-radius: 6px !important;
+  margin: 0 !important;
+  padding: 10px !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-empty"] {
+  background: transparent !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] h2 {
+  font-size: 12px !important;
+  line-height: 1.4286 !important;
+  color: #1d1d1b !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] {
+  background: #fff !important;
+  border: 1px solid #e4e4df !important;
+  border-radius: 6px !important;
+  margin: 0 0 6px !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:hover {
+  border-color: #c8c8c2 !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:is(.ring-1, .ring-2) {
+  border-color: #284b63 !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] > div {
+  padding: 8px 10px !important;
+}
+html:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] [data-testid="task-card-title"] {
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  margin-top: 0 !important;
+  color: #1d1d1b !important;
+}
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"] {
+  background: var(--muted-foreground) !important;
+}
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-testid="kanban-column-dot"][data-last-step] {
+  background: rgb(16 185 129) !important;
+}
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-step-id] h2,
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] [data-testid="task-card-title"] {
+  color: var(--foreground) !important;
+}
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card] {
+  background: var(--card) !important;
+  border-color: var(--border) !important;
+}
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:hover {
+  border-color: color-mix(in oklab, var(--foreground) 25%, var(--border)) !important;
+}
+html.dark:not(#home-board) [data-testid="desktop-kanban-layout"] [data-kanban-card]:is(.ring-1, .ring-2) {
+  border-color: var(--primary) !important;
+}
+/* Lanes snap to their start; keep the grid's 16px gutter so the edge fade never covers the first lane. */
+[data-testid="desktop-kanban-layout"] .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
+  scroll-padding-inline: 16px;
+}
+/* Lanes are 280px, shrinking to 248px so a short workflow fits the window without a sideways scroll. */
+[data-testid="desktop-kanban-scroll-window"] {
+  container-type: inline-size;
+}
+[data-testid="desktop-kanban-lane-grid"] > [data-kanban-step-id] {
+  width: clamp(
+    248px,
+    calc((100cqw - 32px - (var(--kanban-lanes, 1) - 1) * 10px) / var(--kanban-lanes, 1)),
+    280px
+  );
+}

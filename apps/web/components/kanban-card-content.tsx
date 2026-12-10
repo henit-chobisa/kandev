@@ -106,16 +106,16 @@ function HomeBoardCardBody({
   const pr = useKanbanCardPR(task.id);
   const state = cardState(task, isLastStep);
   return (
-    <div className="flex flex-col gap-1.5" data-testid="kanban-card-home-body">
+    <div className="flex flex-col gap-[6px]" data-testid="kanban-card-home-body">
       <KanbanCardRefRow task={task} pr={pr} />
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1" data-testid="kanban-card-title-row">
+      <div className="flex items-start justify-between gap-[8px]">
+        <div className="flex min-w-0 flex-1 items-center gap-[4px]" data-testid="kanban-card-title-row">
           <CardTitle
             task={task}
             enableTitleHover={enableTitleHover}
             className="text-xs leading-[1.35] text-[#1d1d1b] dark:text-foreground"
           />
-          <PRTaskIcon taskId={task.id} prInfo={taskPRInfoFromSummary(task.statusSummary)} />
+          {/* No PR glyph here: the ref row above already reads "repo #123" and the status row carries its checks. */}
           <MRTaskIcon taskId={task.id} />
           <RegisteredChangeRequestTaskIcon taskId={task.id} />
           <TaskCardIndicators task={task} />
