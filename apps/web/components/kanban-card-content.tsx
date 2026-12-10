@@ -116,6 +116,7 @@ function HomeBoardCardBody({
             enableTitleHover={enableTitleHover}
             className="text-xs leading-[1.35] text-[#1d1d1b] dark:text-foreground"
           />
+          <PRTaskIcon taskId={task.id} prInfo={taskPRInfoFromSummary(task.statusSummary)} />
           <MRTaskIcon taskId={task.id} />
           <RegisteredChangeRequestTaskIcon taskId={task.id} />
           <TaskCardIndicators task={task} />
@@ -124,7 +125,7 @@ function HomeBoardCardBody({
         {actions}
       </div>
       <KanbanCardRelationship task={task} />
-      <KanbanCardBadges task={task} hideSessionCount hideQueuedStep className="mt-0" />
+      <KanbanCardBadges task={task} hideSessionCount className="mt-0" />
       <TaskCardTags task={task} />
       <KanbanCardNextRow task={task} state={state} />
       <KanbanCardStatusRow task={task} state={state} pr={pr} />

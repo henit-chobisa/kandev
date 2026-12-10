@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { KanbanCardPriorityIndicator } from "@/components/kanban-card-priority-indicator";
 import { useAppStore } from "@/components/state-provider";
 import { getTaskPRsForCurrentWorkspace } from "@/hooks/domains/github/use-task-pr-tooltip-hydration";
 import { formatRelative } from "@/lib/i18n/formats";
@@ -13,36 +14,12 @@ import {
   type ChecksChip,
 } from "@/lib/kanban/card-meta";
 import { taskPRInfoFromSummary } from "@/lib/task-pr-info";
-import { TASK_PRIORITY_LABEL_KEYS, isTaskPriority } from "@/lib/tasks/task-priority";
 import { cn } from "@/lib/utils";
 import type { RepositoryChip, Task } from "@/components/kanban-card-types";
 import type { TaskPR } from "@/lib/types/github";
 
-const BAR_FILLED = "bg-[#55554f] dark:bg-foreground";
-const BAR_EMPTY = "bg-[#d6d6d0] dark:bg-muted";
-
 export function useKanbanCardPR(taskId: string): TaskPR | null {
   return pickPR(useAppStore((s) => getTaskPRsForCurrentWorkspace(s, taskId)));
-}
-
-function PriorityBars({ priority }: { priority: Task["priority"] }) {
-  const { t } = useTranslation();
-  const level = isTaskPriority(priority) ? priority : "medium";
-  const strong = level === "high" || level === "critical";
-  return (
-    <span
-      role="img"
-      aria-label={t("kanban:priorityIndicatorLabel", {
-        priority: t(TASK_PRIORITY_LABEL_KEYS[level]),
-      })}
-      data-testid="kanban-card-priority-bars"
-      className="flex h-[13px] w-[13px] flex-none items-end gap-px px-px"
-    >
-      <span className={cn("h-1/3 flex-1 rounded-[1px]", BAR_FILLED)} />
-      <span className={cn("h-2/3 flex-1 rounded-[1px]", BAR_FILLED)} />
-      <span className={cn("h-full flex-1 rounded-[1px]", strong ? BAR_FILLED : BAR_EMPTY)} />
-    </span>
-  );
 }
 
 function refText(task: Task, chips: RepositoryChip[], pr: TaskPR | null): string {
@@ -71,7 +48,7 @@ export function KanbanCardRefRow({
       <span className="min-w-0 flex-1 truncate font-mono text-[11px] leading-[1.3] text-[#6b6b66] dark:text-muted-foreground">
         {refText(task, repositoryChips, pr)}
       </span>
-      <PriorityBars priority={task.priority} />
+      <KanbanCardPriorityIndicator priority={task.priority} />
     </div>
   );
 }

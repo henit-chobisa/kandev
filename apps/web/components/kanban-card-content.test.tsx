@@ -301,4 +301,15 @@ describe("KanbanCardBody — Home board look", () => {
       look ? "api" : null,
     );
   });
+
+  it("keeps the PR icon and the priority indicator on the Home card", () => {
+    render(
+      <HomeBoardLookContext.Provider value>
+        <KanbanCardBody task={{ ...LOOK_TASK, priority: "critical" }} repositoryChips={CHIPS} />
+      </HomeBoardLookContext.Provider>,
+    );
+
+    expect(screen.queryByTestId("pr-task-icon")).not.toBeNull();
+    expect(screen.queryByTestId("kanban-card-priority-indicator")).not.toBeNull();
+  });
 });
