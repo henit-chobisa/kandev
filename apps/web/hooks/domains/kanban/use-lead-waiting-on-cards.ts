@@ -2,6 +2,7 @@ import { useAppStore } from "@/components/state-provider";
 import { cardLeadWaitingOnCards } from "@/lib/kanban/card-meta";
 import type { KanbanState } from "@/lib/state/slices";
 import type { Task } from "@/components/kanban-card-types";
+import type { LeadWaitingChild } from "@/lib/tasks/lead-waiting";
 
 type StoreTask = KanbanState["tasks"][number];
 type Snapshots = Record<string, { tasks: KanbanState["tasks"] }>;
@@ -46,12 +47,39 @@ function loadedChildrenOf(
   return children;
 }
 
-/** The board card's "Waiting on N cards" count, or null (lib/tasks/lead-waiting). */
-export function useLeadWaitingOnCards(task: Task): number | null {
+type KnownChild = LeadWaitingChild & { id: string };
+
+/**
+ * The lead's children: the server's list (the task graph, when the caller
+ * has it) with every child the store has loaded laid over it, since the
+ * store's copy follows task events live. A lead opened directly has no
+ * child boards loaded, so the server's list is what it counts then.
+ */
+export function mergeLeadChildren(
+  loaded: readonly KnownChild[],
+  known: readonly KnownChild[] | undefined,
+): KnownChild[] {
+  if (!known?.length) return [...loaded];
+  const byId = new Map<string, KnownChild>(known.map((child) => [child.id, child]));
+  for (const child of loaded) byId.set(child.id, child);
+  return [...byId.values()];
+}
+
+/**
+ * The board card's "Waiting on N cards" count, or null (lib/tasks/lead-waiting).
+ * `knownChildren` adds children the store may not have loaded (the task graph).
+ */
+export function useLeadWaitingOnCards(
+  task: Task,
+  knownChildren?: readonly KnownChild[],
+): number | null {
   return useAppStore((s) =>
     cardLeadWaitingOnCards(
       task,
-      loadedChildrenOf(task.id, s.kanban.tasks, s.kanbanMulti.snapshots),
+      mergeLeadChildren(
+        loadedChildrenOf(task.id, s.kanban.tasks, s.kanbanMulti.snapshots),
+        knownChildren,
+      ),
     ),
   );
 }

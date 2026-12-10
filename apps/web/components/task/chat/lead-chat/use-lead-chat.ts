@@ -7,6 +7,8 @@ import type { Message } from "@/lib/types/http";
 import { getTaskGraph } from "@/lib/api/domains/task-graph-api";
 import { sharedTitlePrefix } from "@/lib/kanban/title-prefix";
 import { listTaskSessionMessages } from "@/lib/api/domains/session-api";
+import { getWebSocketClient } from "@/lib/ws/connection";
+import type { LeadWaitingChild } from "@/lib/tasks/lead-waiting";
 
 export type LeadChatInfo = {
   kind: LeadChatKind;
@@ -22,12 +24,51 @@ export type LeadChatInfo = {
   cardTitlePrefix: string;
   /** The lead's cards as the task graph last read them, by task id. */
   cardStates: ReadonlyMap<string, LeadCardState>;
+  /** The lead's direct cards (task graph): what "Waiting on N cards" counts when the store lacks them. */
+  directCards: readonly LeadGraphChild[];
 };
+
+/** A direct card of the lead as the task graph reports it. */
+export type LeadGraphChild = LeadWaitingChild & { id: string };
 
 /** A card's state as the task graph reports it (task state, blocked, failed chain). */
 export type LeadCardState = { state: string; blocked: boolean; failed: boolean };
 
 const NO_CARDS: ReadonlyMap<string, LeadCardState> = new Map();
+const NO_DIRECT: readonly LeadGraphChild[] = [];
+const CARD_EVENT_DEBOUNCE_MS = 500;
+
+/**
+ * A counter that moves (debounced) when a task event names one of the lead's
+ * cards or a new card under the lead, so the task graph is read again even
+ * when the cards' boards are not loaded in the store.
+ */
+function useCardEventTick(leadId: string | null, cardIds: ReadonlySet<string>): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!leadId) return;
+    const client = getWebSocketClient();
+    if (!client) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onEvent = (message: { payload: { task_id?: string; parent_id?: string | null } }) => {
+      const { task_id: id, parent_id: parentId } = message.payload;
+      if (parentId !== leadId && !(id && cardIds.has(id))) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setTick((value) => value + 1), CARD_EVENT_DEBOUNCE_MS);
+    };
+    const offs = [
+      client.on("task.created", onEvent),
+      client.on("task.updated", onEvent),
+      client.on("task.state_changed", onEvent),
+      client.on("task.deleted", onEvent),
+    ];
+    return () => {
+      if (timer) clearTimeout(timer);
+      offs.forEach((off) => off());
+    };
+  }, [leadId, cardIds]);
+  return tick;
+}
 
 function allLoadedTasks(state: AppState) {
   const lists = [state.kanban.tasks];
@@ -109,7 +150,11 @@ function useServerChildren(leadId: string | null, loaded: number) {
     count: number;
     prefix: string;
     cards: ReadonlyMap<string, LeadCardState>;
+    direct: readonly LeadGraphChild[];
   } | null>(null);
+  const current = children?.leadId === leadId ? children : null;
+  const cardIds = useMemo(() => new Set(current?.cards.keys() ?? []), [current?.cards]);
+  const tick = useCardEventTick(leadId, cardIds);
   useEffect(() => {
     if (!leadId) return;
     let cancelled = false;
@@ -128,14 +173,17 @@ function useServerChildren(leadId: string | null, loaded: number) {
             { state: node.state, blocked: node.blocked, failed: node.blocked_reason === "failed" },
           ]),
         );
-        setChildren({ leadId, count: live.length, prefix, cards });
+        const direct = live
+          .filter((node) => node.depth === 1)
+          .map((node) => ({ id: node.id, state: node.state, isArchived: node.archived }));
+        setChildren({ leadId, count: live.length, prefix, cards, direct });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [leadId, loaded]);
-  return children?.leadId === leadId ? children : null;
+  }, [leadId, loaded, tick]);
+  return current;
 }
 
 /**
@@ -173,6 +221,7 @@ export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo
   const cards = Math.max(childCount, kind === "lead" ? (serverChildren?.count ?? 0) : 0);
   const cardTitlePrefix = serverChildren?.prefix ?? "";
   const cardStates = serverChildren?.cards ?? NO_CARDS;
+  const directCards = (kind === "lead" ? serverChildren?.direct : null) ?? NO_DIRECT;
   return useMemo(() => {
     if (!task || !kind) return null;
     return {
@@ -187,6 +236,7 @@ export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo
       blocksCount: task.blocks?.length ?? 0,
       cardTitlePrefix,
       cardStates,
+      directCards,
     };
-  }, [task, kind, parentTitle, stepName, cards, cardTitlePrefix, cardStates]);
+  }, [task, kind, parentTitle, stepName, cards, cardTitlePrefix, cardStates, directCards]);
 }

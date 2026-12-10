@@ -116,6 +116,7 @@ export function useLeadChatPanel({
   const task = useTask(taskId, false);
   const waitingOnCards = useLeadWaitingOnCards(
     (task ?? NO_TASK) as Parameters<typeof useLeadWaitingOnCards>[0],
+    info?.directCards,
   );
   const parentTaskId = info?.parentTaskId ?? null;
   const notes = useStableNotes(info ? leadNotesOf(messages, parentTaskId) : EMPTY_NOTES);
