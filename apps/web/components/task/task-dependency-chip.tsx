@@ -207,16 +207,18 @@ function ChipTriggerContent({ data }: { data: DependencyChipData }) {
  * dark surface.
  *
  * Colour carries the state: red when the chain has halted on a failed
- * predecessor (needs a human), primary while merely waiting or purely
- * informational. Deliberately not amber — that is the Autopilot chip's colour and
- * both can sit in this row at once.
+ * predecessor (needs a human), a warm neutral (muted fill, muted text, plain
+ * border, regular weight) while merely waiting or purely informational, so the
+ * chip matches the board's blocked badge and does not shout. Deliberately not
+ * amber — that is the Autopilot chip's colour and both can sit in this row at
+ * once.
  */
 const TRIGGER_BASE =
-  "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium leading-none transition-colors";
+  "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-normal leading-none transition-colors";
 
 const TRIGGER_TONES = {
   failed: "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/15",
-  waiting: "border-primary/35 bg-primary/10 text-primary hover:bg-primary/15",
+  waiting: "border-border bg-muted text-muted-foreground hover:bg-accent",
 } as const;
 
 function triggerTone(data: DependencyChipData): string {

@@ -15,6 +15,8 @@
   "blockedByCount_one": "{{count}}개에 의해 차단됨",
   "blockedByCount_other": "{{count}}개에 의해 차단됨",
   "blockedByTasksTitle": "대기 중: {{tasks}}",
+  "waitsForTasks": "{{tasks}} 대기 중",
+  "startedEarlyWaitsFor": "먼저 시작됨 · {{tasks}} 대기 중",
   "blockedFailed": "차단 요소 실패",
   "blockedPredecessorFailed": "이 작업이 의존하는 작업이 실패했습니다: {{tasks}}",
   "boardNavigator": "보드 탐색기",

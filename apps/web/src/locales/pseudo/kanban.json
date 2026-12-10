@@ -15,6 +15,8 @@
   "blockedByCount_one": "Ɓĺōćķēď ƀŷ {{count}}",
   "blockedByCount_other": "Ɓĺōćķēď ƀŷ {{count}}",
   "blockedByTasksTitle": "Ŵàĩţĩńĝ ōń: {{tasks}}",
+  "waitsForTasks": "Ŵàĩţś ƒōŕ {{tasks}}",
+  "startedEarlyWaitsFor": "Śţàŕţēď ēàŕĺŷ · ŵàĩţś ƒōŕ {{tasks}}",
   "blockedFailed": "Ɓĺōćķēŕ ƒàĩĺēď",
   "blockedPredecessorFailed": "À ţàśķ ţĥĩś ōńē ďēƥēńďś ōń ƒàĩĺēď: {{tasks}}",
   "boardNavigator": "Ɓōàŕď ńàvĩĝàţōŕ",

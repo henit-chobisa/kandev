@@ -95,41 +95,52 @@ export function KanbanCardRelationship({ task }: { task: Task }) {
   );
 }
 
+/** The blockers a card still waits for: every predecessor not yet resolved. */
+function openBlockerNames(task: Task): string[] {
+  const refs = task.dependsOn ?? [];
+  const open = refs.filter((ref) => ref.status !== "resolved");
+  return (open.length > 0 ? open : refs).map((ref) => ref.title || ref.id);
+}
+
 /**
- * Blocked badge — the card-level signal that this task will not start on its
- * own. Distinguishes a failed predecessor (chain halted, needs a human) from
- * merely pending ones, because those need different actions from the user.
- *
- * The predecessor list is on the payload already, so the title needs no fetch.
- * The count is rendered as text rather than hover-only so the state is readable
- * on a touch device.
+ * Blocked badge — the card-level signal that this task waits for other cards.
+ * It names them ("Waits for Run API, throwaway UI"); the title lists them all
+ * when the chip truncates. A card whose agent is already working says
+ * "Started early · waits for …": it is not blocked, it just has an order.
+ * A failed predecessor (chain halted, needs a human) stays red.
  */
 function BlockedBadge({ task }: { task: Task }) {
   const { t } = useTranslation();
-  const count = task.dependsOn?.length ?? 0;
   const failed = task.blockedReason === "failed";
-  const names = (task.dependsOn ?? []).map((ref) => ref.title || ref.id).join(", ");
+  const names = openBlockerNames(task).join(", ");
+  const allNames = (task.dependsOn ?? []).map((ref) => ref.title || ref.id).join(", ");
+  const working = task.primarySessionState === "RUNNING" || task.primarySessionState === "STARTING";
+  let label: string;
+  if (failed) label = t("kanban:blockedFailed");
+  else if (!names) label = t("kanban:blockedByCount", { count: task.dependsOn?.length ?? 0 });
+  else if (working) label = t("kanban:startedEarlyWaitsFor", { tasks: names });
+  else label = t("kanban:waitsForTasks", { tasks: names });
   return (
     <Badge
       variant="outline"
       className={cn(
-        // Same pill formula as the dependency chip above the composer: rounded
-        // outline, 10% tint, 35% border, colour as the text. Keeps the two
-        // surfaces for one concept looking like one thing.
-        "h-5 gap-1 rounded-full px-2 text-xs font-medium leading-none",
+        // Same pill as the dependency chip above the composer: rounded,
+        // regular weight, warm neutral (muted fill, muted text, plain border)
+        // so it sits quietly on the board; red only when the chain halted.
+        "h-5 max-w-[16rem] gap-1 rounded-full px-2 text-xs font-normal leading-none",
         failed
           ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
-          : "border-primary/35 bg-primary/10 text-primary",
+          : "border-border bg-muted text-muted-foreground",
       )}
       title={
         failed
-          ? t("kanban:blockedPredecessorFailed", { tasks: names })
-          : t("kanban:blockedByTasksTitle", { tasks: names })
+          ? t("kanban:blockedPredecessorFailed", { tasks: allNames })
+          : t("kanban:blockedByTasksTitle", { tasks: allNames })
       }
       data-testid="kanban-card-blocked-badge"
     >
-      <IconLock className="h-3 w-3" />
-      {failed ? t("kanban:blockedFailed") : t("kanban:blockedByCount", { count })}
+      <IconLock className="h-3 w-3 shrink-0" />
+      <span className="min-w-0 truncate">{label}</span>
     </Badge>
   );
 }

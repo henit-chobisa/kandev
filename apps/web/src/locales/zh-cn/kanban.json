@@ -117,6 +117,8 @@
   "blockedByCount_one": "被 {{count}} 项阻塞",
   "blockedByCount_other": "被 {{count}} 项阻塞",
   "blockedByTasksTitle": "正在等待：{{tasks}}",
+  "waitsForTasks": "等待 {{tasks}}",
+  "startedEarlyWaitsFor": "已提前开始 · 等待 {{tasks}}",
   "blockedFailed": "阻塞项失败",
   "blockedPredecessorFailed": "该任务依赖的一个任务失败了：{{tasks}}",
   "noTasksYet": "暂无任务",

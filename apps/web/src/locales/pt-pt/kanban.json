@@ -113,6 +113,8 @@
   "blockedByCount_one": "Bloqueada por {{count}}",
   "blockedByCount_other": "Bloqueada por {{count}}",
   "blockedByTasksTitle": "À espera de: {{tasks}}",
+  "waitsForTasks": "À espera de {{tasks}}",
+  "startedEarlyWaitsFor": "Começou mais cedo · à espera de {{tasks}}",
   "blockedFailed": "O bloqueio falhou",
   "blockedPredecessorFailed": "Uma tarefa de que esta depende falhou: {{tasks}}",
   "columns": "Colunas",
