@@ -2643,8 +2643,8 @@ html.dark:not(#home-board)
 /* ===== Sidebar task rows (the approved D3 design). Same id lift as the Home board: a theme
    plugin's !important rules for the old flat rows never outrank these. ===== */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] {
-  margin: 2px 8px !important;
-  width: calc(100% - 16px) !important;
+  margin: 2px 14px 2px 8px !important;
+  width: calc(100% - 22px) !important;
   border-radius: 9px !important;
   padding-top: 9px !important;
   padding-right: 10px !important;
@@ -2743,4 +2743,19 @@ html:root:not(#app-font) body {
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
+}
+
+/* The sidebar scroll rail: thin, no track, a soft rounded thumb. Cards keep clear of it. */
+html:not(#sidebar-rows) .task-sidebar-scroll-root [data-slot="scroll-area-scrollbar"] {
+  width: 8px !important;
+  padding: 2px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+html:not(#sidebar-rows) .task-sidebar-scroll-root [data-slot="scroll-area-thumb"] {
+  border-radius: 999px !important;
+  background: rgba(60, 50, 40, 0.18) !important;
+}
+html:not(#sidebar-rows) .task-sidebar-scroll-root [data-slot="scroll-area-thumb"]:hover {
+  background: rgba(60, 50, 40, 0.32) !important;
 }
