@@ -3079,18 +3079,24 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
   }
 }
 
-/* iPhone: where the composer is the last thing on screen (no session tab bar under it), it hugs the
-   screen's own rounded bottom corners instead of floating near them: edge to edge, the bottom corners
-   follow the screen curve, and its last row sits above the home bar. */
+/* iPhone, Threads view: the composer keeps its side margin and sits low, and its bottom corners
+   follow the screen's own curve (screen radius ~55px minus the 12px margin), like the owner drew.
+   The status strip moves to the top of the box, so the curved bottom holds only the tool row. */
 @media (hover: none) and (pointer: coarse) {
   html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] {
-    padding: 6px 0 0 0 !important;
+    padding: 6px 12px 10px 12px !important;
   }
   html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] :has(> [data-testid="lead-chat-composer-strip"]) {
-    border-radius: 18px 18px 52px 52px !important;
-    border-bottom-width: 0 !important;
+    border-radius: 16px 16px 42px 42px !important;
   }
   html:not(#hug) [data-testid="threads-board"] [data-testid="lead-chat-composer-strip"] {
-    padding: 8px 32px max(14px, env(safe-area-inset-bottom)) !important;
+    order: -1;
+    border-top-width: 0 !important;
+    border-bottom: 1px solid var(--border) !important;
+    background: transparent !important;
+    padding: 6px 16px !important;
+  }
+  html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] [data-testid="mobile-chat-input-toolbar"] {
+    padding: 2px 14px 8px 14px !important;
   }
 }
