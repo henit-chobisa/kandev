@@ -40,6 +40,7 @@ func (s *Server) registerCoreTools() {
 		{kanban, (*Server).registerAddBranchToTaskTool},
 		{kanban, (*Server).registerAddWorkspaceSourcesTool},
 		{kanban, (*Server).registerUpdateRepositoryBaseBranchTool},
+		{kanban, (*Server).registerCommandTools},
 		{tasks, (*Server).registerPlanTools},
 		{tasks, (*Server).registerRelatedTasksTool},
 		{tasks, (*Server).registerStepCompleteTool},
