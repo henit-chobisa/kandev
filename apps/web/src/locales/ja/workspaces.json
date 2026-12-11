@@ -108,6 +108,7 @@
   "noRepositoriesFound": "リポジトリ見つからず。",
   "noRepositoriesScanHomeHint": "リポジトリが見つかりません。Home フォルダをスキャンして Git プロジェクトを検出してください。",
   "noScriptsYet": "まだスクリプトなし。",
+  "scriptStale": "要確認",
   "noWorkspacesConfigured": "ワークスペース未設定。最初のワークスペースを追加して開始。",
   "patternSyntax": "パターン構文",
   "remoteRepository": "リモートリポジトリ",

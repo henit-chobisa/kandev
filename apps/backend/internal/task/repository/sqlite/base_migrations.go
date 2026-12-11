@@ -336,6 +336,15 @@ func (r *Repository) runMigrations(ctx context.Context) error {
 		UPDATE repositories
 		SET worktree_branch_template = COALESCE(NULLIF(TRIM(worktree_branch_prefix), ''), 'feature/') || '{title}-{suffix}'
 		WHERE TRIM(COALESCE(worktree_branch_template, '')) = ''`)
+	// Repo commands: agents list, save (as drafts) and report repository
+	// scripts. Existing rows stay published.
+	r.migrate.Apply("repository_scripts.path", `ALTER TABLE repository_scripts ADD COLUMN path TEXT DEFAULT ''`)
+	r.migrate.Apply("repository_scripts.when_to_use", `ALTER TABLE repository_scripts ADD COLUMN when_to_use TEXT DEFAULT ''`)
+	r.migrate.Apply("repository_scripts.check_command", `ALTER TABLE repository_scripts ADD COLUMN check_command TEXT DEFAULT ''`)
+	r.migrate.Apply("repository_scripts.status", `ALTER TABLE repository_scripts ADD COLUMN status TEXT DEFAULT 'published'`)
+	r.migrate.Apply("repository_scripts.created_by_task_id", `ALTER TABLE repository_scripts ADD COLUMN created_by_task_id TEXT`)
+	r.migrate.Apply("repository_scripts.fail_count", `ALTER TABLE repository_scripts ADD COLUMN fail_count INTEGER DEFAULT 0`)
+	r.migrate.Apply("repository_scripts.stale", `ALTER TABLE repository_scripts ADD COLUMN stale INTEGER DEFAULT 0`)
 	r.migrate.Apply("task_plans.implementation_started_at", `ALTER TABLE task_plans ADD COLUMN implementation_started_at TIMESTAMP`)
 	r.migrate.Apply("task_plans.implementation_started_session_id", `ALTER TABLE task_plans ADD COLUMN implementation_started_session_id TEXT`)
 	r.migrate.Apply("task_plans.implementation_started_by", `ALTER TABLE task_plans ADD COLUMN implementation_started_by TEXT`)

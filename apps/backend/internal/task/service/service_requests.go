@@ -477,6 +477,8 @@ type UpdateRepositoryScriptRequest struct {
 	Name     *string `json:"name,omitempty"`
 	Command  *string `json:"command,omitempty"`
 	Position *int    `json:"position,omitempty"`
+	// Status approves a draft ("published") or returns it to "draft".
+	Status *string `json:"status,omitempty"`
 }
 
 // CreateMessageRequest contains the data for creating a new message

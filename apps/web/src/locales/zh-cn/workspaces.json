@@ -108,6 +108,7 @@
   "noRepositoriesFound": "未找到仓库。",
   "noRepositoriesScanHomeHint": "尚未找到仓库。扫描主目录以发现 Git 项目。",
   "noScriptsYet": "尚无脚本。",
+  "scriptStale": "已过时",
   "noWorkspacesConfigured": "未配置工作区。添加第一个工作区以开始使用。",
   "patternSyntax": "模式语法",
   "remoteRepository": "远程仓库",

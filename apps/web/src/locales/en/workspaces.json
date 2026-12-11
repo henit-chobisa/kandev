@@ -108,6 +108,7 @@
   "noRepositoriesFound": "No repositories found.",
   "noRepositoriesScanHomeHint": "No repositories found yet. Scan your Home folder to discover Git projects.",
   "noScriptsYet": "No scripts yet.",
+  "scriptStale": "Stale",
   "noWorkspacesConfigured": "No workspaces configured. Add your first workspace to get started.",
   "patternSyntax": "Pattern syntax",
   "remoteRepository": "Remote repository",

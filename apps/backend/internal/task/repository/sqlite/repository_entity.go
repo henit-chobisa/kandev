@@ -690,6 +690,31 @@ func bindingsToValues(bindings []*models.RepositorySecretBinding) []models.Repos
 	return result
 }
 
+// repositoryScriptColumns is the read projection shared by every script query.
+// The command columns were added after the table, so legacy NULLs read as
+// their defaults.
+const repositoryScriptColumns = `id, repository_id, name, command, position,
+	COALESCE(path, ''), COALESCE(when_to_use, ''), COALESCE(check_command, ''),
+	COALESCE(status, 'published'), COALESCE(created_by_task_id, ''),
+	COALESCE(fail_count, 0), COALESCE(stale, 0), created_at, updated_at`
+
+func scanRepositoryScript(row rowScanner) (*models.RepositoryScript, error) {
+	script := &models.RepositoryScript{}
+	var stale int
+	err := row.Scan(&script.ID, &script.RepositoryID, &script.Name, &script.Command, &script.Position,
+		&script.Path, &script.WhenToUse, &script.CheckCommand, &script.Status, &script.CreatedByTaskID,
+		&script.FailCount, &stale, &script.CreatedAt, &script.UpdatedAt)
+	script.Stale = stale != 0
+	return script, err
+}
+
+func repositoryScriptStatus(script *models.RepositoryScript) string {
+	if script.Status == "" {
+		return models.RepositoryScriptStatusPublished
+	}
+	return script.Status
+}
+
 // CreateRepositoryScript creates a new repository script
 func (r *Repository) CreateRepositoryScript(ctx context.Context, script *models.RepositoryScript) error {
 	if script.ID == "" {
@@ -698,40 +723,68 @@ func (r *Repository) CreateRepositoryScript(ctx context.Context, script *models.
 	now := time.Now().UTC()
 	script.CreatedAt = now
 	script.UpdatedAt = now
+	script.Status = repositoryScriptStatus(script)
 
 	_, err := r.db.ExecContext(ctx, r.db.Rebind(`
-		INSERT INTO repository_scripts (id, repository_id, name, command, position, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`), script.ID, script.RepositoryID, script.Name, script.Command, script.Position, script.CreatedAt, script.UpdatedAt)
+		INSERT INTO repository_scripts (id, repository_id, name, command, position,
+			path, when_to_use, check_command, status, created_by_task_id, fail_count, stale,
+			created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`), script.ID, script.RepositoryID, script.Name, script.Command, script.Position,
+		script.Path, script.WhenToUse, script.CheckCommand, script.Status, nullableString(script.CreatedByTaskID),
+		script.FailCount, boolToInt(script.Stale), script.CreatedAt, script.UpdatedAt)
 
 	return err
 }
 
 // GetRepositoryScript retrieves a repository script by ID
 func (r *Repository) GetRepositoryScript(ctx context.Context, id string) (*models.RepositoryScript, error) {
-	script := &models.RepositoryScript{}
-	err := r.ro.QueryRowContext(ctx, r.ro.Rebind(`
-		SELECT id, repository_id, name, command, position, created_at, updated_at
+	script, err := scanRepositoryScript(r.ro.QueryRowContext(ctx, r.ro.Rebind(`
+		SELECT `+repositoryScriptColumns+`
 		FROM repository_scripts WHERE id = ?
-	`), id).Scan(&script.ID, &script.RepositoryID, &script.Name, &script.Command, &script.Position, &script.CreatedAt, &script.UpdatedAt)
+	`), id))
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("repository script not found: %s", id)
 	}
 	return script, err
 }
 
-// UpdateRepositoryScript updates an existing repository script
+// UpdateRepositoryScript updates an existing repository script. The creating
+// task is fixed at insert and never rewritten.
 func (r *Repository) UpdateRepositoryScript(ctx context.Context, script *models.RepositoryScript) error {
 	script.UpdatedAt = time.Now().UTC()
+	script.Status = repositoryScriptStatus(script)
 	result, err := r.db.ExecContext(ctx, r.db.Rebind(`
-		UPDATE repository_scripts SET name = ?, command = ?, position = ?, updated_at = ? WHERE id = ?
-	`), script.Name, script.Command, script.Position, script.UpdatedAt, script.ID)
+		UPDATE repository_scripts SET name = ?, command = ?, position = ?,
+			path = ?, when_to_use = ?, check_command = ?, status = ?, fail_count = ?, stale = ?,
+			updated_at = ? WHERE id = ?
+	`), script.Name, script.Command, script.Position,
+		script.Path, script.WhenToUse, script.CheckCommand, script.Status, script.FailCount, boolToInt(script.Stale),
+		script.UpdatedAt, script.ID)
 	if err != nil {
 		return err
 	}
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		return fmt.Errorf("repository script not found: %s", script.ID)
+	}
+	return nil
+}
+
+// RecordRepositoryScriptRun applies an agent's run report atomically: a
+// failure increments fail_count and sets stale; a success clears stale.
+func (r *Repository) RecordRepositoryScriptRun(ctx context.Context, id string, ok bool) error {
+	stmt := `UPDATE repository_scripts SET fail_count = COALESCE(fail_count, 0) + 1, stale = 1, updated_at = ? WHERE id = ?`
+	if ok {
+		stmt = `UPDATE repository_scripts SET stale = 0, updated_at = ? WHERE id = ?`
+	}
+	result, err := r.db.ExecContext(ctx, r.db.Rebind(stmt), time.Now().UTC(), id)
+	if err != nil {
+		return err
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("repository script not found: %s", id)
 	}
 	return nil
 }
@@ -765,7 +818,7 @@ func (r *Repository) ListScriptsByRepositoryIDs(ctx context.Context, repoIDs []s
 	}
 
 	query := fmt.Sprintf(`
-		SELECT id, repository_id, name, command, position, created_at, updated_at
+		SELECT `+repositoryScriptColumns+`
 		FROM repository_scripts
 		WHERE repository_id IN (%s)
 		ORDER BY position
@@ -778,8 +831,7 @@ func (r *Repository) ListScriptsByRepositoryIDs(ctx context.Context, repoIDs []s
 	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
-		script := &models.RepositoryScript{}
-		err := rows.Scan(&script.ID, &script.RepositoryID, &script.Name, &script.Command, &script.Position, &script.CreatedAt, &script.UpdatedAt)
+		script, err := scanRepositoryScript(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -791,7 +843,7 @@ func (r *Repository) ListScriptsByRepositoryIDs(ctx context.Context, repoIDs []s
 // ListRepositoryScripts returns all scripts for a repository
 func (r *Repository) ListRepositoryScripts(ctx context.Context, repositoryID string) ([]*models.RepositoryScript, error) {
 	rows, err := r.ro.QueryContext(ctx, r.ro.Rebind(`
-		SELECT id, repository_id, name, command, position, created_at, updated_at
+		SELECT `+repositoryScriptColumns+`
 		FROM repository_scripts WHERE repository_id = ? ORDER BY position
 	`), repositoryID)
 	if err != nil {
@@ -801,8 +853,7 @@ func (r *Repository) ListRepositoryScripts(ctx context.Context, repositoryID str
 
 	var result []*models.RepositoryScript
 	for rows.Next() {
-		script := &models.RepositoryScript{}
-		err := rows.Scan(&script.ID, &script.RepositoryID, &script.Name, &script.Command, &script.Position, &script.CreatedAt, &script.UpdatedAt)
+		script, err := scanRepositoryScript(rows)
 		if err != nil {
 			return nil, err
 		}
