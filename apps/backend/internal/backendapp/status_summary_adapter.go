@@ -84,6 +84,8 @@ func (r *githubTaskStatusSummaryPRReader) ListTaskStatusSummaryPullRequests(
 				WorkflowAttentionState:   workflowAttentionState,
 				WorkflowAttentionHeadSHA: workflowAttentionHeadSHA,
 				WorkflowAttentionStale:   pr.WorkflowAttention != nil && pr.WorkflowAttention.Stale,
+				Additions:                pr.Additions,
+				Deletions:                pr.Deletions,
 			})
 		}
 	}

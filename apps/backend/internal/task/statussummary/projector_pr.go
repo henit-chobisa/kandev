@@ -45,6 +45,8 @@ func applyPullRequestInputs(state *projectionState, inputs []PullRequestInput) {
 			workflowAttentionState:    boundedWorkflowValue(input.WorkflowAttentionState),
 			workflowAttentionHeadSHA:  boundedWorkflowValue(input.WorkflowAttentionHeadSHA),
 			workflowAttentionStale:    input.WorkflowAttentionStale,
+			additions:                 maxInt(input.Additions, 0),
+			deletions:                 maxInt(input.Deletions, 0),
 		}
 	}
 }
@@ -120,6 +122,8 @@ func derivePullRequestSummary(state *projectionState) *PullRequestSummary {
 	summary.State = representative.state
 	summary.Number = representative.number
 	summary.URL = truncateString(representative.url, maxPullRequestURLBytes)
+	summary.Additions = representative.additions
+	summary.Deletions = representative.deletions
 	summary.AggregateState = aggregatePullRequestState(state.prs)
 	if approvalRepresentative != nil {
 		summary.WorkflowApprovalRequired = true

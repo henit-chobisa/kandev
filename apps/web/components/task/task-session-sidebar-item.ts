@@ -34,9 +34,17 @@ export type SidebarItemContext = {
 const EMPTY_REPOSITORIES_BY_ID = new Map<string, Repository>();
 const EMPTY_STEP_COLORS = new Map<string, string>();
 
-function summaryDiffStats(
+/**
+ * A task with a pull request shows the pull request's own counts: the worktree
+ * diff can carry other merged work and is measured from an older base.
+ */
+export function summaryDiffStats(
   summary: TaskStatusSummary | null | undefined,
 ): { additions: number; deletions: number } | undefined {
+  const pullRequest = summary?.pull_request;
+  if (pullRequest?.number && (pullRequest.additions || pullRequest.deletions)) {
+    return { additions: pullRequest.additions ?? 0, deletions: pullRequest.deletions ?? 0 };
+  }
   const git = summary?.git;
   if (!git || git.comparison_unavailable) return undefined;
   const additions = git.additions ?? 0;
