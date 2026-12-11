@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { IconPlus, IconX } from "@tabler/icons-react";
+import { IconCheck, IconPlus, IconX } from "@tabler/icons-react";
+import { Badge } from "@kandev/ui/badge";
 import { Button } from "@kandev/ui/button";
 import { Input } from "@kandev/ui/input";
 import { Label } from "@kandev/ui/label";
@@ -81,6 +82,8 @@ function RepositoryCustomScript({
   const { t } = useTranslation();
   const nameIsDirty = !savedScript || script.name !== savedScript.name;
   const commandIsDirty = !savedScript || script.command !== savedScript.command;
+  const isDraft = script.status === "draft";
+  const details = [script.path, script.when_to_use].filter(Boolean).join(" · ");
   return (
     <div
       className="grid gap-2"
@@ -94,6 +97,27 @@ function RepositoryCustomScript({
           placeholder={t("workspaces:scriptName")}
           data-settings-dirty={nameIsDirty}
         />
+        {isDraft && (
+          <Badge variant="outline" className="text-[11px]" data-testid="script-draft-pill">
+            {t("workspaces:scriptDraft")}
+          </Badge>
+        )}
+        {script.stale && (
+          <Badge variant="destructive" className="text-[11px]" data-testid="script-stale-pill">
+            {t("workspaces:scriptStale")}
+          </Badge>
+        )}
+        {isDraft && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onUpdate(repositoryId, script.id, { status: "published" })}
+          >
+            <IconCheck className="h-4 w-4 mr-1" />
+            {t("workspaces:approveScript")}
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -103,6 +127,7 @@ function RepositoryCustomScript({
           <IconX className="h-4 w-4" />
         </Button>
       </div>
+      {details && <p className="text-xs text-muted-foreground">{details}</p>}
       <Textarea
         value={script.command ?? ""}
         onChange={(event) => onUpdate(repositoryId, script.id, { command: event.target.value })}

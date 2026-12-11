@@ -19,7 +19,8 @@ function scriptChanged(script: RepositoryScript, saved: RepositoryScript | undef
     !saved ||
     script.name !== saved.name ||
     script.command !== saved.command ||
-    script.position !== saved.position
+    script.position !== saved.position ||
+    script.status !== saved.status
   );
 }
 
@@ -57,6 +58,7 @@ function scriptWrites(
               name: script.name,
               command: script.command,
               position: script.position ?? index,
+              ...(script.status ? { status: script.status } : {}),
             }),
     });
   });
