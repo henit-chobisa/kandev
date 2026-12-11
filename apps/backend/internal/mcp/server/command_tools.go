@@ -15,9 +15,11 @@ import (
 // repo operation worked out once (db up, migrate, dev server) is reused by
 // every later agent instead of being worked out again.
 const (
-	listCommandsDesc = `Call this FIRST, before you work out how to start, build, migrate, test or run anything in a repository. Returns saved commands for the folder and its parents (path "" = whole repo), plus your own drafts. For each command: run its check first and skip the command if the check passes; otherwise run the command with your own shell, then call report_command_kandev. Find repository_id in list_tasks_kandev's repositories[] for your task.`
+	listCommandsDesc = `Call this FIRST, before you work out how to start, build, migrate, test or run anything in a repository. Returns saved commands for the folder and its parents (path "" = whole repo). For each command: run its check first and skip the command if the check passes; otherwise run the command with your own shell, then call report_command_kandev. Omit repository_id when your task has one repository.`
 
-	saveCommandDesc = `After you work out a repeatable repo operation (start a database, migrate, start the stack, run the dev server, run the tests), save it so later agents run it instead of working it out again. Saves a draft a person approves; saving the same name and path again updates your draft. Never put secrets in a command: reference them as environment variables ($NAME). Up to 5 new commands per task.`
+	saveCommandDesc = `After you work out a repeatable repo operation (start a database, migrate, start the stack, run the dev server, run the tests), save it so later agents run it instead of working it out again. The command is shared with every later agent at once; saving the same name and path again updates it. Never put secrets in a command: reference them as environment variables ($NAME). Up to 5 new commands per task.`
+
+	repositoryIDArgDesc = "The repository. Omit it to use your task's repository; a task with several repositories must name one."
 
 	reportCommandDesc = `Report the result after you run a command from list_commands_kandev. ok=false counts a failure and marks the command stale so a person can fix it; ok=true clears stale. Put the short reason for a failure in note.`
 )
@@ -30,10 +32,10 @@ func (s *Server) registerCommandTools() {
 			mcp.WithDestructiveHintAnnotation(false),
 			mcp.WithIdempotentHintAnnotation(true),
 			mcp.WithOpenWorldHintAnnotation(false),
-			mcp.WithString(mcpKeyRepositoryID, mcp.Required(), mcp.Description("The repository the commands belong to.")),
+			mcp.WithString(mcpKeyRepositoryID, mcp.Description(repositoryIDArgDesc)),
 			mcp.WithString("path", mcp.Description(`Repo-relative folder you work in, e.g. "apps/backend". Omit or "" for the whole repo.`)),
 		),
-		s.wrapHandler("list_commands_kandev", s.commandHandler(ws.ActionMCPListCommands, []string{mcpKeyRepositoryID}, []string{"path"})),
+		s.wrapHandler("list_commands_kandev", s.commandHandler(ws.ActionMCPListCommands, nil, []string{mcpKeyRepositoryID, "path"})),
 	)
 	s.mcpServer.AddTool(
 		mcp.NewTool("save_command_kandev",
@@ -41,7 +43,7 @@ func (s *Server) registerCommandTools() {
 			mcp.WithDestructiveHintAnnotation(false),
 			mcp.WithIdempotentHintAnnotation(true),
 			mcp.WithOpenWorldHintAnnotation(false),
-			mcp.WithString(mcpKeyRepositoryID, mcp.Required(), mcp.Description("The repository the command belongs to.")),
+			mcp.WithString(mcpKeyRepositoryID, mcp.Description(repositoryIDArgDesc)),
 			mcp.WithString("name", mcp.Required(), mcp.Description(`Short name, e.g. "Start the database".`)),
 			mcp.WithString("command", mcp.Required(), mcp.Description("The shell command, run from the folder in path. Secrets only as $ENV_VAR references.")),
 			mcp.WithString("path", mcp.Description(`Repo-relative folder the command runs in; "" for the repo root.`)),
@@ -49,7 +51,7 @@ func (s *Server) registerCommandTools() {
 			mcp.WithString("check", mcp.Description("Optional command that exits 0 when the work is already done, e.g. a port or health probe.")),
 		),
 		s.wrapHandler("save_command_kandev", s.commandHandler(ws.ActionMCPSaveCommand,
-			[]string{mcpKeyRepositoryID, "name", "command", "when"}, []string{"path", "check"})),
+			[]string{"name", "command", "when"}, []string{mcpKeyRepositoryID, "path", "check"})),
 	)
 	s.mcpServer.AddTool(
 		mcp.NewTool("report_command_kandev",

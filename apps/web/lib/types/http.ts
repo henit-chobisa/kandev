@@ -412,7 +412,6 @@ export type RepositoryScript = {
   path?: string;
   when_to_use?: string;
   check_command?: string;
-  /** Agent saves are drafts until a person approves them. */
   status?: "published" | "draft";
   created_by_task_id?: string;
   fail_count?: number;

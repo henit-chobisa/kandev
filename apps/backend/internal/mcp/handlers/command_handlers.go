@@ -74,8 +74,8 @@ func (h *Handlers) commandError(msg *ws.Message, err error) (*ws.Message, error)
 // handleListCommands backs list_commands_kandev.
 func (h *Handlers) handleListCommands(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
 	var req listCommandsPayload
-	if err := json.Unmarshal(msg.Payload, &req); err != nil || req.RepositoryID == "" {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeValidation, "repository_id is required", nil)
+	if err := json.Unmarshal(msg.Payload, &req); err != nil {
+		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "Invalid payload: "+err.Error(), nil)
 	}
 	principal, errMsg := commandPrincipal(ctx, msg)
 	if errMsg != nil {
@@ -95,8 +95,8 @@ func (h *Handlers) handleListCommands(ctx context.Context, msg *ws.Message) (*ws
 // handleSaveCommand backs save_command_kandev.
 func (h *Handlers) handleSaveCommand(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
 	var req saveCommandPayload
-	if err := json.Unmarshal(msg.Payload, &req); err != nil || req.RepositoryID == "" {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeValidation, "repository_id is required", nil)
+	if err := json.Unmarshal(msg.Payload, &req); err != nil {
+		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "Invalid payload: "+err.Error(), nil)
 	}
 	principal, errMsg := commandPrincipal(ctx, msg)
 	if errMsg != nil {

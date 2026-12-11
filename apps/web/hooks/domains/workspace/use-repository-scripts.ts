@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useAppStore } from "@/components/state-provider";
 import type { RepositoryScript } from "@/lib/types/http";
 import { listRepositoryScripts } from "@/lib/api";
@@ -58,8 +58,5 @@ export function useRepositoryScripts(repositoryId: string | null, enabled = true
     };
   }, [enabled, isLoaded, setRepositoryScripts, setRepositoryScriptsLoading, repositoryId]);
 
-  // Agent-saved drafts are not runnable until a person approves them in
-  // repository settings.
-  const runnable = useMemo(() => scripts.filter((script) => script.status !== "draft"), [scripts]);
-  return { scripts: runnable, isLoading, isLoaded };
+  return { scripts, isLoading, isLoaded };
 }

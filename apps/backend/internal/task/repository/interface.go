@@ -926,6 +926,9 @@ type RepositoryEntityRepository interface {
 	UpdateRepositoryScript(ctx context.Context, script *models.RepositoryScript) error
 	DeleteRepositoryScript(ctx context.Context, id string) error
 	ListRepositoryScripts(ctx context.Context, repositoryID string) ([]*models.RepositoryScript, error)
+	// RecordRepositoryScriptRun applies an agent's run report in one UPDATE:
+	// a failure adds one to fail_count and sets stale; a success clears stale.
+	RecordRepositoryScriptRun(ctx context.Context, id string, ok bool) error
 	ListScriptsByRepositoryIDs(ctx context.Context, repoIDs []string) (map[string][]*models.RepositoryScript, error)
 	GetRepositoryByProviderIdentity(ctx context.Context, identity models.ProviderRepositoryIdentity) (*models.Repository, error)
 	// GetRepositoryByLocalPath finds a live repository by workspace and canonical

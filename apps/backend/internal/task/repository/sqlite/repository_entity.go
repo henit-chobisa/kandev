@@ -771,6 +771,24 @@ func (r *Repository) UpdateRepositoryScript(ctx context.Context, script *models.
 	return nil
 }
 
+// RecordRepositoryScriptRun applies an agent's run report atomically: a
+// failure increments fail_count and sets stale; a success clears stale.
+func (r *Repository) RecordRepositoryScriptRun(ctx context.Context, id string, ok bool) error {
+	stmt := `UPDATE repository_scripts SET fail_count = COALESCE(fail_count, 0) + 1, stale = 1, updated_at = ? WHERE id = ?`
+	if ok {
+		stmt = `UPDATE repository_scripts SET stale = 0, updated_at = ? WHERE id = ?`
+	}
+	result, err := r.db.ExecContext(ctx, r.db.Rebind(stmt), time.Now().UTC(), id)
+	if err != nil {
+		return err
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("repository script not found: %s", id)
+	}
+	return nil
+}
+
 // DeleteRepositoryScript deletes a repository script by ID
 func (r *Repository) DeleteRepositoryScript(ctx context.Context, id string) error {
 	result, err := r.db.ExecContext(ctx, r.db.Rebind(`DELETE FROM repository_scripts WHERE id = ?`), id)

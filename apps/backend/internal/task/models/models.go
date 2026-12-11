@@ -3162,8 +3162,8 @@ type RepositorySecretBinding struct {
 }
 
 // RepositoryScript represents a custom script for a repository. Agents read
-// and save them as repo commands (list/save/report_command_kandev): an agent
-// save is a draft until a person approves it in repository settings.
+// and save them as repo commands (list/save/report_command_kandev); an agent
+// save is published at once.
 type RepositoryScript struct {
 	ID           string `json:"id"`
 	RepositoryID string `json:"repository_id"`
@@ -3184,8 +3184,8 @@ type RepositoryScript struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
-// Repository script statuses. Human-created scripts are published; agent
-// saves start as drafts.
+// Repository script statuses. Every save is published; draft is kept only
+// for rows a person returns to draft through the update route.
 const (
 	RepositoryScriptStatusPublished = "published"
 	RepositoryScriptStatusDraft     = "draft"

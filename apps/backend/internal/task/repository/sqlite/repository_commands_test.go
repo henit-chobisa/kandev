@@ -47,7 +47,7 @@ func TestRepositoryScriptCommandColumns(t *testing.T) {
 			want: models.RepositoryScript{Name: "Dev", Command: "npm run dev", Status: models.RepositoryScriptStatusPublished},
 		},
 		{
-			name: "agent draft round-trips every command column",
+			name: "agent save round-trips every command column",
 			setup: func() string {
 				s := &models.RepositoryScript{ID: "draft", RepositoryID: "repo-cmds", Name: "DB up", Command: "make db-up",
 					Path: "apps/backend", WhenToUse: "before tests", CheckCommand: "pg_isready",

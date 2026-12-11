@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.uber.org/zap"
@@ -16,11 +17,12 @@ import (
 
 // Repo commands are repository scripts as agents see them: an agent lists the
 // commands for the folder it works in, saves a repeatable operation it worked
-// out (a draft until a person approves it), and reports whether a command
-// worked. Agents run the commands with their own shell.
+// out, and reports whether a command
+// worked. A save is published at once; agents run the commands with their
+// own shell.
 
 // MaxCommandSavesPerTask caps how many commands one task may create in a
-// repository. Updating the task's own draft does not count.
+// repository. Updating an existing command does not count.
 const MaxCommandSavesPerTask = 5
 
 var (
@@ -94,9 +96,47 @@ func (s *Service) commandRepository(ctx context.Context, repositoryID, workspace
 	return repo, nil
 }
 
+// resolveCommandRepositoryID returns repositoryID, or when it is empty the
+// calling task's repository if the task has exactly one.
+func (s *Service) resolveCommandRepositoryID(ctx context.Context, repositoryID, callerTaskID string) (string, error) {
+	if repositoryID != "" {
+		return repositoryID, nil
+	}
+	links, err := s.taskRepos.ListTaskRepositories(ctx, callerTaskID)
+	if err != nil {
+		return "", err
+	}
+	ids := make([]string, 0, len(links))
+	for _, link := range links {
+		if !slices.Contains(ids, link.RepositoryID) {
+			ids = append(ids, link.RepositoryID)
+		}
+	}
+	if len(ids) == 1 {
+		return ids[0], nil
+	}
+	if len(ids) == 0 {
+		return "", fmt.Errorf("%w: repository_id is required: your task has no repository", ErrCommandValidation)
+	}
+	named := make([]string, 0, len(ids))
+	for _, id := range ids {
+		name := ""
+		if repo, err := s.repoEntities.GetRepository(ctx, id); err == nil && repo != nil {
+			name = repo.Name
+		}
+		named = append(named, fmt.Sprintf("%s (%s)", id, name))
+	}
+	return "", fmt.Errorf("%w: repository_id is required: your task has %d repositories: %s",
+		ErrCommandValidation, len(ids), strings.Join(named, ", "))
+}
+
 // ListRepositoryCommands returns the published commands for folder and its
-// parents (folder "" returns all), plus the calling task's own drafts.
+// parents (folder "" returns all).
 func (s *Service) ListRepositoryCommands(ctx context.Context, repositoryID, folder, workspaceID, callerTaskID string) ([]*models.RepositoryScript, error) {
+	repositoryID, err := s.resolveCommandRepositoryID(ctx, repositoryID, callerTaskID)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := s.commandRepository(ctx, repositoryID, workspaceID); err != nil {
 		return nil, err
 	}
@@ -110,9 +150,7 @@ func (s *Service) ListRepositoryCommands(ctx context.Context, repositoryID, fold
 	}
 	out := make([]*models.RepositoryScript, 0, len(scripts))
 	for _, script := range scripts {
-		visible := script.Status != models.RepositoryScriptStatusDraft ||
-			(callerTaskID != "" && script.CreatedByTaskID == callerTaskID)
-		if visible && commandAppliesTo(script.Path, target) {
+		if script.Status != models.RepositoryScriptStatusDraft && commandAppliesTo(script.Path, target) {
 			out = append(out, script)
 		}
 	}
@@ -131,8 +169,9 @@ type SaveRepositoryCommandRequest struct {
 	Check        string
 }
 
-// SaveRepositoryCommand creates a draft, or updates the caller's own draft
-// with the same name and path. Returns the script and whether it was created.
+// SaveRepositoryCommand publishes a command, or updates the command with the
+// same name and path whoever saved it (last writer wins). Returns the script
+// and whether it was created.
 func (s *Service) SaveRepositoryCommand(ctx context.Context, req SaveRepositoryCommandRequest) (*models.RepositoryScript, bool, error) {
 	name := strings.TrimSpace(req.Name)
 	command := strings.TrimSpace(req.Command)
@@ -151,6 +190,9 @@ func (s *Service) SaveRepositoryCommand(ctx context.Context, req SaveRepositoryC
 	if err != nil {
 		return nil, false, err
 	}
+	if req.RepositoryID, err = s.resolveCommandRepositoryID(ctx, req.RepositoryID, req.CallerTaskID); err != nil {
+		return nil, false, err
+	}
 	if _, err := s.commandRepository(ctx, req.RepositoryID, req.WorkspaceID); err != nil {
 		return nil, false, err
 	}
@@ -160,17 +202,17 @@ func (s *Service) SaveRepositoryCommand(ctx context.Context, req SaveRepositoryC
 	}
 	created := 0
 	for _, script := range scripts {
-		if script.CreatedByTaskID != req.CallerTaskID {
-			continue
-		}
-		created++
-		if script.Status == models.RepositoryScriptStatusDraft && script.Name == name && script.Path == folder {
+		if script.Name == name && script.Path == folder {
 			script.Command, script.WhenToUse, script.CheckCommand = command, when, check
+			script.Status = models.RepositoryScriptStatusPublished
 			if err := s.repoEntities.UpdateRepositoryScript(ctx, script); err != nil {
 				return nil, false, err
 			}
 			s.publishRepositoryScriptEvent(ctx, events.RepositoryScriptUpdated, script)
 			return script, false, nil
+		}
+		if script.CreatedByTaskID == req.CallerTaskID {
+			created++
 		}
 	}
 	if created >= MaxCommandSavesPerTask {
@@ -184,7 +226,7 @@ func (s *Service) SaveRepositoryCommand(ctx context.Context, req SaveRepositoryC
 		Path:            folder,
 		WhenToUse:       when,
 		CheckCommand:    check,
-		Status:          models.RepositoryScriptStatusDraft,
+		Status:          models.RepositoryScriptStatusPublished,
 		CreatedByTaskID: req.CallerTaskID,
 	}
 	if err := s.repoEntities.CreateRepositoryScript(ctx, script); err != nil {
@@ -204,13 +246,10 @@ func (s *Service) ReportRepositoryCommand(ctx context.Context, id, workspaceID s
 	if _, err := s.commandRepository(ctx, script.RepositoryID, workspaceID); err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrCommandNotFound, id)
 	}
-	if ok {
-		script.Stale = false
-	} else {
-		script.FailCount++
-		script.Stale = true
+	if err := s.repoEntities.RecordRepositoryScriptRun(ctx, id, ok); err != nil {
+		return nil, err
 	}
-	if err := s.repoEntities.UpdateRepositoryScript(ctx, script); err != nil {
+	if script, err = s.repoEntities.GetRepositoryScript(ctx, id); err != nil {
 		return nil, err
 	}
 	s.publishRepositoryScriptEvent(ctx, events.RepositoryScriptUpdated, script)

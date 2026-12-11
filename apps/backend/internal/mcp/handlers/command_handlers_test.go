@@ -12,6 +12,7 @@ import (
 
 	mcpscope "github.com/kandev/kandev/internal/mcp/scope"
 	"github.com/kandev/kandev/internal/task/models"
+	"github.com/kandev/kandev/internal/task/service"
 	ws "github.com/kandev/kandev/pkg/websocket"
 )
 
@@ -31,12 +32,24 @@ func TestRepoCommandTools(t *testing.T) {
 	}
 	require.NoError(t, repo.CreateRepository(ctx, &models.Repository{ID: "repo-1", WorkspaceID: "ws-1", Name: "repo"}))
 	require.NoError(t, repo.CreateRepository(ctx, &models.Repository{ID: "repo-2", WorkspaceID: "ws-2", Name: "other"}))
+	require.NoError(t, repo.CreateRepository(ctx, &models.Repository{ID: "repo-3", WorkspaceID: "ws-1", Name: "web"}))
+	require.NoError(t, repo.CreateWorkflow(ctx, &models.Workflow{ID: "wf-1", WorkspaceID: "ws-1", Name: "Board"}))
+	taskWithRepos := func(title string, repoIDs ...string) string {
+		created, err := svc.CreateTask(ctx, &service.CreateTaskRequest{WorkspaceID: "ws-1", WorkflowID: "wf-1", Title: title})
+		require.NoError(t, err)
+		for i, repoID := range repoIDs {
+			require.NoError(t, repo.CreateTaskRepository(ctx, &models.TaskRepository{
+				TaskID: created.Task.ID, RepositoryID: repoID, BaseBranch: "main", Position: i}))
+		}
+		return created.Task.ID
+	}
+	oneRepoTask := taskWithRepos("one repo", "repo-1")
+	twoRepoTask := taskWithRepos("two repos", "repo-1", "repo-3")
 	for _, s := range []*models.RepositoryScript{
 		{ID: "root", RepositoryID: "repo-1", Name: "Stack up", Command: "make up"},
 		{ID: "apps", RepositoryID: "repo-1", Name: "Install", Command: "pnpm i", Path: "apps"},
 		{ID: "backend", RepositoryID: "repo-1", Name: "Migrate", Command: "make migrate", Path: "apps/backend"},
-		{ID: "foreign-draft", RepositoryID: "repo-1", Name: "Other", Command: "true", Path: "apps/web",
-			Status: models.RepositoryScriptStatusDraft, CreatedByTaskID: "task-b"},
+		{ID: "by-b", RepositoryID: "repo-1", Name: "Other", Command: "true", Path: "apps/web", CreatedByTaskID: "task-b"},
 	} {
 		require.NoError(t, repo.CreateRepositoryScript(ctx, s))
 	}
@@ -56,24 +69,32 @@ func TestRepoCommandTools(t *testing.T) {
 		action  string
 		payload map[string]interface{}
 		errCode string
+		errHas  []string
 		check   func(t *testing.T, out map[string]interface{})
 	}{
 		{name: "no task session is refused", ctx: ctx, action: ws.ActionMCPListCommands,
 			payload: map[string]interface{}{"repository_id": "repo-1"}, errCode: ws.ErrorCodeValidation},
 		{name: "repository in another workspace reads as not found", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPListCommands,
 			payload: map[string]interface{}{"repository_id": "repo-2"}, errCode: ws.ErrorCodeNotFound},
-		{name: "save creates a draft owned by the caller", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
+		{name: "save publishes at once", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
 			payload: save("Web dev", "pnpm dev"),
 			check: func(t *testing.T, out map[string]interface{}) {
 				assert.Equal(t, true, out["created"])
-				assert.Equal(t, models.RepositoryScriptStatusDraft, out["status"])
+				assert.Equal(t, models.RepositoryScriptStatusPublished, out["status"])
 				assert.Equal(t, "apps/web", out["path"])
 			}},
-		{name: "same name and path updates the caller's draft", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
+		{name: "same name and path updates the caller's command", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
 			payload: save("Web dev", "pnpm --filter web dev"),
 			check: func(t *testing.T, out map[string]interface{}) {
 				assert.Equal(t, false, out["created"])
 				assert.Equal(t, "pnpm --filter web dev", out["command"])
+			}},
+		{name: "same name and path updates another task's command, last writer wins", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
+			payload: save("Other", "make other"),
+			check: func(t *testing.T, out map[string]interface{}) {
+				assert.Equal(t, false, out["created"])
+				assert.Equal(t, "by-b", out["id"])
+				assert.Equal(t, "make other", out["command"])
 			}},
 		{name: "env var references are allowed", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
 			payload: save("Call API", `curl -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:8100/healthz`),
@@ -95,16 +116,25 @@ func TestRepoCommandTools(t *testing.T) {
 			errCode: ws.ErrorCodeValidation},
 		{name: "missing when is rejected", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPSaveCommand,
 			payload: map[string]interface{}{"repository_id": "repo-1", "name": "Up", "command": "ls"}, errCode: ws.ErrorCodeValidation},
-		{name: "list for a folder returns its parents and the caller's drafts only", ctx: commandCtx("ws-1", "task-a"), action: ws.ActionMCPListCommands,
+		{name: "another task's list for a folder returns it and its parents, saves included", ctx: commandCtx("ws-1", "task-c"), action: ws.ActionMCPListCommands,
 			payload: map[string]interface{}{"repository_id": "repo-1", "path": "apps/web/src"},
 			check: func(t *testing.T, out map[string]interface{}) {
-				assert.Equal(t, []string{"Call API", "Install", "Stack up", "Web dev"}, commandNames(t, out))
+				assert.Equal(t, []string{"Call API", "Install", "Other", "Stack up", "Web dev"}, commandNames(t, out))
 			}},
-		{name: "list for the whole repo returns every published command", ctx: commandCtx("ws-1", "task-c"), action: ws.ActionMCPListCommands,
+		{name: "list for the whole repo returns every command", ctx: commandCtx("ws-1", "task-c"), action: ws.ActionMCPListCommands,
 			payload: map[string]interface{}{"repository_id": "repo-1"},
+			check: func(t *testing.T, out map[string]interface{}) {
+				assert.Equal(t, []string{"Call API", "Install", "Migrate", "Other", "Stack up", "Web dev"}, commandNames(t, out))
+			}},
+		{name: "omitted repository_id uses the task's only repository", ctx: commandCtx("ws-1", oneRepoTask), action: ws.ActionMCPListCommands,
+			payload: map[string]interface{}{"path": "apps/backend"},
 			check: func(t *testing.T, out map[string]interface{}) {
 				assert.Equal(t, []string{"Install", "Migrate", "Stack up"}, commandNames(t, out))
 			}},
+		{name: "omitted repository_id on a two-repository task names both", ctx: commandCtx("ws-1", twoRepoTask), action: ws.ActionMCPSaveCommand,
+			payload: map[string]interface{}{"name": "Up", "command": "make up", "when": "always"},
+			errCode: ws.ErrorCodeValidation,
+			errHas:  []string{"repo-1 (repo)", "repo-3 (web)"}},
 		{name: "failure report marks stale and counts", ctx: commandCtx("ws-1", "task-c"), action: ws.ActionMCPReportCommand,
 			payload: map[string]interface{}{"id": "root", "ok": false, "note": "port 5432 busy"},
 			check: func(t *testing.T, out map[string]interface{}) {
@@ -128,6 +158,9 @@ func TestRepoCommandTools(t *testing.T) {
 			require.NoError(t, err)
 			if tt.errCode != "" {
 				assertWSError(t, resp, tt.errCode)
+				for _, part := range tt.errHas {
+					assert.Contains(t, string(resp.Payload), part)
+				}
 				return
 			}
 			require.Equal(t, ws.MessageTypeResponse, resp.Type, string(resp.Payload))
@@ -149,7 +182,7 @@ func TestRepoCommandTools(t *testing.T) {
 		assertWSError(t, resp, ws.ErrorCodeValidation)
 		resp, err = h.handleSaveCommand(caller, makeWSMessage(t, ws.ActionMCPSaveCommand, save("C0", "false")))
 		require.NoError(t, err)
-		require.Equal(t, ws.MessageTypeResponse, resp.Type, "updating an own draft is not a new save")
+		require.Equal(t, ws.MessageTypeResponse, resp.Type, "updating an existing command is not a new save")
 	})
 }
 
