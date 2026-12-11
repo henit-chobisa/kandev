@@ -19,7 +19,6 @@ import { AttachFilesButton, PlanToggleButton, SubmitButton } from "./chat-input-
 import { McpIndicator } from "./mcp-explorer/mcp-indicator";
 import { type ChatInputToolbarProps } from "./chat-input-toolbar";
 import { useLeadChat } from "./lead-chat/lead-chat-context";
-import { LeadComposerToolsSlot } from "./lead-chat/composer-slots";
 import type { ContextFile } from "@/lib/state/context-files-store";
 import type { SHORTCUTS } from "@/lib/keyboard/constants";
 import { useTranslation } from "react-i18next";
@@ -223,8 +222,7 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
       data-testid="chat-input-toolbar"
       className={cn(
         "hidden items-center gap-1 px-1 pt-0 pb-0.5 border-t border-border md:flex",
-        // A lead chat's row also holds the quick replies; in a narrow panel the
-        // model, account and send controls wrap to a second line, never off the box.
+        // In a narrow panel the model, account and send controls wrap rather than run off the box.
         lead && "flex-wrap",
         isCollapsed && !lead ? "overflow-x-auto scrollbar-hide" : "overflow-visible",
       )}
@@ -281,7 +279,6 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
       {/* The quick replies never shrink: when the row runs out of room the
           toolbar folds its own items instead (useToolbarCollapsed). */}
       <div className={cn("flex flex-1 items-center", lead ? "shrink-0" : "min-w-0")}>
-        {lead && <LeadComposerToolsSlot />}
       </div>
 
       <DesktopRightSection

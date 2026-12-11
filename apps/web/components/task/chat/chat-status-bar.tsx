@@ -30,6 +30,7 @@ import { useSessionSubscriptionUsage } from "@/hooks/domains/session/use-session
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import {
   IntoLeadComposerSlot,
+  LeadComposerAboveSlot,
   useHasLeadComposerSlots,
 } from "@/components/task/chat/lead-chat/composer-slots";
 import { TodoIndicator } from "./todo-indicator";
@@ -317,6 +318,7 @@ function ChatStatusBarActions({
         data-testid="chat-status-bar-actions"
         className="ml-auto flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5"
       >
+        {!isMobile && <LeadComposerAboveSlot />}
         <IntoLeadComposerSlot slot="chips">{status}</IntoLeadComposerSlot>
         {banners}
         {controls && <IntoLeadComposerSlot slot="actions">{controls}</IntoLeadComposerSlot>}

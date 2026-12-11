@@ -77,6 +77,22 @@ export function LeadComposerToolsSlot() {
 }
 
 /**
+ * The quick replies' place on a desktop: above the box, on the next-step button's row, left-aligned,
+ * so the tool row inside the box stays one calm line.
+ */
+export function LeadComposerAboveSlot() {
+  const slots = useContext(LeadComposerSlotsContext);
+  if (!slots) return null;
+  return (
+    <div
+      ref={slots.setters.tools}
+      data-testid="lead-chat-quick-replies-above"
+      className="mr-auto flex min-w-0 flex-wrap items-center gap-1.5 [&:empty]:hidden"
+    />
+  );
+}
+
+/**
  * The quick replies' place on a phone: the mobile tool row has no room, so
  * they get their own row above it that scrolls sideways.
  */
