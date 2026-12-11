@@ -1,7 +1,7 @@
 /**
  * E2E for the sidebar queued prompt count badge.
  *
- * Every task and subtask row in the left task view shows a mail badge with
+ * Every task and subtask row in the left task view shows the queued count in words with
  * the number of prompts en-queued for that task. Covers:
  *   - Badge appears with the right count after prompts are queued
  *   - Badge disappears live (no reload) when the queue is cleared
@@ -26,7 +26,7 @@ function queuedBadge(page: SessionPage, taskId: string) {
 }
 
 test.describe("Sidebar queued prompt count", () => {
-  test("shows a mail badge with the queued count and clears live", async ({
+  test("shows the queued count in words and clears live", async ({
     testPage,
     apiClient,
     seedData,
@@ -51,7 +51,7 @@ test.describe("Sidebar queued prompt count", () => {
 
     const badge = queuedBadge(session, task.id);
     await expect(badge).toBeVisible({ timeout: 10_000 });
-    await expect(badge).toHaveText("3");
+    await expect(badge).toHaveText("3 queued");
     await expect(badge.locator("svg")).toHaveCount(1);
 
     await testPage.screenshot({
@@ -105,6 +105,6 @@ test.describe("Sidebar queued prompt count", () => {
 
     const badge = queuedBadge(session, child.id);
     await expect(badge).toBeVisible({ timeout: 10_000 });
-    await expect(badge).toHaveText("1");
+    await expect(badge).toHaveText("1 queued");
   });
 });

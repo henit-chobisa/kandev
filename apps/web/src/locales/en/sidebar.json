@@ -87,6 +87,8 @@
   "projects": "Projects",
   "queuedPromptCount_one": "{{count}} queued prompt",
   "queuedPromptCount_other": "{{count}} queued prompts",
+  "queuedPromptCountShort_one": "{{count}} queued",
+  "queuedPromptCountShort_other": "{{count}} queued",
   "wipQueuePosition": "Position {{position}} of {{total}} in {{step}} queue",
   "quickChat": "Quick Chat",
   "quickChatUnseen": "Quick Chat, new response",

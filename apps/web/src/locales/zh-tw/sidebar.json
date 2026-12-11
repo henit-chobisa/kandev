@@ -86,6 +86,8 @@
   "projects": "專案",
   "queuedPromptCount_one": "{{count}} 條排隊提示",
   "queuedPromptCount_other": "{{count}} 條排隊提示",
+  "queuedPromptCountShort_one": "{{count}} 條排隊",
+  "queuedPromptCountShort_other": "{{count}} 條排隊",
   "wipQueuePosition": "{{step}} 佇列中的第 {{position}} 項，共 {{total}} 項",
   "quickChat": "快速聊天",
   "quickChatUnseen": "快速聊天，有新回覆",

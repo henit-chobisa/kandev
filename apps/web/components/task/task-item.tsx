@@ -4,7 +4,10 @@ import { memo, type ReactNode } from "react";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 import { computeRowIndent, resolveRowDepth } from "@/lib/sidebar/row-indent";
-import { TaskItemStatsRow } from "./task-item-stats-row";
+import { QueuedPromptCount, TaskItemStatsRow } from "./task-item-stats-row";
+import { TaskItemPRState } from "./task-item-pr-state";
+import { MRTaskIcon } from "@/components/gitlab/mr-task-icon";
+import { RegisteredChangeRequestTaskIcon } from "@/components/integrations/registered-change-request-task-icon";
 import { useTaskColor } from "@/hooks/use-task-color";
 import {
   manualTaskColorPresentation,
@@ -29,7 +32,6 @@ import type {
   TaskStatusSummaryQuotaWait,
 } from "@/lib/types/task-status-summary";
 import type { TaskWaitReason } from "@/lib/ui/waiting-reason";
-import { TaskItemChangeRequestStatus } from "./task-item-change-request-status";
 import { TaskItemLeadingBadges } from "./task-item-leading-badges";
 import {
   resolveTaskRowPresentation,
@@ -347,7 +349,6 @@ function TaskItemContent({
           repositoryLabel={resolvedTaskRow.showRepository ? repositoryPath : undefined}
           prInfo={resolvedTaskRow.showPullRequestNumber ? prInfo : undefined}
           primarySessionId={primarySessionId}
-          queuedCount={queuedCount}
           wipQueue={wipQueue}
           launchQueue={launchQueue}
           detailOrder={resolvedTaskRow.detailOrder}
@@ -356,26 +357,65 @@ function TaskItemContent({
           showPullRequestNumber={resolvedTaskRow.showPullRequestNumber}
           diffStats={diffStatsInMeta(resolvedTaskRow) ? diffStats : undefined}
           changeRequest={
-            diffStatsInMeta(resolvedTaskRow) && (taskId || prInfo) ? (
-              <TaskItemChangeRequestStatus
-                taskId={taskId}
-                prInfo={prInfo}
-                className="sidebar-pr-pill"
-              />
+            diffStatsInMeta(resolvedTaskRow) ? (
+              <MetaChangeRequest taskId={taskId} prInfo={prInfo} />
             ) : undefined
           }
           menuOpen={menuOpen}
         />
       )}
-      {stepTrackSteps && (
-        <TaskItemStepTrack
-          steps={stepTrackSteps}
-          currentStepId={workflowStepId}
-          primarySessionId={primarySessionId}
-          live={stepTrackLive}
-        />
-      )}
+      <StepLine
+        queuedCount={resolvedTaskRow.detailsEnabled ? queuedCount : undefined}
+        stepTrack={
+          stepTrackSteps ? (
+            <TaskItemStepTrack
+              steps={stepTrackSteps}
+              currentStepId={workflowStepId}
+              primarySessionId={primarySessionId}
+              live={stepTrackLive}
+            />
+          ) : null
+        }
+      />
     </div>
+  );
+}
+
+/**
+ * The meta line's change-request slot: a GitHub PR shows its state in words
+ * (no "PR" pill here), and other change requests (a GitLab MR) keep their icon.
+ */
+function MetaChangeRequest({
+  taskId,
+  prInfo,
+}: {
+  taskId?: string;
+  prInfo?: { number: number; state: string; aggregateState?: string };
+}) {
+  return (
+    <>
+      <TaskItemPRState taskId={taskId} prInfo={prInfo} />
+      {taskId ? (
+        <span
+          data-testid="sidebar-task-change-request-status"
+          className="inline-flex shrink-0 items-center gap-1 empty:hidden"
+        >
+          <MRTaskIcon taskId={taskId} />
+          <RegisteredChangeRequestTaskIcon taskId={taskId} />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The third line: the step track on the left, queued prompts in words on the right. */
+function StepLine({ stepTrack, queuedCount }: { stepTrack: ReactNode; queuedCount?: number }) {
+  if (!stepTrack && !queuedCount) return null;
+  return (
+    <span data-testid="sidebar-task-step-line" className="flex min-w-0 items-center text-[12px]">
+      {stepTrack}
+      <QueuedPromptCount count={queuedCount} />
+    </span>
   );
 }
 

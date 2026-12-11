@@ -2634,15 +2634,20 @@ html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   box-shadow: 0 1px 2px rgba(40, 35, 25, 0.06) !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-item-title"] {
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 450 !important;
   letter-spacing: -0.005em;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
-html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
-  font-size: 11px !important;
+html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"],
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-line"] {
+  font-size: 12px !important;
 }
-html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] {
+/* Diff counts line up digit for digit from row to row. */
+html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-diff-stats"] {
+  font-variant-numeric: tabular-nums !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-line"] {
   margin-top: 3px;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] > span:first-child > span {
@@ -2650,61 +2655,18 @@ html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] > span:first-chi
   height: 3.5px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-label"] {
-  font-size: 11px !important;
+  font-size: 12px !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid^="task-state-"] {
   width: 12px !important;
   height: 12px !important;
 }
-html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span:not(.sidebar-pr-pill) {
-  color: #5f5a55 !important;
-}
+/* The PR state keeps its own tone (red, muted or green) and the diff counts their colours. */
 html:not(#sidebar-rows):not(.dark)
   [data-testid="sidebar-task-meta"]
-  [data-testid="sidebar-task-diff-stats"] {
-  color: inherit !important;
+  > span:not([data-testid="sidebar-task-pr-state"], [data-testid="sidebar-task-diff-stats"]) {
+  color: #5f5a55 !important;
 }
-/* The PR pill: "PR", blue; red when the change needs attention, purple once merged. The status
-   glyph stays inside, invisible, so its tooltip still opens on the whole pill. */
-.sidebar-pr-pill {
-  position: relative;
-  padding: 0 4.5px;
-  border-radius: 3.5px;
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 13.5px;
-  color: #3d63c9;
-  background: #e6ecfa;
-}
-.sidebar-pr-pill::before {
-  content: "PR";
-}
-.sidebar-pr-pill > * {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-}
-.sidebar-pr-pill:has(.text-red-500) {
-  color: #b4352c;
-  background: #f8e3e1;
-}
-.sidebar-pr-pill:has(.text-purple-500) {
-  color: #7a4fc2;
-  background: #eee6fa;
-}
-html.dark .sidebar-pr-pill {
-  color: #9db4f0;
-  background: rgba(61, 99, 201, 0.22);
-}
-html.dark .sidebar-pr-pill:has(.text-red-500) {
-  color: #f0a39c;
-  background: rgba(180, 53, 44, 0.25);
-}
-html.dark .sidebar-pr-pill:has(.text-purple-500) {
-  color: #c7aef2;
-  background: rgba(122, 79, 194, 0.25);
-}
-
 /* ===== One typeface: Inter, bundled in /fonts/inter, and one monospace: JetBrains Mono, bundled
    in /fonts/jetbrains-mono. The id lift outranks a theme plugin's --font-sans and --font-mono
    (koala sets Geist and Geist Mono). ===== */
@@ -3086,7 +3048,10 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
   html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] {
     padding: 6px 12px 10px 12px !important;
   }
-  html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] :has(> [data-testid="lead-chat-composer-strip"]) {
+  html:not(#hug)
+    [data-testid="threads-board"]
+    [data-testid="chat-input-area"]
+    :has(> [data-testid="lead-chat-composer-strip"]) {
     border-radius: 16px 16px 42px 42px !important;
   }
   html:not(#hug) [data-testid="threads-board"] [data-testid="lead-chat-composer-strip"] {
@@ -3096,7 +3061,10 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
     background: transparent !important;
     padding: 6px 16px !important;
   }
-  html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] [data-testid="mobile-chat-input-toolbar"] {
+  html:not(#hug)
+    [data-testid="threads-board"]
+    [data-testid="chat-input-area"]
+    [data-testid="mobile-chat-input-toolbar"] {
     padding: 2px 14px 8px 14px !important;
   }
 }
@@ -3104,7 +3072,10 @@ html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-ch
 /* Phone lead composer: the placeholder reads smaller (14px). Typed text stays 16px, which is what
    keeps iOS from zooming into the field. */
 @media (hover: none) and (pointer: coarse) {
-  html:not(#ph) [data-lead-chat] [data-testid="chat-input-editor"] p.is-editor-empty:first-child::before {
+  html:not(#ph)
+    [data-lead-chat]
+    [data-testid="chat-input-editor"]
+    p.is-editor-empty:first-child::before {
     font-size: 14px !important;
   }
 }
