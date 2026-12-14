@@ -19,6 +19,7 @@ import {
 } from "./lead-chat-context";
 import { LeadLiveLine, LeadQuickReplies, type LeadLiveState } from "./lead-chat-parts";
 import type { LeadChatInfo } from "./use-lead-chat";
+import { leadChatParts, type LeadQuickReply } from "@/lib/tasks/lead-chat";
 
 /**
  * The composer column; the transcript uses the same one (message-list-native).
@@ -33,7 +34,8 @@ type LeadFooter = {
   tools: ReactNode;
   /** The live line, in the composer box's bottom strip. */
   live: ReactNode;
-  placeholder: string;
+  /** Undefined keeps the composer's own placeholder. */
+  placeholder: string | undefined;
   surfaceClassName: string;
 };
 
@@ -89,7 +91,7 @@ function useStableNotes(next: ReadonlyMap<string, LeadNote>): ReadonlyMap<string
   return ref.current;
 }
 
-/** Everything a lead or autopilot chat adds around the transcript; inert for other tasks. */
+/** Everything a task's chat adds around the transcript; inert until the task is loaded. */
 export function useLeadChatPanel({
   info,
   messages,
@@ -141,20 +143,29 @@ export function useLeadChatPanel({
   else if (info?.kind === "lead" && waitingOnCards)
     live = { kind: "waiting", cards: waitingOnCards };
 
-  const replies =
-    kind === "lead"
-      ? [t("chat:leadChatQuickDone"), t("chat:leadChatQuickStatus"), t("chat:leadChatQuickPause")]
-      : [
-          t("chat:leadChatQuickLooksGood"),
-          t("chat:leadChatQuickAskLead"),
-          t("chat:leadChatQuickDiff"),
-        ];
-  const footer: LeadFooter | null = info
+  const parts = info ? leadChatParts(info.kind, info.blocksCount) : null;
+  const quickReply: Record<LeadQuickReply, string> = {
+    done: t("chat:leadChatQuickDone"),
+    status: t("chat:leadChatQuickStatus"),
+    pause: t("chat:leadChatQuickPause"),
+    looksGood: t("chat:leadChatQuickLooksGood"),
+    askLead: t("chat:leadChatQuickAskLead"),
+    diff: t("chat:leadChatQuickDiff"),
+  };
+  const placeholder = {
+    lead: t("chat:leadChatPlaceholderLead"),
+    card: t("chat:leadChatPlaceholderCard"),
+  };
+  const footer: LeadFooter | null = parts
     ? {
-        tools: isWorking ? null : <LeadQuickReplies replies={replies} onSend={sendText} />,
+        tools: isWorking ? null : (
+          <LeadQuickReplies
+            replies={parts.quickReplies.map((reply) => quickReply[reply])}
+            onSend={sendText}
+          />
+        ),
         live: <LeadLiveLine state={live} />,
-        placeholder:
-          kind === "lead" ? t("chat:leadChatPlaceholderLead") : t("chat:leadChatPlaceholderCard"),
+        placeholder: parts.placeholder ? placeholder[parts.placeholder] : undefined,
         surfaceClassName: LEAD_COMPOSER_COLUMN,
       }
     : null;

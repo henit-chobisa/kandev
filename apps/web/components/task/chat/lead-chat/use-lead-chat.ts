@@ -125,9 +125,8 @@ export function useSessionModelName(sessionId: string | null): string | null {
 }
 
 /**
- * Whether this task reads as a lead or an autopilot card (lib/tasks/lead-chat),
- * or null for every other task. The one check both the header and the chat
- * restyle use.
+ * Whether this task reads as a lead, an autopilot card or a plain task
+ * (lib/tasks/lead-chat); null only until the task is loaded.
  */
 export function useLeadChatKind(taskId: string | null | undefined): LeadChatKind | null {
   const task = useTask(taskId ?? null, false);
@@ -208,7 +207,7 @@ export function useSessionFirstMessage(sessionId: string | null, enabled: boolea
   return first?.sessionId === sessionId ? first.message : null;
 }
 
-/** Everything the issue header shows, or null when the task is not a lead/autopilot task. */
+/** Everything the issue header shows, or null until the task is loaded. */
 export function useLeadChatInfo(taskId: string | null | undefined): LeadChatInfo | null {
   const task = useTask(taskId ?? null, false);
   const kind = useLeadChatKind(taskId);

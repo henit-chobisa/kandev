@@ -27,7 +27,7 @@ export type LeadChatContextValue = {
   cardStates: ReadonlyMap<string, LeadCardState>;
 };
 
-/** Set only inside a lead or autopilot task's chat; null everywhere else. */
+/** Set inside every task's chat; null in other chats (quick chat, config chat). */
 export const LeadChatContext = createContext<LeadChatContextValue | null>(null);
 
 export function useLeadChat(): LeadChatContextValue | null {

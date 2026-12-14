@@ -15,6 +15,7 @@ import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import type { Message } from "@/lib/types/http";
 import { attachmentContentUrl } from "@/lib/api/domains/attachment-api";
 import { cn } from "@/lib/utils";
+import { leadChatParts, type LeadChatParts } from "@/lib/tasks/lead-chat";
 import type { LeadChatInfo } from "./use-lead-chat";
 
 type HeaderAttachment = {
@@ -69,16 +70,15 @@ function HeaderProperties({ info, agentName }: { info: LeadChatInfo; agentName: 
   const by = info.parentTaskId
     ? (info.parentTitle ?? t("chat:leadChatParentFallback"))
     : t("chat:leadChatByYou");
+  const parts = leadChatParts(info.kind, info.blocksCount);
   return (
     <div data-testid="lead-chat-properties" className="flex flex-wrap gap-x-4 gap-y-1">
       <Property label={t("chat:leadChatBy")} value={by} />
       {info.stepName && <Property label={t("chat:leadChatStep")} value={info.stepName} />}
-      {info.kind === "lead" && <Property label={t("chat:leadChatCards")} value={info.childCount} />}
-      {info.kind === "autopilot" && (
-        <Property label={t("chat:leadChatBlocks")} value={info.blocksCount} />
-      )}
+      {parts.cardsRow && <Property label={t("chat:leadChatCards")} value={info.childCount} />}
+      {parts.blocksRow && <Property label={t("chat:leadChatBlocks")} value={info.blocksCount} />}
       {agentName && <Property label={t("chat:leadChatAgent")} value={agentName} />}
-      {info.kind === "autopilot" && (
+      {parts.modeRow && (
         <Property label={t("chat:leadChatMode")} value={t("chat:leadChatAutopilot")} />
       )}
     </div>
@@ -111,16 +111,16 @@ function AttachmentChip({ attachment }: { attachment: HeaderAttachment }) {
 }
 
 function InstructionsToggle({
-  kind,
+  owner,
   instructions,
 }: {
-  kind: LeadChatInfo["kind"];
+  owner: LeadChatParts["instructions"];
   instructions: string;
 }) {
   const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   const label =
-    kind === "lead" ? t("chat:leadChatLeadInstructions") : t("chat:leadChatCardInstructions");
+    owner === "lead" ? t("chat:leadChatLeadInstructions") : t("chat:leadChatCardInstructions");
   return (
     <>
       <button
@@ -240,6 +240,8 @@ export function LeadHeaderBody({
   const attachments = firstMessageAttachments(firstMessage);
   const instructions = firstMessage?.content?.trim() ? firstMessage.content : null;
   const goal = goalText(info.title, info.description);
+  const parts = leadChatParts(info.kind, info.blocksCount);
+  const showGoal = Boolean(goal) || parts.emptyGoal;
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-start gap-4">
@@ -249,16 +251,22 @@ export function LeadHeaderBody({
         {titleAside}
       </div>
       <HeaderProperties info={info} agentName={agentName} />
-      <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-        {t("chat:leadChatGoal")}
-      </div>
-      <GoalText text={goal || t("chat:leadChatNoGoal")} />
+      {showGoal && (
+        <>
+          <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            {t("chat:leadChatGoal")}
+          </div>
+          <GoalText text={goal || t("chat:leadChatNoGoal")} />
+        </>
+      )}
       {(attachments.length > 0 || instructions) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {attachments.map((attachment, index) => (
             <AttachmentChip key={attachment.attachment_id ?? index} attachment={attachment} />
           ))}
-          {instructions && <InstructionsToggle kind={info.kind} instructions={instructions} />}
+          {instructions && (
+            <InstructionsToggle owner={parts.instructions} instructions={instructions} />
+          )}
         </div>
       )}
     </div>
@@ -393,6 +401,7 @@ function CollapsedHeaderBar({
 }) {
   const { t } = useTranslation("chat");
   const { info } = props;
+  const parts = leadChatParts(info.kind, info.blocksCount);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   useEscape(open, close);
@@ -422,15 +431,19 @@ function CollapsedHeaderBar({
             {t("chat:leadChatStep")} <span className="text-foreground">{info.stepName}</span>
           </span>
         )}
-        <span aria-hidden="true" className="-mx-2.5 hidden max-sm:inline">
-          ·
-        </span>
-        <span className="flex-none whitespace-nowrap">
-          {info.kind === "lead" ? t("chat:leadChatCards") : t("chat:leadChatBlocks")}{" "}
-          <span className="text-foreground">
-            {info.kind === "lead" ? info.childCount : info.blocksCount}
-          </span>
-        </span>
+        {(parts.cardsRow || parts.blocksRow) && (
+          <>
+            <span aria-hidden="true" className="-mx-2.5 hidden max-sm:inline">
+              ·
+            </span>
+            <span className="flex-none whitespace-nowrap">
+              {parts.cardsRow ? t("chat:leadChatCards") : t("chat:leadChatBlocks")}{" "}
+              <span className="text-foreground">
+                {parts.cardsRow ? info.childCount : info.blocksCount}
+              </span>
+            </span>
+          </>
+        )}
         <div className="flex-1" />
         {slot && <BarToggle open={false} onToggle={() => setOpen(true)} />}
       </div>
@@ -439,7 +452,7 @@ function CollapsedHeaderBar({
 }
 
 /**
- * The issue header at the top of a lead or autopilot task's chat. It scrolls
+ * The issue header at the top of every task's chat. It scrolls
  * away with the messages (title, properties, the goal, the first message's
  * attachments and the folded step prompt); once it has, a slim bar stands in.
  * Its rows are siblings in the chat column, so the bar sticks for the whole
