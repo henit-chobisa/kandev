@@ -271,6 +271,7 @@ func RegisterRoutes(
 	api.GET("/:id/wait", h.httpWaitForResponse)
 	api.POST("/:id/respond", h.httpRespond)
 	api.POST("/:id/cancel", h.httpCancelRequest)
+	router.GET("/api/v1/clarification-pending", h.httpListPending)
 
 	if needsYouInboxEnabled {
 		inbox := router.Group("/api/v1/clarification-inbox")

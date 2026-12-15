@@ -67,5 +67,17 @@
   "pr.health.rate_limited": "O limite de pedidos do GitHub foi atingido. Pode ser apresentado o estado anterior.",
   "pr.health.unavailable": "Não foi possível verificar o estado. Pode ser apresentado o estado anterior.",
   "pr.health.invalid_query": "O GitHub não conseguiu verificar estes pedidos. Tente novamente ou consulte as definições.",
-  "pr.health.incomplete": "O estado de alguns pull requests ainda é desconhecido. Carregue mais ou tente novamente."
+  "pr.health.incomplete": "O estado de alguns pull requests ainda é desconhecido. Carregue mais ou tente novamente.",
+  "askToastRegion": "Perguntas à sua espera",
+  "askToastHide": "Ocultar por agora",
+  "askToastMoreWaiting_one": "+{{count}} à espera",
+  "askToastMoreWaiting_other": "+{{count}} à espera",
+  "askToastShowFewer": "Mostrar menos",
+  "askToastSend": "Enviar",
+  "askToastOpenCard": "Abrir cartão",
+  "askToastOpenCardAll_one": "Abrir cartão para as {{count}}",
+  "askToastOpenCardAll_other": "Abrir cartão para as {{count}}",
+  "askToastSent": "✓ Enviado para <bold>{{task}}</bold>: “{{answer}}”",
+  "askToastUndo": "Anular",
+  "askToastSendFailed": "Não foi possível enviar a sua resposta para {{task}}. Tente novamente."
 }

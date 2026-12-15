@@ -67,5 +67,17 @@
   "pr.health.rate_limited": "GitHub のレート制限中です。以前の状態が表示される場合があります。",
   "pr.health.unavailable": "プルリクエストの状態を確認できません。以前の状態が表示される場合があります。",
   "pr.health.invalid_query": "GitHub で確認できませんでした。再試行するかワークスペース設定を確認してください。",
-  "pr.health.incomplete": "一部のプルリクエストの状態は未確認です。追加の読み込み、または再試行を行ってください。"
+  "pr.health.incomplete": "一部のプルリクエストの状態は未確認です。追加の読み込み、または再試行を行ってください。",
+  "askToastRegion": "回答待ちの質問",
+  "askToastHide": "今は非表示",
+  "askToastMoreWaiting_one": "ほか {{count}} 件が待機中",
+  "askToastMoreWaiting_other": "ほか {{count}} 件が待機中",
+  "askToastShowFewer": "表示を減らす",
+  "askToastSend": "送信",
+  "askToastOpenCard": "カードを開く",
+  "askToastOpenCardAll_one": "カードを開いて {{count}} 件すべてに回答",
+  "askToastOpenCardAll_other": "カードを開いて {{count}} 件すべてに回答",
+  "askToastSent": "✓ <bold>{{task}}</bold> に送信しました: “{{answer}}”",
+  "askToastUndo": "元に戻す",
+  "askToastSendFailed": "{{task}} に回答を送信できませんでした。もう一度お試しください。"
 }

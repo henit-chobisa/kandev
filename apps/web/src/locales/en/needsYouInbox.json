@@ -67,5 +67,17 @@
   "pr.health.rate_limited": "GitHub is rate limited. Previously observed status may be shown.",
   "pr.health.unavailable": "Pull request status could not be checked. Previously observed status may be shown.",
   "pr.health.invalid_query": "GitHub could not check these pull requests. Retry or check workspace settings.",
-  "pr.health.incomplete": "Some pull request status is still unknown. Load more when available, or retry."
+  "pr.health.incomplete": "Some pull request status is still unknown. Load more when available, or retry.",
+  "askToastRegion": "Questions waiting for you",
+  "askToastHide": "Hide for now",
+  "askToastMoreWaiting_one": "+{{count}} more waiting",
+  "askToastMoreWaiting_other": "+{{count}} more waiting",
+  "askToastShowFewer": "Show fewer",
+  "askToastSend": "Send",
+  "askToastOpenCard": "Open card",
+  "askToastOpenCardAll_one": "Open card for all {{count}}",
+  "askToastOpenCardAll_other": "Open card for all {{count}}",
+  "askToastSent": "✓ Sent to <bold>{{task}}</bold>: “{{answer}}”",
+  "askToastUndo": "Undo",
+  "askToastSendFailed": "Could not send your answer to {{task}}. Try again."
 }
