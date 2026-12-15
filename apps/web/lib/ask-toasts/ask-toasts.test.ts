@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { ClarificationInboxBundle } from "@/lib/types/clarification-inbox";
 import type { ClarificationQuestion, Message } from "@/lib/types/http";
-import { askToastQueue, firstQuestion, hasNewBundle, isShortChoice } from "./ask-toasts";
+import {
+  askToastQueue,
+  firstQuestion,
+  hideQuestion,
+  isShortChoice,
+  readHiddenQuestions,
+} from "./ask-toasts";
 
 function question(id: string, options: Array<[string, string]>): ClarificationQuestion {
   return {
@@ -88,12 +94,57 @@ describe("askToastQueue", () => {
   });
 });
 
-describe("ask toast helpers", () => {
-  it("hasNewBundle sees only ids the last list lacked", () => {
-    expect(hasNewBundle(new Set(["p-a", "p-b"]), [a, b])).toBe(false);
-    expect(hasNewBundle(new Set(["p-a"]), [a, b])).toBe(true);
+describe("questions hidden with ✕", () => {
+  beforeEach(() => window.localStorage.clear());
+  const ids = (list: ClarificationInboxBundle[]) => list.map((item) => item.pending_id);
+  it.each([
+    {
+      name: "stay hidden after a remount",
+      hides: [["w1", "p-a", [a, b, c]]],
+      pending: [a, b, c],
+      stored: ["p-a"],
+      visible: ["p-b", "p-c"],
+    },
+    {
+      name: "do not hide a new question",
+      hides: [["w1", "p-a", [a]]],
+      pending: [a, b],
+      stored: ["p-a"],
+      visible: ["p-b"],
+    },
+    {
+      name: "are dropped once answered",
+      hides: [
+        ["w1", "p-a", [a, b]],
+        ["w1", "p-b", [b]],
+      ],
+      pending: [a, b],
+      stored: ["p-b"],
+      visible: ["p-a"],
+    },
+    {
+      name: "stay in their own workspace",
+      hides: [["w2", "p-a", [a]]],
+      pending: [a],
+      stored: [],
+      visible: ["p-a"],
+    },
+  ] as Array<{
+    name: string;
+    hides: Array<[string, string, ClarificationInboxBundle[]]>;
+    pending: ClarificationInboxBundle[];
+    stored: string[];
+    visible: string[];
+  }>)("$name", ({ hides, pending, stored, visible }) => {
+    for (const [workspaceId, pendingId, list] of hides) hideQuestion(workspaceId, pendingId, list);
+    const hiddenIds = readHiddenQuestions("w1");
+    expect([...hiddenIds]).toEqual(stored);
+    const queue = askToastQueue(pending, { pathname: "/", hiddenIds, keepIds: NONE });
+    expect(ids(queue.visible)).toEqual(visible);
   });
+});
 
+describe("ask toast helpers", () => {
   it("firstQuestion takes the lowest question_index and counts the bundle", () => {
     const asked = firstQuestion(bundle("p-m", "t-m", "2026-12-15T09:00:00Z", 3));
     expect(asked?.questionId).toBe("q2");

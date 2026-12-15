@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAppStore } from "@/components/state-provider";
 import { usePendingQuestions } from "@/hooks/domains/ask-toasts/use-pending-questions";
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
-import { askToastQueue, hasNewBundle } from "@/lib/ask-toasts/ask-toasts";
+import { askToastQueue, hideQuestion, readHiddenQuestions } from "@/lib/ask-toasts/ask-toasts";
 import { linkToTask } from "@/lib/links";
 import { usePathname, useRouter } from "@/lib/routing/client-router";
 import { toast } from "@/lib/toast/sonner";
@@ -29,17 +30,14 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   return next;
 }
 
-/** ✕ hides a question until a question the list has not seen arrives. */
+/** ✕ hides a question on this device until it is answered. */
 function useHiddenQuestions(bundles: ClarificationPendingBundle[]) {
+  const workspaceId = useAppStore((state) => state.workspaces.activeId) ?? "";
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(NO_IDS);
-  const seenRef = useRef<ReadonlySet<string>>(NO_IDS);
-  useEffect(() => {
-    if (hasNewBundle(seenRef.current, bundles)) setHiddenIds(NO_IDS);
-    seenRef.current = new Set(bundles.map((bundle) => bundle.pending_id));
-  }, [bundles]);
+  useEffect(() => setHiddenIds(readHiddenQuestions(workspaceId)), [workspaceId]);
   const hide = useCallback(
-    (pendingId: string) => setHiddenIds((ids) => new Set(ids).add(pendingId)),
-    [],
+    (pendingId: string) => setHiddenIds(hideQuestion(workspaceId, pendingId, bundles)),
+    [workspaceId, bundles],
   );
   return { hiddenIds, hide };
 }

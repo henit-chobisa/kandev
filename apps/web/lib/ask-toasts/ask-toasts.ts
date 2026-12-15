@@ -1,4 +1,5 @@
 import { isTaskDetailPath } from "@/lib/links";
+import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import type { ClarificationInboxBundle } from "@/lib/types/clarification-inbox";
 import type { ClarificationQuestion, ClarificationRequestMetadata } from "@/lib/types/http";
 
@@ -8,11 +9,13 @@ export const ASK_TOAST_MAX_VISIBLE = 2;
 export const ASK_TOAST_UNDO_MS = 2_500;
 /** Two options this short, with no descriptions, sit side by side. */
 const SHORT_CHOICE_MAX_LABEL = 24;
+/** Questions hidden with ✕, per workspace: { [workspaceId]: pending_id[] }. */
+const HIDDEN_STORAGE_KEY = "kandev.askToasts.hidden";
 
 export type AskToastQueueInput = {
   /** The current location's pathname; its task's question is already in its chat. */
   pathname: string;
-  /** Questions hidden with ✕ until a new question arrives. */
+  /** Questions hidden with ✕ or answered here. */
   hiddenIds: ReadonlySet<string>;
   /** Questions answered here and waiting out the Undo window: always kept. */
   keepIds: ReadonlySet<string>;
@@ -45,12 +48,31 @@ export function askToastQueue<B extends ClarificationInboxBundle>(
   return { visible: shown.slice(split), older: shown.slice(0, split) };
 }
 
-/** True when a bundle id appears that the previous list did not have. */
-export function hasNewBundle(
-  previousIds: ReadonlySet<string>,
-  bundles: readonly ClarificationInboxBundle[],
-): boolean {
-  return bundles.some((bundle) => !previousIds.has(bundle.pending_id));
+function readHiddenByWorkspace(): Record<string, string[]> {
+  return getLocalStorage<Record<string, string[]>>(HIDDEN_STORAGE_KEY, {});
+}
+
+/** The questions of a workspace hidden with ✕ on this device. */
+export function readHiddenQuestions(workspaceId: string): ReadonlySet<string> {
+  return new Set(readHiddenByWorkspace()[workspaceId] ?? []);
+}
+
+/**
+ * Hides a question until it is answered. Ids gone from the workspace's
+ * pending list were answered, so they are dropped and the stored list never
+ * outgrows the pending one.
+ */
+export function hideQuestion(
+  workspaceId: string,
+  pendingId: string,
+  pending: readonly ClarificationInboxBundle[],
+): ReadonlySet<string> {
+  const pendingIds = new Set(pending.map((bundle) => bundle.pending_id));
+  const byWorkspace = readHiddenByWorkspace();
+  const ids = (byWorkspace[workspaceId] ?? []).filter((id) => pendingIds.has(id));
+  ids.push(pendingId);
+  setLocalStorage(HIDDEN_STORAGE_KEY, { ...byWorkspace, [workspaceId]: ids });
+  return new Set(ids);
 }
 
 export type AskToastQuestion = {
