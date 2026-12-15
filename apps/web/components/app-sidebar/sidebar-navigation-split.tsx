@@ -291,16 +291,21 @@ function useClippedNavigationFocus(
   isExpanded: boolean,
   navigation: ReactNode,
 ) {
+  // `navigation` is a new element on every parent render, and the parent re-renders on
+  // every task update (each WebSocket message). Measuring forces a full-page layout, so
+  // measure at most once a frame, and write `inert` only where it changes.
   useLayoutEffect(() => {
-    if (!content.current || !clip.current) return;
-    const bottom = clip.current.getBoundingClientRect().bottom;
-    const rows = content.current.querySelectorAll<HTMLElement>("[data-sidebar-node-id]");
-    rows.forEach((row) => {
-      row.inert = !isExpanded && row.getBoundingClientRect().top >= bottom;
-    });
-    return () =>
+    const box = clip.current;
+    const root = content.current;
+    if (!box || !root) return;
+    const frame = requestAnimationFrame(() => {
+      const rows = root.querySelectorAll<HTMLElement>("[data-sidebar-node-id]");
+      const bottom = isExpanded ? 0 : box.getBoundingClientRect().bottom;
       rows.forEach((row) => {
-        row.inert = false;
+        const inert = !isExpanded && row.getBoundingClientRect().top >= bottom;
+        if (row.inert !== inert) row.inert = inert;
       });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [content, clip, height, isExpanded, navigation]);
 }

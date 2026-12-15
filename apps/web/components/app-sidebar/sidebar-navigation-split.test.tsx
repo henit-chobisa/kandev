@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { defaultSidebarLayout } from "@/lib/sidebar/layout-types";
 
 const DIVIDER_TEST_ID = "sidebar-navigation-divider";
@@ -172,4 +172,39 @@ it("expands for clipped navigation focus but ignores portaled menu focus", () =>
   mocks.mutate.mockClear();
   fireEvent.focus(menu);
   expect(mocks.mutate).not.toHaveBeenCalled();
+});
+
+it("measures clipped rows once a frame, not on every re-render", async () => {
+  const navigation = () => (
+    <>
+      <a href="/a" data-sidebar-node-id="a">
+        A
+      </a>
+      <a href="/b" data-sidebar-node-id="b">
+        B
+      </a>
+    </>
+  );
+  const rect = vi
+    .spyOn(Element.prototype, "getBoundingClientRect")
+    .mockImplementation(function (this: Element) {
+      const top = this.getAttribute("data-sidebar-node-id") === "b" ? 150 : 0;
+      return { top, bottom: 100 } as DOMRect;
+    });
+  const { rerender } = render(
+    <SidebarNavigationSplit navigation={navigation()} tasks={<div>Tasks</div>} />,
+  );
+  await waitFor(() => expect(screen.getByText("B").closest("a")!.inert).toBe(true));
+  rect.mockClear();
+
+  // The parent re-renders on every task update (each WebSocket message).
+  for (let tick = 0; tick < 5; tick++) {
+    rerender(<SidebarNavigationSplit navigation={navigation()} tasks={<div>Tasks</div>} />);
+  }
+
+  expect(rect).not.toHaveBeenCalled();
+  await waitFor(() => expect(rect).toHaveBeenCalled());
+  expect(rect.mock.calls.length).toBeLessThanOrEqual(3);
+  expect(screen.getByText("A").closest("a")!.inert).toBe(false);
+  expect(screen.getByText("B").closest("a")!.inert).toBe(true);
 });
