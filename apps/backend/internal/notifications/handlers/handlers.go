@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/kandev/kandev/internal/notifications/controller"
 	"github.com/kandev/kandev/internal/notifications/dto"
 	"github.com/kandev/kandev/internal/notifications/service"
+	ws "github.com/kandev/kandev/pkg/websocket"
 	"go.uber.org/zap"
 )
 
@@ -35,6 +37,14 @@ func RegisterRoutes(router *gin.Engine, ctrl *controller.Controller, log *logger
 	api.POST("/notification-formatters/capture", h.httpFormatterCapture)
 	api.GET("/notification-formatters/capture/:id", h.httpFormatterCapture)
 	api.POST("/notification-formatters/capture/:id/release", h.httpFormatterCapture)
+}
+
+// RegisterPresenceHandler wires the web client's activity heartbeat.
+func RegisterPresenceHandler(dispatcher *ws.Dispatcher, ctrl *controller.Controller) {
+	dispatcher.RegisterFunc(ws.ActionUserPresenceHeartbeat, func(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
+		ctrl.PresenceHeartbeat(ctx)
+		return ws.NewResponse(msg.ID, msg.Action, map[string]bool{"ok": true})
+	})
 }
 
 func (h *Handlers) httpListProviders(c *gin.Context) {

@@ -2045,6 +2045,7 @@ func registerSecondaryRoutes(
 
 	notificationhandlers.RegisterRoutes(p.router, p.notificationCtrl, p.log)
 	if p.notificationCtrl != nil {
+		notificationhandlers.RegisterPresenceHandler(p.gateway.Dispatcher, p.notificationCtrl)
 		if pushSvc := p.notificationCtrl.WebPush(); pushSvc != nil {
 			webpush.RegisterRoutes(p.router, pushSvc, p.notificationCtrl, notificationcontroller.CallerUserID, p.log)
 		}

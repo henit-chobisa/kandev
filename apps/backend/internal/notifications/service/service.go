@@ -61,6 +61,7 @@ type Service struct {
 	providers          map[models.ProviderType]providers.Provider
 	authEnforced       AuthEnforced
 	webPush            *webpush.Service
+	presence           *Presence
 	formatterMu        sync.RWMutex
 	formatterRuntime   FormatterRuntime
 	formatterConfig    formatterConfigurationGate
@@ -95,8 +96,13 @@ func NewService(
 		logger:       log.WithFields(zap.String("component", "notifications-service")),
 		providers:    providerMap,
 		authEnforced: authEnforced,
+		presence:     NewPresence(),
 	}
 }
+
+// Presence is the in-memory activity tracker fed by the web client's
+// heartbeats.
+func (s *Service) Presence() *Presence { return s.presence }
 
 func (s *Service) AppriseAvailable() bool {
 	provider := s.providers[models.ProviderTypeApprise]
@@ -584,6 +590,11 @@ type notificationPayload struct {
 // resolved recipient rather than a constant: the local provider broadcasts it
 // over that user's WebSocket connections.
 func (s *Service) dispatchProvider(ctx context.Context, userID string, provider *models.Provider, payload notificationPayload) error {
+	if s.presence != nil && suppressedWhileActive(s.presence.Active(userID), provider.Type, payload.EventType) {
+		s.logger.Debug("notification skipped: user is active in Kandev",
+			zap.String("provider_id", provider.ID), zap.String("event_type", payload.EventType))
+		return nil
+	}
 	payload = s.formatNotification(ctx, userID, payload)
 	if payload.formatter != nil || formattedFanout(ctx) {
 		if err := s.revalidateFormattedDelivery(ctx, userID, provider, payload.EventType); err != nil {

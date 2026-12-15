@@ -36,6 +36,11 @@ func callerUserID(ctx context.Context) string {
 // (such as Web Push) that manage per-user notification state.
 func CallerUserID(ctx context.Context) string { return callerUserID(ctx) }
 
+// PresenceHeartbeat records that the caller is at a focused Kandev window.
+func (c *Controller) PresenceHeartbeat(ctx context.Context) {
+	c.service.Presence().Touch(callerUserID(ctx))
+}
+
 // WebPush returns the Web Push service, or nil when push is not configured.
 func (c *Controller) WebPush() *webpush.Service { return c.service.WebPush() }
 

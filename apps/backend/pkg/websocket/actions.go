@@ -204,6 +204,7 @@ const (
 	ActionSessionUnfocus           = "session.unfocus"
 	ActionUserSubscribe            = "user.subscribe"
 	ActionUserUnsubscribe          = "user.unsubscribe"
+	ActionUserPresenceHeartbeat    = "user.presence.heartbeat" // a focused, recently used window
 	ActionRunSubscribe             = "run.subscribe"
 	ActionRunUnsubscribe           = "run.unsubscribe"
 	ActionSystemMetricsSubscribe   = "system.metrics.subscribe"
