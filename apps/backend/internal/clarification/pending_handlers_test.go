@@ -6,10 +6,11 @@ import (
 	"time"
 
 	taskmodels "github.com/kandev/kandev/internal/task/models"
+	userstore "github.com/kandev/kandev/internal/user/store"
 	wfmodels "github.com/kandev/kandev/internal/workflow/models"
 )
 
-func TestHttpListPending_ListsWorkspaceBundlesWithoutInboxSidecar(t *testing.T) {
+func TestHttpListPending_ListsWorkspaceBundlesThroughInboxSidecar(t *testing.T) {
 	createdAt := testInboxNow.Add(-time.Minute)
 	msgs := map[string][]*taskmodels.Message{
 		"p1": {{
@@ -35,8 +36,11 @@ func TestHttpListPending_ListsWorkspaceBundlesWithoutInboxSidecar(t *testing.T) 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
-	if bundles.lastOpts.Sidecar != nil {
-		t.Fatal("the pending list must not apply the Inbox's dismiss/snooze sidecar")
+	// The store test (clarification_inbox_sidecar_test.go) pins what the
+	// filter hides: dismissed and still-snoozed bundles, never expired snoozes.
+	wantSidecar := taskmodels.ClarificationSidecarFilter{UserID: userstore.DefaultUserID, Now: testInboxNow}
+	if got := bundles.lastOpts.Sidecar; got == nil || *got != wantSidecar {
+		t.Fatalf("sidecar filter = %+v, want the Inbox's %+v", got, wantSidecar)
 	}
 	if bundles.lastOpts.WorkspaceID != "w1" {
 		t.Fatalf("workspace filter = %q, want w1", bundles.lastOpts.WorkspaceID)

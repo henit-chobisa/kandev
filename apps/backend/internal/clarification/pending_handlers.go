@@ -25,7 +25,7 @@ type pendingBundleView struct {
 
 // httpListPending backs GET /api/v1/clarification-pending. It feeds the
 // app-wide question toasts, so unlike the Needs-you Inbox it is not gated by
-// a feature flag and ignores the Inbox's per-user dismiss/snooze sidecar.
+// a feature flag; it hides what the person dismissed or snoozed in the Inbox.
 func (h *Handlers) httpListPending(c *gin.Context) {
 	requestCtx := c.Request.Context()
 	workspaceID, limit, _, _, ok := h.parseInboxListQuery(c)
@@ -45,6 +45,7 @@ func (h *Handlers) httpListPending(c *gin.Context) {
 		Unscoped:    true,
 		WorkspaceID: workspaceID,
 		Limit:       limit,
+		Sidecar:     &taskmodels.ClarificationSidecarFilter{UserID: InboxUserID(ctx), Now: h.now()},
 	})
 	if err != nil {
 		if h.respondInboxReadError(c, requestCtx, err) {
