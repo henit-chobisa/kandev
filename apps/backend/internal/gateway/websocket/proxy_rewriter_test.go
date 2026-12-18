@@ -1673,7 +1673,7 @@ func TestRewriteHTMLURLs_ExternalBaseSrcdocOwnBase(t *testing.T) {
 	in := `<base href="https://evil.example/"><iframe srcdoc="&lt;base href=&quot;/cdn/&quot;&gt;&lt;img src=&quot;a.png&quot;&gt;&lt;img src=&quot;/logo.png&quot;&gt;"></iframe>`
 	got := string(rewriteHTMLURLs([]byte(in), proxyPrefix, "cap-sd", ""))
 
-	mustContain(t, got, `srcdoc="&lt;script src=&#34;/port-proxy/abc/3001/__kandev_runtime_shim.js?kandev_cap=cap-sd&#34;&gt;&lt;/script&gt;&lt;base href=&#34;/port-proxy/abc/3001/cdn/&#34;&gt;&lt;img src=&#34;a.png?kandev_cap=cap-sd&#34;&gt;&lt;img src=&#34;/port-proxy/abc/3001/logo.png?kandev_cap=cap-sd&#34;&gt;"`)
+	mustContain(t, got, `srcdoc="&lt;script src=&#34;/port-proxy/abc/3001/__kandev_runtime_shim.js?kandev_cap=cap-sd&#34;&gt;&lt;/script&gt;&lt;script type=&#34;importmap&#34;&gt;{&#34;imports&#34;:{&#34;/&#34;:&#34;/port-proxy/abc/3001/&#34;,&#34;/port-proxy/abc/3001/&#34;:&#34;/port-proxy/abc/3001/&#34;}}&lt;/script&gt;&lt;base href=&#34;/port-proxy/abc/3001/cdn/&#34;&gt;&lt;img src=&#34;a.png?kandev_cap=cap-sd&#34;&gt;&lt;img src=&#34;/port-proxy/abc/3001/logo.png?kandev_cap=cap-sd&#34;&gt;"`)
 }
 
 // imagesrcset is observed at runtime: it is in the MutationObserver attribute
@@ -1855,5 +1855,31 @@ func mustContain(t *testing.T, haystack, needle string) {
 	t.Helper()
 	if !strings.Contains(haystack, needle) {
 		t.Fatalf("output missing %q\noutput: %s", needle, haystack)
+	}
+}
+
+// A path-absolute module specifier inside a script (an SPA's inline
+// import("/assets/entry.js")) is not an attribute, so only the injected import
+// map keeps it in the subtree. A page with its own import map keeps it alone.
+func TestRewriteHTMLURLs_ImportMapKeepsModuleSpecifiersInSubtree(t *testing.T) {
+	const prefix = "/port-proxy/abc/3001"
+	const want = `<script type="importmap">{"imports":{"/":"/port-proxy/abc/3001/","/port-proxy/abc/3001/":"/port-proxy/abc/3001/"}}</script>`
+	cases := []struct {
+		name, in string
+		wantMap  bool
+	}{
+		{"spa inline import", `<html><head><script type="module">import("/assets/entry.js")</script></head></html>`, true},
+		{"page has its own import map", `<html><head><script type="importmap">{"imports":{}}</script></head></html>`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out := string(rewriteHTMLURLs([]byte(tc.in), prefix, "", ""))
+			if got := strings.Contains(out, want); got != tc.wantMap {
+				t.Fatalf("import map injected = %v, want %v\noutput: %s", got, tc.wantMap, out)
+			}
+			if tc.wantMap && strings.Index(out, want) > strings.Index(out, `type="module"`) {
+				t.Fatalf("import map must precede the first module script\noutput: %s", out)
+			}
+		})
 	}
 }
