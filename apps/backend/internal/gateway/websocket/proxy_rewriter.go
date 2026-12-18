@@ -256,6 +256,23 @@ func runtimeShimTag(prefix, capability, nonce string) string {
 	return `<script src="` + src + `"` + nonceAttr + `></script>`
 }
 
+// proxyImportMapTag is an import map injected beside the runtime shim. The
+// HTML rewrite only reaches attributes, so a path-absolute module specifier
+// inside a script (an inline `import("/assets/entry.js")`, or a bundle's own
+// `import "/assets/chunk.js"`) would leave the subtree and 404 at the gateway
+// root. The map sends every "/" specifier under the proxy prefix, and maps the
+// prefix to itself so URLs the rewriter already proxied are not prefixed twice.
+// It is skipped when the page has its own import map: browsers without
+// multiple-import-map support would drop the page's map in favour of ours.
+func proxyImportMapTag(prefix, nonce string) string {
+	nonceAttr := ""
+	if nonce != "" && validCSPNonce(nonce) {
+		nonceAttr = ` nonce="` + html.EscapeString(nonce) + `"`
+	}
+	p := html.EscapeString(prefix)
+	return `<script type="importmap"` + nonceAttr + `>{"imports":{"/":"` + p + `/","` + p + `/":"` + p + `/"}}</script>`
+}
+
 // validCSPNonce accepts only the CSP nonce grammar: base64/base64url
 // characters with optional padding. A malformed nonce-shaped token from an
 // app-controlled policy must never be interpolated into the injected markup.
@@ -822,7 +839,11 @@ func rewriteHTMLURLsAtDepthWithBase(body []byte, prefix, capability, nonce strin
 	tok := html.NewTokenizer(bytes.NewReader(body))
 	var out bytes.Buffer
 	out.Grow(len(body) + 256 + len(runtimeShimTemplate))
-	s := &htmlRewriteState{out: &out, prefix: prefix, capability: capability, shim: runtimeShimTag(prefix, capability, nonce), nonce: nonce, depth: depth, basePath: basePath}
+	shim := runtimeShimTag(prefix, capability, nonce)
+	if !bytes.Contains(bytes.ToLower(body), []byte("importmap")) {
+		shim += proxyImportMapTag(prefix, nonce)
+	}
+	s := &htmlRewriteState{out: &out, prefix: prefix, capability: capability, shim: shim, nonce: nonce, depth: depth, basePath: basePath}
 	s.discoverBase(body)
 	for {
 		tt := tok.Next()
