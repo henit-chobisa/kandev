@@ -1775,6 +1775,7 @@ func (s *Server) registerCreateTaskTool() {
 			mcp.WithString("priority", mcp.Enum(models.TaskPriorityCritical, models.TaskPriorityHigh, models.TaskPriorityMedium, models.TaskPriorityLow), mcp.DefaultString(models.TaskPriorityMedium)),
 			mcp.WithBoolean("autopilot", mcp.Description("Fixed at creation. Defaults to false. Autopilot asks its direct parent for critical decisions.")),
 			mcp.WithString("agent_profile_id", mcp.Description(agentProfileDesc)),
+			mcp.WithObject("workflow_agent_overrides", mcp.Description("Swap the workflow's agents for this task only: {source_profile_id: replacement_profile_id}. Unlike agent_profile_id, it replaces pinned step profiles too, e.g. every step profile to its Grok twin so the whole task runs on Grok. Profile IDs come from list_agents_kandev.")),
 			mcp.WithString("executor_profile_id", mcp.Description("Executor profile ID. Subtasks inherit it from the parent session. For top-level tasks, ask which executor to use if unknown.")),
 			mcp.WithBoolean("start_agent", mcp.Description("Defaults to true. Use false to save the task and prompt for a manual start.")),
 			mcp.WithString("repository_id", mcp.Description("Repository ID. Top-level tasks need this, local_path, or repository_url. For subtasks, supply a locator only to change repositories.")),

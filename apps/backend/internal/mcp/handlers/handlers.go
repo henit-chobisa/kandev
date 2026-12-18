@@ -1131,7 +1131,8 @@ func (h *Handlers) handleCreateTask(ctx context.Context, msg *ws.Message) (*ws.M
 		ExternalID:                req.ExternalID,
 		WorkspacePolicy:           &workspacePolicy,
 		ValidateInheritedWorkspaceRepositorySelection: workspacePolicy.Mode == mcpWorkspaceModeInheritParent,
-		MCPServerIDs: req.MCPServerIDs,
+		MCPServerIDs:           req.MCPServerIDs,
+		WorkflowAgentOverrides: req.WorkflowAgentOverrides,
 	}
 	result, err := h.taskSvc.CreateTask(createCtx, createReq)
 	if err != nil {

@@ -66,7 +66,7 @@ func TestCreateTask_ToolSchema_HasParentID(t *testing.T) {
 	assert.Contains(t, props, "prompt")
 	assert.ElementsMatch(t, []string{
 		"parent_id", "workspace_id", "workflow_id", "workflow_step_id", "workspace_mode",
-		"title", "prompt", "priority", "autopilot", "agent_profile_id", "executor_profile_id", "start_agent",
+		"title", "prompt", "priority", "autopilot", "agent_profile_id", "workflow_agent_overrides", "executor_profile_id", "start_agent",
 		"repository_id", "local_path", "repository_url", "base_branch", "external_id",
 		"blocked_by", "related_task_ids", "start_when_unblocked",
 	}, propertyNames(props), "unexpected change to the advertised create_task_kandev schema")
@@ -170,6 +170,21 @@ func TestCreateTask_RelatedTaskIDsPayload(t *testing.T) {
 	payload, ok := backend.lastPayload.(map[string]interface{})
 	require.True(t, ok)
 	assert.Equal(t, []string{"task-a", "task-b"}, payload["related_task_ids"])
+}
+
+// A Lead dispatches one card on another model family (Grok mode): the swap
+// must reach the backend, because pinned step profiles outrank agent_profile_id.
+func TestCreateTask_WorkflowAgentOverridesPayload(t *testing.T) {
+	backend := &testBackend{response: map[string]interface{}{"id": "new-task"}}
+	s := newTaskModeServer(t, backend, "task-current")
+	result := callTool(t, s, "create_task_kandev", map[string]interface{}{
+		"title":                    "Grok card",
+		"workflow_agent_overrides": map[string]interface{}{"lead-opus": "lead-grok", "builder-opus": "builder-grok"},
+	})
+	require.False(t, result.IsError)
+	payload, ok := backend.lastPayload.(map[string]interface{})
+	require.True(t, ok)
+	assert.Equal(t, map[string]interface{}{"lead-opus": "lead-grok", "builder-opus": "builder-grok"}, payload["workflow_agent_overrides"])
 }
 
 func propertyNames(properties map[string]interface{}) []string {

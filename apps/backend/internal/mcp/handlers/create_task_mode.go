@@ -29,6 +29,7 @@ type mcpCreateTaskRequest struct {
 	Priority               string               `json:"priority"`
 	Autopilot              bool                 `json:"autopilot"`
 	AgentProfileID         string               `json:"agent_profile_id"`
+	WorkflowAgentOverrides map[string]string    `json:"workflow_agent_overrides"`
 	ExecutorProfileID      string               `json:"executor_profile_id"`
 	StartAgent             *bool                `json:"start_agent"`
 	Repositories           []mcpRepositoryInput `json:"repositories"`
