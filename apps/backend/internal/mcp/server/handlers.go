@@ -269,6 +269,9 @@ func (s *Server) createTaskHandler() server.ToolHandlerFunc {
 		if externalID := req.GetString("external_id", ""); externalID != "" {
 			payload["external_id"] = externalID
 		}
+		if overrides, ok := req.GetArguments()["workflow_agent_overrides"].(map[string]interface{}); ok && len(overrides) > 0 {
+			payload["workflow_agent_overrides"] = overrides
+		}
 
 		// Dependency edges declared at create time. The handler already read
 		// blocked_by from its payload before this feature, but the tool schema
