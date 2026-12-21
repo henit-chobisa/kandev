@@ -8,7 +8,6 @@ import {
 } from "./swimlane-height-helpers";
 import {
   seedLargeColumnTasks,
-  expectBoundedMountedCards,
   scrollColumnToBottom,
   taskCards,
 } from "./large-column-virtualization-helpers";
@@ -119,89 +118,59 @@ test("compact lanes survive collapse, workflow filters and preview resizing", as
   });
 });
 
-test("dense and sparse workflows size independently and keep the final task reachable", async ({
+test("a busy lane holds a fixed height, scrolls inside and still drags cards", async ({
   testPage,
   apiClient,
   seedData,
 }) => {
-  // @covers AC-UI-ADAPTIVE-KANBAN-002.2, AC-UI-ADAPTIVE-KANBAN-002.7, AC-UI-ADAPTIVE-KANBAN-001.7
+  // @covers AC-UI-ADAPTIVE-KANBAN-002.1, AC-UI-ADAPTIVE-KANBAN-002.2, AC-UI-ADAPTIVE-KANBAN-002.7, AC-UI-ADAPTIVE-KANBAN-001.7
   test.setTimeout(120_000);
   await testPage.setViewportSize({ width: 1440, height: 900 });
   await withHeightWorkflows(apiClient, seedData, async (second) => {
-    const denseTaskCount = 439;
-    const mixedPrefixTasks = [
-      { title: "Dense short prefix", description: "" },
-      { title: "Dense metadata prefix", description: "A measured metadata row" },
-      {
-        title: "Dense long prefix title that wraps inside six measured cards",
-        description: "A measured description row",
-      },
-      { title: "Dense fourth prefix", description: "" },
-      { title: "Dense fifth prefix", description: "Another measured row" },
-      { title: "Dense sixth prefix", description: "" },
-    ];
-    for (const task of mixedPrefixTasks) {
-      await apiClient.createTask(seedData.workspaceId, task.title, {
-        description: task.description,
-        workflow_id: seedData.workflowId,
-        workflow_step_id: seedData.startStepId,
-      });
-    }
-    await seedLargeColumnTasks(
-      apiClient,
-      seedData,
-      "Dense height",
-      denseTaskCount - 1 - mixedPrefixTasks.length,
-    );
-    // Create the tail after concurrent seeding so its assigned position is last.
+    const denseTaskCount = 300;
+    await seedLargeColumnTasks(apiClient, seedData, "Dense height", denseTaskCount - 2);
+    // Create the tail after the bulk seeding so its assigned position is last.
     const finalTask = await apiClient.createTask(
       seedData.workspaceId,
       `Dense height ${denseTaskCount}`,
       { workflow_id: seedData.workflowId, workflow_step_id: seedData.startStepId },
     );
+    const { steps } = await apiClient.listWorkflowSteps(seedData.workflowId);
+    const targetStep = steps.find((step) => step.id !== seedData.startStepId)!;
     const kanban = new KanbanPage(testPage);
     await kanban.goto();
     const dense = kanban.columnByStepId(seedData.startStepId);
     const sparse = kanban.columnByStepId(second.stepId);
-    await expect
-      .poll(async () => {
-        const denseHeight = (await dense.boundingBox())?.height ?? 0;
-        const sparseHeight = (await sparse.boundingBox())?.height ?? 0;
-        return denseHeight > 200 && denseHeight > sparseHeight;
-      })
-      .toBe(true);
-    const denseScroll = dense.getByTestId("kanban-column-scroll");
-    await expect.poll(() => taskCards(dense).count()).toBeGreaterThanOrEqual(6);
-    const denseScrollBox = await denseScroll.boundingBox();
-    expect(denseScrollBox).not.toBeNull();
-    const initialSixCards = await taskCards(dense).evaluateAll((cards) =>
-      cards.slice(0, 6).map((card) => {
-        const bounds = card.getBoundingClientRect();
-        return { bottom: bounds.bottom, top: bounds.top, height: bounds.height };
-      }),
-    );
-    expect(initialSixCards).toHaveLength(6);
-    expect(new Set(initialSixCards.map((card) => Math.round(card.height))).size).toBeGreaterThan(1);
-    for (const card of initialSixCards) {
-      expect(card.top).toBeGreaterThanOrEqual(denseScrollBox!.y - 1);
-      expect(card.bottom).toBeLessThanOrEqual(denseScrollBox!.y + denseScrollBox!.height + 2);
-    }
+    await expect.poll(() => taskCards(dense).count()).toBeGreaterThanOrEqual(4);
+    await expectCompactColumn(dense);
     await expect.poll(async () => (await sparse.boundingBox())?.height).toBe(200);
-    await expect
-      .poll(() => dense.evaluate((element) => element.getBoundingClientRect().height))
-      .toBeGreaterThan(denseTaskCount * 40);
+    await expect(sparse).toBeInViewport();
+    const denseScroll = dense.getByTestId("kanban-column-scroll");
     expect(
       await denseScroll.evaluate((element) => element.scrollHeight - element.clientHeight),
-    ).toBeLessThanOrEqual(1);
-    await expectBoundedMountedCards(dense);
-    await scrollColumnToBottom(testPage.getByTestId("swimlane-container"));
+    ).toBeGreaterThan(denseTaskCount * 40);
+    expect(await taskCards(dense).count()).toBeLessThan(20);
+    await scrollColumnToBottom(denseScroll);
     const finalCard = dense.getByTestId(`task-card-${finalTask.id}`);
     await expect(finalCard).toBeInViewport();
-    await expectBoundedMountedCards(dense);
-    expect(await taskCards(dense).count()).toBeLessThan(50);
+    expect(await taskCards(dense).count()).toBeLessThan(20);
+    await expectCompactColumn(dense);
     await expectNoDocumentOverflow(testPage);
-    await finalCard.click();
-    await expect(testPage).toHaveURL(new RegExp(`/t/${finalTask.id}`));
+
+    const cardBox = (await finalCard.boundingBox())!;
+    await testPage.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+    await testPage.mouse.down();
+    await testPage.mouse.move(cardBox.x + cardBox.width / 2 + 20, cardBox.y + cardBox.height / 2);
+    const target = kanban.columnByStepId(targetStep.id);
+    const targetBox = (await target.boundingBox())!;
+    await testPage.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 60, { steps: 4 });
+    await expect(target).toHaveClass(/bg-\[#284b63\]/);
+    await expectCompactColumn(dense);
+    await testPage.mouse.up();
+    await expect
+      .poll(async () => (await apiClient.getTask(finalTask.id)).workflow_step_id)
+      .toBe(targetStep.id);
+    await expect(kanban.taskCard(finalTask.id)).toBeVisible();
   });
 });
 
@@ -224,7 +193,7 @@ test("live content grows the lane after drag cancellation and shrinks after remo
     await testPage.mouse.move(cardBox.x + 100, cardBox.y + 30, { steps: 4 });
     await expect(testPage.getByTestId("desktop-kanban-drag-end-reserve")).toHaveCount(1);
     const added = await Promise.all(
-      ["Second", "Third", "Fourth", "Fifth"].map((title) =>
+      ["Second", "Third", "Fourth"].map((title) =>
         apiClient.createTask(seedData.workspaceId, title, {
           workflow_id: second.workflowId,
           workflow_step_id: second.stepId,
@@ -272,9 +241,7 @@ test("a retained empty workflow keeps compact recovery controls", async ({
     await testPage.getByTestId(`columns-menu-step-${second.stepId}`).click();
     await testPage.keyboard.press("Escape");
     await expect(testPage.getByTestId(`columns-menu-${second.workflowId}`)).toHaveCount(0);
-    await expect
-      .poll(async () => (await kanban.columnByStepId(seedData.startStepId).boundingBox())!.height)
-      .toBeGreaterThan(400);
+    await expectCompactColumn(kanban.columnByStepId(seedData.startStepId));
   });
 });
 

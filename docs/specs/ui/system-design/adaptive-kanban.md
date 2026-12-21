@@ -141,8 +141,8 @@ The existing mobile auto-hide E2E scenario covers the nearest mobile surface. It
 The sortable wrapper must not assign the parent height to every compact lane. `SwimlaneSection` retains its header outside the collapse guard.
 An optional presentation prop on `ViewContentProps` carries the compact mode into `SwimlaneKanbanContent`.
 That component owns a definite column-area height based on all of its task rows.
-The minimum remains 12.5rem. The old 25rem maximum is removed.
-The tallest column determines the shared lane height, including column chrome and row spacing.
+The height is `clamp(12.5rem, <tallest column>, 25rem)` (`LANE_MAX_HEIGHT` in `use-compact-swimlane-height.ts`).
+The tallest column determines the shared lane height, including column chrome and row spacing, until the maximum.
 While a task drag is active, the frozen height adds one 76px drop slot.
 A short viewport scrolls the outer workflow container rather than compressing a column.
 The workflow header and native horizontal scrollbar add their own measured height outside this column area.
@@ -150,8 +150,9 @@ The tablet layout receives the definite height directly. The desktop inner track
 The desktop outer scroll window uses intrinsic height so its native horizontal scrollbar stays outside the column area.
 `KanbanDragSurface` keeps the existing wrapper, while descendant columns resolve `h-full` against the bounded track.
 
-The outer swimlane container owns all vertical travel. Desktop and tablet columns have no internal scroll.
-Their virtualized lists use the outer container as the scroll element, offset by the list's position inside it.
+Each desktop and tablet column scrolls inside the bounded lane; its virtualized list uses the column's own scroll region,
+so a busy lane mounts only the cards in its visible window and the Home page height does not grow with the task count.
+The outer swimlane container scrolls between lanes only.
 The desktop scroll window retains horizontal overflow. The document never becomes a board scroll owner.
 On a short viewport, the outer container scrolls instead of compressing lanes below the minimum.
 

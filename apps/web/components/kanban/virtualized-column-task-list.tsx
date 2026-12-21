@@ -16,8 +16,6 @@ import type { WorkflowStep } from "../kanban-column";
 import type { KanbanExternalLinkAvailability } from "../kanban-external-link-availability";
 import { useKanbanOverflow } from "@/hooks/domains/kanban/use-kanban-overflow";
 import { useCompactPrefixMeasurements } from "@/hooks/domains/kanban/use-compact-prefix-measurements";
-import { useSharedScrollMargin } from "@/hooks/domains/kanban/use-shared-scroll-margin";
-import { useHomeBoardScroller } from "./home-board-context";
 import { KanbanOverflowFades } from "./kanban-overflow-fades";
 
 export { getCompactTaskPrefixHeight } from "@/hooks/domains/kanban/use-compact-prefix-measurements";
@@ -412,9 +410,6 @@ export function VirtualizedColumnTaskList({
 }: VirtualizedColumnTaskListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const sharedScrollerRef = useHomeBoardScroller();
-  const usesSharedScroller = !!onContentHeightChange && !!sharedScrollerRef;
-  const scrollMargin = useSharedScrollMargin(sharedScrollerRef, contentRef, usesSharedScroller);
   const columnTaskIds = useStableTaskIds(orderedTasks);
   const stableExternalLinkAvailability =
     useStableExternalLinkAvailability(externalLinkAvailability);
@@ -424,11 +419,10 @@ export function VirtualizedColumnTaskList({
   );
   const virtualizer = useVirtualizer<HTMLElement, HTMLDivElement>({
     count: orderedTasks.length,
-    getScrollElement: () => (usesSharedScroller ? sharedScrollerRef.current : scrollRef.current),
-    scrollMargin,
+    getScrollElement: () => scrollRef.current,
     estimateSize,
     getItemKey: (index) => orderedTasks[index]?.id ?? index,
-    overscan: 5,
+    overscan: 3,
   });
   const pointerActiveIndex = findTaskIndex(orderedTasks, activeTaskId);
   const totalHeight = virtualizer.getTotalSize();
@@ -459,16 +453,11 @@ export function VirtualizedColumnTaskList({
   const { t } = useTranslation();
 
   return (
-    <div className={cn("relative flex flex-col", !usesSharedScroller && "min-h-0 flex-1")}>
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
         aria-label={t("kanban:tasksInStep", { step: step.title })}
-        className={cn(
-          "overflow-x-hidden px-1 pt-1",
-          usesSharedScroller
-            ? "flex-none"
-            : "kanban-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-auto",
-        )}
+        className="kanban-scroll-region min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-auto px-1 pt-1"
         data-kanban-scroll-active={overflow.isScrolling}
         data-kanban-scroll-bottom={overflow.canScrollBottom}
         data-kanban-scroll-top={overflow.canScrollTop}
@@ -505,7 +494,7 @@ export function VirtualizedColumnTaskList({
                 queuedCount={queuedCount}
                 queuedStartIndex={queuedStartIndex}
                 virtualIndex={virtualItem.index}
-                top={virtualItem.start - scrollMargin}
+                top={virtualItem.start}
                 measureElement={virtualizer.measureElement}
                 insertionEdge={insertionEdge}
                 forceShowIndicator={isKeyboardAdjacent}

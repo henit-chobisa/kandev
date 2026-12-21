@@ -38,7 +38,6 @@ import { ColumnsMenu } from "./columns-menu";
 import { deriveAutoHiddenStepIds } from "@/lib/kanban/auto-hide-empty-columns";
 import { sortWorkflowStepsByPosition } from "@/lib/kanban/workflow-step-order";
 import { useWorkflowAttention } from "@/hooks/domains/kanban/use-workflow-attention";
-import { SwimlaneScroller } from "./home-board-context";
 import { useKanbanDisplaySettings } from "@/hooks/use-kanban-display-settings";
 import {
   getEffectiveView,
@@ -605,7 +604,7 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
       onDragEnd={handleWorkflowDragEnd}
     >
       <SortableContext items={sortableWorkflowIds} strategy={verticalListSortingStrategy}>
-        <SwimlaneScroller scrollerRef={demandRootRef} className={containerClass}>
+        <div ref={demandRootRef} className={containerClass} data-testid="swimlane-container">
           <WorkflowItems
             workflows={renderedWorkflows}
             repoFilter={repoFilter}
@@ -628,7 +627,7 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
             containerProps={containerProps}
             mobileWorkflowNavigation={mobileWorkflowNavigation}
           />
-        </SwimlaneScroller>
+        </div>
       </SortableContext>
     </DndContext>
   );

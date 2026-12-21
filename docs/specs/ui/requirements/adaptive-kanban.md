@@ -20,6 +20,8 @@ The 2026-09-16 revision is current and is implemented by the
 The six-row sizing and discoverable overflow criteria supersede the previous
 200px-to-400px compact-lane cap. The requirement remains active as the product
 contract for future Kanban presentation changes.
+The 2026-12-21 revision restores a 400px lane maximum: a busy lane holds that
+height and its columns scroll inside it, so the Home page stays short.
 
 ## Requirements
 
@@ -48,12 +50,12 @@ The column area excludes the workflow header and the horizontal scrollbar. Pixel
 
 #### Acceptance criteria
 
-- **AC-UI-ADAPTIVE-KANBAN-002.1:** On desktop or tablet, each expanded workflow lane shall fit its tallest column in full, with a 200px minimum column area.
+- **AC-UI-ADAPTIVE-KANBAN-002.1:** On desktop or tablet, each expanded workflow lane shall fit its tallest column, with a 200px minimum and a 400px maximum column area (about four and a half cards).
   Card spacing, column headers, and any intervening WIP divider count toward the height.
   The height shall remain stable while users scroll through the cards. Pixel values scale with the root font.
-- **AC-UI-ADAPTIVE-KANBAN-002.2:** Columns in one lane shall share a height. Desktop and tablet columns shall not scroll internally; the Home page scrolls vertically to reach every card.
+- **AC-UI-ADAPTIVE-KANBAN-002.2:** Columns in one lane shall share a height. A column taller than the lane scrolls inside it and mounts only its visible cards, so the Home page height does not grow with the task count.
 - **AC-UI-ADAPTIVE-KANBAN-002.3:** A collapsed lane shall occupy only its header. Other visible lanes shall retain compact sizing, even when only one remains expanded.
-- **AC-UI-ADAPTIVE-KANBAN-002.4:** When exactly one workflow lane is visible, its expanded board shall grow to fit its tallest column in the same way, without filling the available height. Filters shall determine visibility before sizing.
+- **AC-UI-ADAPTIVE-KANBAN-002.4:** When exactly one workflow lane is visible, its expanded board shall size to its tallest column in the same way, up to the same maximum, without filling the available height. Filters shall determine visibility before sizing.
 - **AC-UI-ADAPTIVE-KANBAN-002.5:** Task changes, column visibility changes, and preview resizing shall update compact heights. Empty retained lanes shall keep their header and existing recovery controls.
 - **AC-UI-ADAPTIVE-KANBAN-002.6:** Phone Kanban shall retain one focused workflow and column, its navigator, internal scroll, and direct task navigation.
 - **AC-UI-ADAPTIVE-KANBAN-002.7:** Height changes shall preserve virtualization, task order, WIP boundaries, drag actions, and saved display preferences. Workflow overflow shall remain inside the board.
