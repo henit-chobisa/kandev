@@ -1,8 +1,9 @@
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task, SidebarTaskPageResponse, SidebarTaskQuery } from "@/lib/types/http";
 import type { TaskOverview } from "@/lib/state/slices/task-overview-types";
 import { toKanbanTask } from "@/lib/kanban/map-task";
+import { taskId as toTaskId, workflowId as toWorkflowId } from "@/lib/types/ids";
 
 const mocks = vi.hoisted(() => ({
   state: {
@@ -36,6 +37,18 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/components/state-provider", () => ({
   useAppStore: (selector: (state: typeof mocks.state) => unknown) => selector(mocks.state),
+  useAppStoreApi: () => ({ getState: () => mocks.state }),
+}));
+vi.mock("@/hooks/journey-metadata-resources", () => ({
+  readJourneyWorkflowSteps: vi.fn(async (_store: unknown, workflowId: string) => ({
+    steps:
+      workflowId === "wf-dev"
+        ? [
+            { id: "dev-review", workflow_id: "wf-dev", name: "Review", position: 2, color: "" },
+            { id: "dev-build", workflow_id: "wf-dev", name: "Build", position: 1, color: "" },
+          ]
+        : [],
+  })),
 }));
 vi.mock("@/hooks/domains/kanban/use-sidebar-store-tasks", () => ({
   useSidebarStoreTasks: vi.fn(() => null),
@@ -106,6 +119,31 @@ beforeEach(() => {
   mocks.page.isLoading = false;
   mocks.page.error = null;
   vi.clearAllMocks();
+});
+
+describe("useWorkspaceSidebarTasks workflow steps", () => {
+  it("gives a subtask on another workflow its steps while the parent's page is open", async () => {
+    mocks.state.workflows.items.push({ id: "wf-dev", workspaceId: "ws-1", name: "Dev Loop" });
+    mocks.state.kanban.workflowId = "wf-1";
+    setPageTasks([
+      task("lead"),
+      task("card", {
+        workflow_id: toWorkflowId("wf-dev"),
+        workflow_step_id: "dev-build",
+        parent_id: toTaskId("lead"),
+      }),
+    ]);
+
+    const { result } = renderHook(() => useWorkspaceSidebarTasks("ws-1"));
+
+    await waitFor(() =>
+      expect(result.current.stepsByWorkflowId["wf-dev"]?.map((step) => step.title)).toEqual([
+        "Build",
+        "Review",
+      ]),
+    );
+    expect(result.current.stepsByWorkflowId["wf-1"]?.map((step) => step.title)).toEqual(["Start"]);
+  });
 });
 
 describe("useWorkspaceSidebarTasks", () => {

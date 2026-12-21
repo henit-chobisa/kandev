@@ -6,6 +6,7 @@ import { useMemo, useRef } from "react";
 import { useAppStore } from "@/components/state-provider";
 import { useSidebarTaskPage } from "@/hooks/domains/kanban/use-sidebar-task-page";
 import { useSidebarStoreTasks } from "@/hooks/domains/kanban/use-sidebar-store-tasks";
+import { useSidebarWorkflowSteps } from "@/hooks/domains/kanban/use-sidebar-workflow-steps";
 import { toKanbanTask } from "@/lib/kanban/map-task";
 import type { AggregatedSidebarTasks } from "@/components/task/task-session-sidebar-aggregate";
 import type { TaskMoveWorkflow } from "@/components/task/task-move-context-menu";
@@ -308,8 +309,11 @@ export function useWorkspaceSidebarTasks(
     storeTasks,
   );
   const taskRemoval = useAppStore((state) => state.taskRemoval);
-  const { filteredWorkflows, stepsByWorkflowId, allSteps } =
-    useWorkspaceWorkflowMetadata(workspaceId);
+  const {
+    filteredWorkflows,
+    stepsByWorkflowId: loadedStepsByWorkflowId,
+    allSteps,
+  } = useWorkspaceWorkflowMetadata(workspaceId);
   const workspaceContextGeneration = useAppStore((state) => state.workspaceContextGeneration ?? 0);
   const workspaceContextRead = useAppStore((state) => state.workspaceContextRead);
   const retryWorkspaceContext = useAppStore(
@@ -317,6 +321,15 @@ export function useWorkspaceSidebarTasks(
   );
 
   const { pageEntries, allTasks } = useSidebarPageTasks(workspaceId, page, activeTaskOnly);
+  const taskWorkflowIds = useMemo(
+    () => [...new Set(allTasks.flatMap((task) => (task.workflowId ? [task.workflowId] : [])))],
+    [allTasks],
+  );
+  const stepsByWorkflowId = useSidebarWorkflowSteps(
+    workspaceId,
+    taskWorkflowIds,
+    loadedStepsByWorkflowId,
+  );
 
   const pendingRemovalTaskIds = useMemo(() => {
     const pending = new Set<string>();
