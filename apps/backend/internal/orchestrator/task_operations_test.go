@@ -2308,6 +2308,45 @@ func TestQueueAndInterruptForPeerMessage_DeliversQueuedMessageWithoutUserCancelS
 	}
 }
 
+// TestDeliverPeerMessageNow_FirstDispatchPushedBack_StillDeliversAndQueueStaysEmpty
+// pins the never-queue rule for delivery_mode="interrupt": when the first
+// dispatch after the cut ends without the agent accepting the prompt (here
+// the agent stream drops, so the entry is pushed back to the queue), the
+// interrupt cuts in again and the message is delivered now, not left in the
+// queue for the next natural turn end.
+func TestDeliverPeerMessageNow_FirstDispatchPushedBack_StillDeliversAndQueueStaysEmpty(t *testing.T) {
+	ctx := context.Background()
+	repo := setupTestRepo(t)
+	agentMgr := &mockAgentManager{isAgentRunning: true, repoForExecutionLookup: repo}
+	var promptCalls atomic.Int32
+	agentMgr.promptAgentFunc = func(context.Context, string, string, []v1.MessageAttachment, bool) (*executor.PromptResult, error) {
+		if promptCalls.Add(1) == 1 {
+			return nil, errors.New("agent stream disconnected")
+		}
+		return &executor.PromptResult{}, nil
+	}
+	svc := createTestServiceWithAgent(repo, newMockStepGetter(), newMockTaskRepo(), agentMgr)
+	svc.executor = withTestCapabilities(executor.NewExecutor(agentMgr, repo, testLogger(), executor.ExecutorConfig{}))
+	svc.messageCreator = &mockMessageCreator{}
+
+	seedTaskAndSession(t, repo, "task1", "session1", models.TaskSessionStateRunning)
+	seedExecutorRunning(t, repo, "session1", "task1", "exec-1")
+	identity, err := svc.messageQueue.ResolveSessionIdentity(ctx, "task1", "session1")
+	require.NoError(t, err)
+
+	queued, err := svc.DeliverPeerMessageNow(ctx, identity, "parent steer message", nil)
+	require.NoError(t, err)
+	require.NotNil(t, queued)
+
+	require.Eventually(t, func() bool {
+		return promptCalls.Load() == 2 && svc.messageQueue.GetStatus(ctx, "session1").Count == 0
+	}, 3*time.Second, 20*time.Millisecond, "the interrupt must be delivered now and never stay queued")
+	agentMgr.mu.Lock()
+	prompts := append([]string(nil), agentMgr.capturedPrompts...)
+	agentMgr.mu.Unlock()
+	assert.Equal(t, []string{"parent steer message", "parent steer message"}, prompts)
+}
+
 // TestQueueAndInterruptForPeerMessage_LeavesMessageQueuedDuringUserCancel
 // covers the cross-source ownership boundary: a peer steering request that
 // arrives after the user cancel has claimed the session must not join the

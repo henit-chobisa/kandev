@@ -54,14 +54,9 @@ type fakeOrchestrator struct {
 	// the retry-after-resume path can succeed on the second call.
 	promptErrFirst  error
 	startCreatedErr error
-	// interruptErr is returned by every InterruptForPeerMessage call — lets
-	// tests exercise the "interrupt failed, message must stay queued" path.
+	// interruptErr is returned by every DeliverPeerMessageNow call, after
+	// the fake removes the entry as the orchestrator does.
 	interruptErr error
-	// interruptSkippedNoError simulates InterruptForPeerMessage's busy-skip
-	// branch: returns (false, nil) — no error, but nothing was actually
-	// dispatched by this call — so tests can exercise the "status stays
-	// queued even though InterruptForPeerMessage succeeded" contract.
-	interruptSkippedNoError bool
 }
 
 type blockedBusyPeerMessageLauncher struct {
@@ -267,16 +262,14 @@ func (f *fakeOrchestrator) CheckQueueAdmissionReadiness(_ context.Context, ident
 	f.readinessCalls = append(f.readinessCalls, identity)
 }
 
-// QueueAndInterruptForPeerMessage inserts prompt into the fake's real
-// message queue (so tests can assert on queue state via f.queue), then
-// reports the configured interruptErr, or (false, nil) when
-// interruptSkippedNoError simulates a busy/failed-take outcome — real
-// interrupt/drain behavior is exercised by the orchestrator-level
-// QueueAndInterruptForPeerMessage tests, not this fake.
-func (f *fakeOrchestrator) QueueAndInterruptForPeerMessage(ctx context.Context, identity messagequeue.QueueSessionIdentity, prompt string, metadata map[string]interface{}) (*messagequeue.QueuedMessage, bool, error) {
+// DeliverPeerMessageNow inserts prompt into the fake's real message queue (so
+// tests can assert on queue state via f.queue) and reports delivery, or on
+// interruptErr removes the entry and returns the error like the orchestrator.
+// Real cut-and-deliver behavior is exercised by the orchestrator tests.
+func (f *fakeOrchestrator) DeliverPeerMessageNow(ctx context.Context, identity messagequeue.QueueSessionIdentity, prompt string, metadata map[string]interface{}) (*messagequeue.QueuedMessage, error) {
 	queued, err := f.queue.QueueMessageWithMetadataForSession(ctx, identity, prompt, "", messagequeue.QueuedByAgent, false, nil, metadata)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 
 	f.mu.Lock()
@@ -284,9 +277,12 @@ func (f *fakeOrchestrator) QueueAndInterruptForPeerMessage(ctx context.Context, 
 	f.mu.Unlock()
 
 	if f.interruptErr != nil {
-		return queued, false, f.interruptErr
+		if _, removeErr := f.queue.RemoveEntryForSession(ctx, identity, queued.ID); removeErr != nil {
+			return queued, removeErr
+		}
+		return queued, f.interruptErr
 	}
-	return queued, !f.interruptSkippedNoError, nil
+	return queued, nil
 }
 
 func (f *fakeOrchestrator) RenameSession(_ context.Context, sessionID, name string) error {
@@ -946,17 +942,10 @@ func TestHandleMessageTask_ParentInterruptDuringInitialLaunchAdmission(t *testin
 	assert.Empty(t, orch.turnStartCalls, "a losing initial-start admission must queue before workflow preparation")
 }
 
-// TestHandleMessageTask_ParentToChildRunningSession_InterruptFailure_KeepsMessageQueued
-// pins the failure contract: an interrupt failure must NOT surface as an MCP
-// error. The message was already safely persisted by queueTaskMessage and is
-// still delivered later by the normal turn-completion drain, so the
-// interrupt is only a latency optimization on top of that always-safe
-// default — surfacing a hard error here would just invite the calling agent
-// to retry message_task_kandev, which would enqueue a second copy of the
-// same message since queuing is not idempotent. The response instead reports
-// the accurate "queued" status (identical to the non-interrupt path), and
-// the queued message is left in place.
-func TestHandleMessageTask_ParentToChildRunningSession_InterruptFailure_KeepsMessageQueued(t *testing.T) {
+// TestHandleMessageTask_ParentToChildRunningSession_InterruptFailure_ReturnsError
+// pins the never-queue contract: an interrupt that cannot be delivered is an
+// MCP error, never a "queued" response, and nothing is left in the queue.
+func TestHandleMessageTask_ParentToChildRunningSession_InterruptFailure_ReturnsError(t *testing.T) {
 	svc, repo := newTestTaskService(t)
 	parent, child, sess := seedChildTaskWithSession(t, svc, repo, models.TaskSessionStateRunning)
 
@@ -967,51 +956,12 @@ func TestHandleMessageTask_ParentToChildRunningSession_InterruptFailure_KeepsMes
 	resp, err := h.handleMessageTask(context.Background(), msg)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
-	assert.Equal(t, ws.MessageTypeResponse, resp.Type)
-
-	var payload map[string]interface{}
-	require.NoError(t, json.Unmarshal(resp.Payload, &payload))
-	assert.Equal(t, "queued", payload["status"])
+	assert.Equal(t, ws.MessageTypeError, resp.Type)
+	assert.Contains(t, string(resp.Payload), "interrupt not delivered")
 
 	status := orch.queue.GetStatus(context.Background(), sess.ID)
-	require.Equal(t, 1, status.Count, "message must remain queued even though the interrupt failed")
-}
-
-// TestHandleMessageTask_ParentToChildRunningSession_InterruptSkipped_KeepsQueuedStatus
-// pins the busy-skip status contract: InterruptForPeerMessage returning
-// (false, nil) — no error, but nothing actually dispatched by this call,
-// e.g. because a concurrent cancel already owned the session — must still
-// report "queued" (not "sent"). Reporting "sent" here would tell the parent
-// its message was delivered immediately when it is still parked for a later
-// explicit drain or another valid delivery trigger.
-func TestHandleMessageTask_ParentToChildRunningSession_InterruptSkipped_KeepsQueuedStatus(t *testing.T) {
-	svc, repo := newTestTaskService(t)
-	parent, child, sess := seedChildTaskWithSession(t, svc, repo, models.TaskSessionStateRunning)
-
-	h, orch := newMessageTaskHandler(t, svc, repo)
-	orch.interruptSkippedNoError = true
-
-	msg := makeWSMessage(t, ws.ActionMCPMessageTask, senderPayloadWithMode(child.ID, "stop now", parent.ID, "interrupt"))
-	resp, err := h.handleMessageTask(context.Background(), msg)
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	assert.Equal(t, ws.MessageTypeResponse, resp.Type)
-
-	var payload map[string]interface{}
-	require.NoError(t, json.Unmarshal(resp.Payload, &payload))
-	assert.Equal(t, "queued", payload["status"])
-
-	status := orch.queue.GetStatus(context.Background(), sess.ID)
-	require.Equal(t, 1, status.Count, "message must remain queued when the interrupt was skipped")
-
-	// Confirm the interrupt path was actually entered, even though it
-	// reported the busy-skip outcome — otherwise this test would pass
-	// identically if the handler never called InterruptForPeerMessage at
-	// all, since the queued message and "queued" status look the same
-	// either way.
+	require.Equal(t, 0, status.Count, "an undelivered interrupt must not stay queued")
 	require.Len(t, orch.interruptCalls, 1)
-	assert.Equal(t, child.ID, orch.interruptCalls[0].taskID)
-	assert.Equal(t, sess.ID, orch.interruptCalls[0].sessionID)
 }
 
 // TestHandleMessageTask_ParentToChildRunningSession_OmittedDeliveryMode_DoesNotInterrupt

@@ -1386,6 +1386,9 @@ type Service struct {
 	// queued_dispatch.go and are arbitrated through cancelInFlight.
 	dispatchingQueued      sync.Map
 	acceptedQueuedDispatch sync.Map
+	// peerInterruptWaits follows interrupt messages until the agent accepts
+	// them; see peer_interrupt_delivery.go.
+	peerInterruptWaits sync.Map // map[entryID]*peerInterruptWait
 	// queuedDispatchDrainPending records a boot-ready event that arrived while
 	// another queued dispatch still owned the session. The worker consumes the
 	// marker after it clears that reservation and starts one deferred drain.

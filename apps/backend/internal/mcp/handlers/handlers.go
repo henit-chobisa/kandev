@@ -205,17 +205,12 @@ type SessionLauncher interface {
 	// CheckQueueAdmissionReadiness rechecks automatic dispatch for the exact
 	// session incarnation admitted by a queue operation.
 	CheckQueueAdmissionReadiness(context.Context, messagequeue.QueueSessionIdentity)
-	// QueueAndInterruptForPeerMessage atomically queues prompt for sessionID
-	// then interrupts the session's in-flight turn to dispatch it right
-	// away, bypassing FIFO order. Used only by queueThenInterruptTaskMessage
-	// when the message_task_kandev sender is the target task's parent (see
-	// handleMessageTask) — see the orchestrator implementation's doc
-	// comment for why "queue" and "interrupt" must be one atomic call
-	// rather than two separate steps. The returned bool reports whether
-	// this call actually dispatched the message immediately; callers must
-	// not report "sent" when it's false — the message is still only
-	// queued, to be delivered later by whichever drain gets to it.
-	QueueAndInterruptForPeerMessage(ctx context.Context, identity messagequeue.QueueSessionIdentity, prompt string, metadata map[string]interface{}) (*messagequeue.QueuedMessage, bool, error)
+	// DeliverPeerMessageNow queues prompt for the session, cuts its current
+	// turn and returns once the agent accepted the prompt as its next turn.
+	// It is the only delivery for delivery_mode="interrupt": on failure it
+	// removes the entry from the queue and returns an error, so an interrupt
+	// never waits in the queue.
+	DeliverPeerMessageNow(ctx context.Context, identity messagequeue.QueueSessionIdentity, prompt string, metadata map[string]interface{}) (*messagequeue.QueuedMessage, error)
 	// RenameSession sets the user-visible session tab label and broadcasts
 	// the change. Used by spawn_session_kandev's optional name parameter.
 	RenameSession(ctx context.Context, sessionID, name string) error
@@ -4255,6 +4250,9 @@ func (h *Handlers) dispatchPreparedTaskMessageWithAdmissionAndInterrupt(
 		return taskMessageDispatchResult{}, terminalSessionDispatchError(session)
 	case models.TaskSessionStateRunning, models.TaskSessionStateStarting:
 		releasePeerMessageStartAdmission(admission)
+		if interruptIfBusy {
+			return h.queueThenInterruptTaskMessage(ctx, taskID, session, prompt, metadata)
+		}
 		return h.queueTaskMessage(ctx, taskID, session, prompt, metadata)
 	default:
 		// Workflow preparation can select a different primary session.
@@ -4656,40 +4654,15 @@ func (h *Handlers) queueTaskMessageForIdentity(
 	return taskMessageDispatchResult{status: taskMessageStatusQueued, sessionID: session.ID, queuedEntryID: queued.ID}, nil
 }
 
-// queueThenInterruptTaskMessage atomically queues prompt for a running/
-// starting session and interrupts its current turn so the message is
-// delivered right away instead of waiting for the turn to end naturally.
-// Used only when the sender is the target's parent task (see
-// handleMessageTask); regular peer messages keep the default queue-and-wait
-// behavior documented on message_task_kandev via queueTaskMessage.
+// queueThenInterruptTaskMessage delivers prompt to a running/starting
+// session now: it cuts the current turn and the prompt becomes the next turn
+// (DeliverPeerMessageNow). Used only for an explicit delivery_mode="interrupt"
+// from the target's parent (see handleMessageTask); other messages keep the
+// queue-and-wait behavior of queueTaskMessage.
 //
-// "Queue" and "interrupt" must be one atomic orchestrator call
-// (QueueAndInterruptForPeerMessage), not queueTaskMessage followed by a
-// separate interrupt call: between an insert becoming visible and a later,
-// separate interrupt call claiming the session's cancel lock, the child's
-// turn could complete naturally and the orchestrator's normal FIFO drain
-// could grab the just-queued entry and start dispatching it as an ordinary
-// turn — only for the later interrupt's cancel to land on and kill that
-// very turn, orphaning the parent's message mid-delivery. See
-// QueueAndInterruptForPeerMessage's doc comment for the full race this
-// closes.
-//
-// The returned status reflects what actually happened: "sent" only when
-// the interrupt actually dispatched the message immediately (the returned
-// bool), or "queued" when the cancel-and-take step ran but genuinely
-// failed to dispatch anything (see cancelAndTakeForPeerMessage's doc
-// comment for that case — it does not include lock contention, since
-// QueueAndInterruptForPeerMessage always waits for the lock rather than
-// skipping a busy one).
-// A failure past the queue insert is deliberately NOT surfaced as an error to the caller —
-// the message is already safely persisted and will still be delivered by
-// the normal turn-completion drain, so the interrupt is purely a latency
-// optimization on top of that always-safe default. The calling agent has
-// no useful recovery action on a hard error here besides retrying
-// message_task_kandev, and retrying would enqueue a second copy of the
-// same message since queuing is not idempotent — reporting the accurate
-// "queued" status avoids inviting that duplicate. The failure is still
-// logged server-side for operators.
+// The result is "sent" only after the agent accepted the prompt. Any failure
+// is an error to the caller, and the orchestrator has already removed the
+// entry from the queue, so a retry cannot deliver the message twice.
 func (h *Handlers) queueThenInterruptTaskMessage(ctx context.Context, taskID string, session *models.TaskSession, prompt string, metadata map[string]interface{}) (taskMessageDispatchResult, error) {
 	queue := h.sessionLauncher.GetMessageQueue()
 	if queue == nil {
@@ -4722,7 +4695,7 @@ func (h *Handlers) queueAndInterruptTaskMessageForIdentity(
 		(session.QueueIncarnationID != "" && identity.SessionIncarnationID != session.QueueIncarnationID) {
 		return taskMessageDispatchResult{}, messagequeue.ErrSessionIdentityMismatch
 	}
-	queued, dispatched, err := h.sessionLauncher.QueueAndInterruptForPeerMessage(ctx, identity, prompt, metadata)
+	queued, err := h.sessionLauncher.DeliverPeerMessageNow(ctx, identity, prompt, metadata)
 	if err != nil {
 		if errors.Is(err, messagequeue.ErrQueueFull) {
 			status, statusErr := queue.Snapshot(ctx, identity)
@@ -4736,23 +4709,9 @@ func (h *Handlers) queueAndInterruptTaskMessageForIdentity(
 				entries:   status.Entries,
 			}
 		}
-		if queued == nil {
-			return taskMessageDispatchResult{}, fmt.Errorf("failed to queue and interrupt message: %w", err)
-		}
-		// The message is already safely queued (queued != nil); only the
-		// interrupt step failed — see the doc comment above for why that
-		// is not surfaced as an error to the caller.
-		h.logger.Warn("failed to interrupt child session's turn; message stays queued for normal drain",
-			zap.String("task_id", taskID),
-			zap.String("session_id", session.ID),
-			zap.Error(err))
-		return taskMessageDispatchResult{status: taskMessageStatusQueued, sessionID: session.ID, queuedEntryID: queued.ID}, nil
+		return taskMessageDispatchResult{}, fmt.Errorf("interrupt not delivered: %w", err)
 	}
-	result := taskMessageDispatchResult{status: taskMessageStatusQueued, sessionID: session.ID, queuedEntryID: queued.ID}
-	if dispatched {
-		result.status = taskMessageStatusSent
-	}
-	return result, nil
+	return taskMessageDispatchResult{status: taskMessageStatusSent, sessionID: session.ID, queuedEntryID: queued.ID}, nil
 }
 
 func (h *Handlers) prepareSessionForTaskMessage(

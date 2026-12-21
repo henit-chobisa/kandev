@@ -12653,6 +12653,18 @@ func (s *Service) cancelAndTakeForPeerMessage(
 // and take its own entry rather than being blocked by a marker the cancel
 // itself is about to invalidate.
 func (s *Service) QueueAndInterruptForPeerMessage(ctx context.Context, identity messagequeue.QueueSessionIdentity, prompt string, metadata map[string]interface{}) (*messagequeue.QueuedMessage, bool, error) {
+	return s.queueAndInterruptForPeerMessage(ctx, identity, prompt, metadata, nil)
+}
+
+// queueAndInterruptForPeerMessage is QueueAndInterruptForPeerMessage with an
+// optional wait registered for the new entry before any drain can take it.
+func (s *Service) queueAndInterruptForPeerMessage(
+	ctx context.Context,
+	identity messagequeue.QueueSessionIdentity,
+	prompt string,
+	metadata map[string]interface{},
+	wait *peerInterruptWait,
+) (*messagequeue.QueuedMessage, bool, error) {
 	taskID := identity.TaskID
 	sessionID := identity.SessionID
 	if s.messageQueue == nil {
@@ -12675,6 +12687,9 @@ func (s *Service) QueueAndInterruptForPeerMessage(ctx context.Context, identity 
 	)
 	if err != nil {
 		return nil, false, err
+	}
+	if wait != nil {
+		s.peerInterruptWaits.Store(queued.ID, wait)
 	}
 	s.publishQueueStatusEventForIdentity(ctx, identity)
 	if operation := s.currentCancellation(sessionID); operation != nil && operation.kind != cancellationKindPeer {

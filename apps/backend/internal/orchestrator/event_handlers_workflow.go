@@ -6301,11 +6301,18 @@ func (s *Service) dispatchTakenQueuedMessageForSessionWithRequiredExecution(
 	if reservation != nil {
 		reservation.requiredExecutionID = requiredExecutionID
 	}
+	finishPeerInterrupt := s.beginPeerInterruptDispatch(queuedMsg.ID)
 	if s.agentManager != nil && s.agentManager.IsPassthroughSession(ctx, identity.SessionID) {
-		go s.executeQueuedPassthroughMessageWithReservation(identity, queuedMsg, reservation)
+		go func() {
+			defer finishPeerInterrupt()
+			s.executeQueuedPassthroughMessageWithReservation(identity, queuedMsg, reservation)
+		}()
 		return true
 	}
-	go s.executeQueuedMessageWithReservation(identity.SessionID, queuedMsg, reservation)
+	go func() {
+		defer finishPeerInterrupt()
+		s.executeQueuedMessageWithReservation(identity.SessionID, queuedMsg, reservation)
+	}()
 	return true
 }
 
@@ -6346,7 +6353,11 @@ func (s *Service) dispatchTakenQueuedMessage(
 		return false
 	}
 	reservation := s.markQueuedDispatchInFlightWithSourceLocked(ctx, sessionID, queuedMsg.ID, queuedMsg)
-	go s.executeQueuedMessageWithReservation(sessionID, queuedMsg, reservation)
+	finishPeerInterrupt := s.beginPeerInterruptDispatch(queuedMsg.ID)
+	go func() {
+		defer finishPeerInterrupt()
+		s.executeQueuedMessageWithReservation(sessionID, queuedMsg, reservation)
+	}()
 	return true
 }
 

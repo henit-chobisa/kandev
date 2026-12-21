@@ -1745,6 +1745,7 @@ func (s *Service) executeQueuedPassthroughMessageWithReservation(
 	s.deliverQueuedPassthroughPrompt(ctx, identity, queuedMsg, &state)
 	if state.dispatchErr == nil {
 		reservation.markProviderAccepted()
+		s.notifyPeerInterruptAccepted(queuedMsg.ID)
 	}
 }
 
@@ -2160,6 +2161,7 @@ func (s *Service) executeQueuedMessageWithReservation(
 		configModeOverride:      workflowQueuedConfigModeOverride(queuedMsg),
 		onAccepted: func(turnID string) {
 			reservation.markProviderAccepted()
+			s.notifyPeerInterruptAccepted(queuedMsg.ID)
 			s.bindQueuedCIAutoFixAttempt(promptCtx, queuedMsg, turnID)
 			if !managedInput {
 				return
@@ -2535,6 +2537,7 @@ func (s *Service) finishQueuedMessageExecution(
 	}
 	var acceptedDispatch *acceptedPromptDispatchError
 	if errors.As(err, &acceptedDispatch) {
+		s.notifyPeerInterruptAccepted(queuedMsg.ID)
 		s.logger.Error("queued prompt was accepted but post-dispatch handling failed",
 			zap.String("session_id", callerSessionID),
 			zap.String("task_id", queuedMsg.TaskID),
@@ -2595,6 +2598,7 @@ func (s *Service) finishQueuedMessageExecution(
 		)
 		return
 	}
+	s.notifyPeerInterruptAccepted(queuedMsg.ID)
 	if queuedMsg.IsDurableDelivery() {
 		if exactReservation {
 			s.acknowledgeLifecycleQueueEntryForSession(ctx, reservation.identity, queuedMsg)

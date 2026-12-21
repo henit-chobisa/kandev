@@ -2245,12 +2245,10 @@ func (m *mockSessionLauncher) GetMessageQueue() *messagequeue.Service { return n
 func (m *mockSessionLauncher) CheckQueueAdmissionReadiness(context.Context, messagequeue.QueueSessionIdentity) {
 }
 
-// QueueAndInterruptForPeerMessage always reports a successful immediate
-// dispatch with a fake queued entry; tests exercising other outcomes
-// (failure, not-dispatched) use fakeOrchestrator in message_task_test.go
-// instead of this generic stub.
-func (m *mockSessionLauncher) QueueAndInterruptForPeerMessage(context.Context, messagequeue.QueueSessionIdentity, string, map[string]interface{}) (*messagequeue.QueuedMessage, bool, error) {
-	return &messagequeue.QueuedMessage{ID: "mock-entry"}, true, nil
+// DeliverPeerMessageNow always reports a delivered interrupt with a fake
+// entry; the failure outcome uses fakeOrchestrator in message_task_test.go.
+func (m *mockSessionLauncher) DeliverPeerMessageNow(context.Context, messagequeue.QueueSessionIdentity, string, map[string]interface{}) (*messagequeue.QueuedMessage, error) {
+	return &messagequeue.QueuedMessage{ID: "mock-entry"}, nil
 }
 
 func (m *mockSessionLauncher) RenameSession(context.Context, string, string) error { return nil }

@@ -869,7 +869,7 @@ func TestMessageTask_DescriptionExplainsQueueInterruptAndStop(t *testing.T) {
 	assert.Contains(t, description, `delivery_mode="queued"`)
 	assert.Contains(t, description, `delivery_mode="interrupt"`)
 	assert.Contains(t, description, "stop_task_kandev")
-	assert.Contains(t, description, "prompt remains queued")
+	assert.Contains(t, description, "never leaves the prompt queued")
 	assert.Contains(t, description, "reply_to_question_id")
 	// Terminal sessions and the session_id-less defaulting rule are both
 	// documented, so a caller does not have to discover either by trial.
