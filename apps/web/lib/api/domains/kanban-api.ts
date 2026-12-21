@@ -630,6 +630,16 @@ export async function getSubtaskCount(taskId: string, options?: ApiRequestOption
   return fetchJson<{ count: number }>(`/api/v1/tasks/${taskId}/subtask-count`, options);
 }
 
+export type TaskSpecFile = { name: string; content: string };
+
+/** Spec files (core.md, T1.md..TN.md) of the folder the task's description names. */
+export async function getTaskSpecFiles(taskId: string, options?: ApiRequestOptions) {
+  return fetchJson<{ folder: string; files: TaskSpecFile[] }>(
+    `/api/v1/tasks/${taskId}/spec-files`,
+    options,
+  );
+}
+
 export async function listTasksByWorkspace(
   workspaceId: string,
   params: {

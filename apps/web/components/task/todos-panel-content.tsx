@@ -7,6 +7,8 @@ import { useSessionMessages } from "@/hooks/domains/session/use-session-messages
 import { buildTodoItems } from "@/hooks/use-processed-messages";
 import { TodoIndicatorContent, resolveStatus } from "./chat/todo-indicator";
 import { useSessionTodoItems } from "./chat/use-chat-panel-state";
+import { useTaskSpecFiles } from "@/hooks/domains/task/use-task-spec-files";
+import { TodosBySpec } from "./todos-by-spec";
 
 /**
  * Todos panel content shared by every Dockview registry that renders the
@@ -28,6 +30,8 @@ export function TodosContent() {
   const { messages } = useSessionMessages(sessionId);
   const messageTodos = useMemo(() => buildTodoItems(messages), [messages]);
   const todos = useSessionTodoItems(sessionId, messageTodos);
+  const taskId = useAppStore((state) => state.tasks.activeTaskId);
+  const spec = useTaskSpecFiles(taskId);
 
   if (todos.length === 0) {
     return (
@@ -39,6 +43,9 @@ export function TodosContent() {
       </div>
     );
   }
+
+  // A task whose description names a spec folder groups its todos by file.
+  if (spec.files.length > 0) return <TodosBySpec todos={todos} spec={spec} taskId={taskId} />;
 
   const completed = todos.filter((todo) => resolveStatus(todo) === "completed").length;
   const progress = Math.round((completed / todos.length) * 100);
