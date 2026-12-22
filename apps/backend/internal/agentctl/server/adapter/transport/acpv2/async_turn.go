@@ -61,6 +61,9 @@ func (a *Adapter) emitAsyncTurnComplete(seq uint64, reason string, batch *eventB
 		return
 	}
 	a.async.active = false
+	// This close settles the unsolicited turn too, so a later idle frame cannot close it twice.
+	a.state.unsolicitedRunning = false
+	a.state.unsolicitedActivity = false
 	if reason == "" {
 		reason = string(wire.StopReasonEndTurn)
 	}

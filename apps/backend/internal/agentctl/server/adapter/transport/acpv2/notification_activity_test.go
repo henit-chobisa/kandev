@@ -9,19 +9,22 @@ import (
 
 func TestWireUnsolicitedNotificationRequiresActiveToolStatus(t *testing.T) {
 	fixture := backgroundFixture(t)
+	fixture.adapter.asyncIdleDebounce = asyncTestDebounce
 	fixture.state("running", "")
 	fixture.update(fixtureSession, map[string]any{
 		"sessionUpdate": "tool_call_update", "toolCallId": "foreground",
 		"title": "Inspect files", "status": "in_progress",
 	})
 	fixture.event(streams.EventTypeToolCall)
+	// Idle is not completion while the tool still runs; the turn closes once it ends.
 	fixture.state("idle", "end_turn")
-	requireSyntheticNotificationComplete(t, fixture)
+	requireNoAdapterEvent(t, fixture, 120*time.Millisecond)
 
 	fixture.update(fixtureSession, map[string]any{
 		"sessionUpdate": "tool_call_update", "toolCallId": "foreground", "status": "completed",
 	})
 	fixture.event(streams.EventTypeToolUpdate)
+	requireSyntheticNotificationComplete(t, fixture)
 	// A late metadata patch for the completed tool carries no status and must
 	// not arm another notification turn.
 	fixture.update(fixtureSession, map[string]any{

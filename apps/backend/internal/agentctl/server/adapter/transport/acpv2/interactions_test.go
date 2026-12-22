@@ -158,6 +158,11 @@ func TestWireWakePermission(t *testing.T) {
 	require.JSONEq(t, `"wake-after-tool"`, string(reply.ID))
 	require.JSONEq(t, `{"outcome":{"outcome":"selected","optionId":"reject"}}`, string(reply.Result))
 
+	// The rejected tool ends; a tool still in progress would hold the turn open.
+	fixture.update(fixtureSession, map[string]any{
+		"sessionUpdate": "tool_call_update", "toolCallId": "read-tool", "status": "failed",
+	})
+	fixture.event(streams.EventTypeToolUpdate)
 	fixture.state("idle", "end_turn")
 	requireSyntheticNotificationComplete(t, fixture)
 	require.Len(t, invocations, 0)

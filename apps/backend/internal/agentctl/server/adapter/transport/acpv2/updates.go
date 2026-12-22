@@ -235,6 +235,11 @@ func (a *Adapter) settleUnsolicitedNotification(
 	if !ok || (reason != wire.StopReasonError && !syntheticNotificationStopReason(reason)) {
 		return
 	}
+	if reason != wire.StopReasonError && a.state.foregroundToolRunning() {
+		// Idle is not completion while a tool call still runs; the debounced
+		// agent-started turn close (async_turn.go) settles it once the tool ends.
+		return
+	}
 	a.state.unsolicitedRunning = false
 	a.state.unsolicitedActivity = false
 	// This boundary closes the agent-started turn; drop the debounced fallback.
