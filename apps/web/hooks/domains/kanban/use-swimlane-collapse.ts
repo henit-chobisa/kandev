@@ -1,26 +1,27 @@
 import { useCallback, useState } from "react";
+import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 
-const STORAGE_KEY = "kanban-swimlane-collapse";
+type CollapseRecord = Record<string, boolean>;
 
-function loadCollapseState(): Record<string, boolean> {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+/** One collapse record per workspace, kept across navigation and reloads. */
+export function swimlaneCollapseKey(workspaceId: string | null): string {
+  return `kanban-swimlane-collapse:${workspaceId ?? "none"}`;
 }
 
-function saveCollapseState(state: Record<string, boolean>) {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage errors
-  }
+function loadCollapseState(workspaceId: string | null): CollapseRecord {
+  const stored = getLocalStorage<CollapseRecord>(swimlaneCollapseKey(workspaceId), {});
+  return typeof stored === "object" && stored !== null && !Array.isArray(stored) ? stored : {};
 }
 
-export function useSwimlaneCollapse() {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapseState);
+export function useSwimlaneCollapse(workspaceId: string | null) {
+  const [state, setState] = useState(() => ({
+    workspaceId,
+    collapsed: loadCollapseState(workspaceId),
+  }));
+  if (state.workspaceId !== workspaceId) {
+    setState({ workspaceId, collapsed: loadCollapseState(workspaceId) });
+  }
+  const collapsed = state.workspaceId === workspaceId ? state.collapsed : {};
 
   const isCollapsed = useCallback(
     (workflowId: string) => collapsed[workflowId] ?? false,
@@ -28,10 +29,10 @@ export function useSwimlaneCollapse() {
   );
 
   const toggleCollapse = useCallback((workflowId: string) => {
-    setCollapsed((prev) => {
-      const next = { ...prev, [workflowId]: !prev[workflowId] };
-      saveCollapseState(next);
-      return next;
+    setState((prev) => {
+      const next = { ...prev.collapsed, [workflowId]: !prev.collapsed[workflowId] };
+      setLocalStorage(swimlaneCollapseKey(prev.workspaceId), next);
+      return { workspaceId: prev.workspaceId, collapsed: next };
     });
   }, []);
 

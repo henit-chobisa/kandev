@@ -20,8 +20,11 @@ The 2026-09-16 revision is current and is implemented by the
 The six-row sizing and discoverable overflow criteria supersede the previous
 200px-to-400px compact-lane cap. The requirement remains active as the product
 contract for future Kanban presentation changes.
-The 2026-12-21 revision restores a 400px lane maximum: a busy lane holds that
-height and its columns scroll inside it, so the Home page stays short.
+The 2026-12-21 revision restores a lane maximum: a busy lane holds that
+height and its columns scroll inside it, so the Home page stays short. The
+2026-12-22 revision doubles that maximum from 400px to 800px, and keeps each
+lane's collapse state and the lane order per workspace across navigation and
+reloads.
 
 ## Requirements
 
@@ -50,7 +53,7 @@ The column area excludes the workflow header and the horizontal scrollbar. Pixel
 
 #### Acceptance criteria
 
-- **AC-UI-ADAPTIVE-KANBAN-002.1:** On desktop or tablet, each expanded workflow lane shall fit its tallest column, with a 200px minimum and a 400px maximum column area (about four and a half cards).
+- **AC-UI-ADAPTIVE-KANBAN-002.1:** On desktop or tablet, each expanded workflow lane shall fit its tallest column, with a 200px minimum and an 800px maximum column area (about nine cards).
   Card spacing, column headers, and any intervening WIP divider count toward the height.
   The height shall remain stable while users scroll through the cards. Pixel values scale with the root font.
 - **AC-UI-ADAPTIVE-KANBAN-002.2:** Columns in one lane shall share a height. A column taller than the lane scrolls inside it and mounts only its visible cards, so the Home page height does not grow with the task count.

@@ -26,6 +26,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useAppStore } from "@/components/state-provider";
 import { useWorkflowBoardDemand } from "@/hooks/domains/kanban/use-workflow-board-demand";
 import { useSwimlaneCollapse } from "@/hooks/domains/kanban/use-swimlane-collapse";
+import { useSwimlaneOrder } from "@/hooks/domains/kanban/use-swimlane-order";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import {
   buildTaskVcsSearchIndex,
@@ -286,12 +287,12 @@ const WorkflowItemContent = memo(function WorkflowItemContent({
 });
 
 function useWorkflowReorder(
-  orderedWorkflows: { id: string; name: string }[],
+  serverOrderedWorkflows: { id: string; name: string }[],
   workflowFilter: string | null,
+  workspaceId: string | null,
 ) {
+  const { orderedWorkflows, saveOrder } = useSwimlaneOrder(workspaceId, serverOrderedWorkflows);
   const reorderWorkflowItems = useAppStore((state) => state.reorderWorkflowItems);
-  const workflows = useAppStore((state) => state.workflows.items);
-  const workspaceId = workflows[0]?.workspaceId;
   const sensors = useSensors(useSensor(PointerSensor, WORKFLOW_POINTER_SENSOR_OPTIONS));
   const canSort = !workflowFilter && orderedWorkflows.length > 1;
 
@@ -303,6 +304,7 @@ function useWorkflowReorder(
       const newIndex = orderedWorkflows.findIndex((wf) => wf.id === over.id);
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(orderedWorkflows, oldIndex, newIndex);
+      saveOrder(reordered.map((wf) => wf.id));
       reorderWorkflowItems(reordered.map((wf) => wf.id));
       if (workspaceId) {
         reorderWorkflows(
@@ -311,10 +313,15 @@ function useWorkflowReorder(
         ).catch(() => {});
       }
     },
-    [orderedWorkflows, reorderWorkflowItems, workspaceId],
+    [orderedWorkflows, reorderWorkflowItems, saveOrder, workspaceId],
   );
 
-  return { sensors, canSort, handleDragEnd };
+  return {
+    orderedWorkflows,
+    workflowSensors: sensors,
+    canSortWorkflows: canSort,
+    handleWorkflowDragEnd: handleDragEnd,
+  };
 }
 
 /** One lowercase `#<number>` haystack per task, built from its linked PRs/MRs in the active workspace. */
@@ -536,12 +543,13 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
   } = containerProps;
   const { isMobile } = useResponsiveBreakpoint();
   const { onToggleStepVisibility, onToggleAutoHideEmpty } = useKanbanDisplaySettings();
-  const { isCollapsed, toggleCollapse } = useSwimlaneCollapse();
+  const activeWorkspaceId = useAppStore((state) => state.workspaces.activeId);
+  const { isCollapsed, toggleCollapse } = useSwimlaneCollapse(activeWorkspaceId);
   const vcsSearchTextByTaskId = useVcsSearchIndex();
   const {
     snapshots,
     isLoading,
-    orderedWorkflows,
+    orderedWorkflows: serverOrderedWorkflows,
     workflowOptions,
     getFilteredTasks,
     hasLiveHiddenSteps,
@@ -553,11 +561,8 @@ export function SwimlaneContainer(containerProps: SwimlaneContainerProps) {
     containerProps.matchesPluginTaskFilters,
     vcsSearchTextByTaskId,
   );
-  const {
-    sensors: workflowSensors,
-    canSort: canSortWorkflows,
-    handleDragEnd: handleWorkflowDragEnd,
-  } = useWorkflowReorder(orderedWorkflows, workflowFilter);
+  const { orderedWorkflows, workflowSensors, canSortWorkflows, handleWorkflowDragEnd } =
+    useWorkflowReorder(serverOrderedWorkflows, workflowFilter, activeWorkspaceId);
 
   const view = getEffectiveView(viewMode, isMobile);
   const isMobileKanban = isMobile && view.id === "kanban";

@@ -65,7 +65,7 @@ test("two sparse workflows fit without scrolling the board", async ({
     const column = kanban.columnByStepId(seedData.startStepId);
     const height = (await column.boundingBox())!.height;
     expect(height).toBeGreaterThanOrEqual(200);
-    expect(height).toBeLessThanOrEqual(400);
+    expect(height).toBeLessThanOrEqual(800);
   } finally {
     await apiClient.deleteWorkflow(workflow.id);
     await apiClient.saveUserSettings({

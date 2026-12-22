@@ -5,10 +5,10 @@ import type { WorkflowStep } from "@/components/kanban-column";
 export const DRAG_DROP_SLOT_PX = 76;
 
 /**
- * A lane grows with its tallest column up to about four and a half cards, then holds that height
+ * A lane grows with its tallest column up to about nine cards, then holds that height
  * and its columns scroll inside it, so a busy workflow never makes the Home page long.
  */
-export const LANE_MAX_HEIGHT = "25rem";
+export const LANE_MAX_HEIGHT = "50rem";
 
 function toColumnHeight(height: number): string {
   return `clamp(12.5rem, ${height}px, ${LANE_MAX_HEIGHT})`;

@@ -141,7 +141,7 @@ The existing mobile auto-hide E2E scenario covers the nearest mobile surface. It
 The sortable wrapper must not assign the parent height to every compact lane. `SwimlaneSection` retains its header outside the collapse guard.
 An optional presentation prop on `ViewContentProps` carries the compact mode into `SwimlaneKanbanContent`.
 That component owns a definite column-area height based on all of its task rows.
-The height is `clamp(12.5rem, <tallest column>, 25rem)` (`LANE_MAX_HEIGHT` in `use-compact-swimlane-height.ts`).
+The height is `clamp(12.5rem, <tallest column>, 50rem)` (`LANE_MAX_HEIGHT` in `use-compact-swimlane-height.ts`).
 The tallest column determines the shared lane height, including column chrome and row spacing, until the maximum.
 While a task drag is active, the frozen height adds one 76px drop slot.
 A short viewport scrolls the outer workflow container rather than compressing a column.

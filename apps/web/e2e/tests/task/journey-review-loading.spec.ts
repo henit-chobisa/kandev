@@ -29,8 +29,12 @@ test("all-workflow desktop boards demand only visible or adjacent expanded lanes
   const boards = await seedDemandBoards(apiClient, seedData);
   const last = boards[boards.length - 1];
   await testPage.addInitScript(
-    (id) => sessionStorage.setItem("kanban-swimlane-collapse", JSON.stringify({ [id]: true })),
-    last.id,
+    ({ id, workspaceId }) =>
+      localStorage.setItem(
+        `kanban-swimlane-collapse:${workspaceId}`,
+        JSON.stringify({ [id]: true }),
+      ),
+    { id: last.id, workspaceId: seedData.workspaceId },
   );
   const requests = recordWorkflowSnapshots(testPage);
   await testPage.goto(`/?workspaceId=${seedData.workspaceId}&workflowId=`);
