@@ -34,13 +34,15 @@ describe("TaskItem card row, meta diff stats and step track", () => {
     expect(row.className).not.toContain("bg-primary/15");
   });
 
-  it("puts the diff counts on the meta line, pushed right", () => {
-    renderTaskItem({ diffStats: { additions: 12281, deletions: 3 } });
+  it.each([
+    [{ additions: 12281, deletions: 3 }, "12.3k lines"],
+    [{ additions: 200, deletions: 62 }, "262 lines"],
+    [{ additions: 1, deletions: 0 }, "1 line"],
+  ])("shows %j as one muted total, %s, with no plus, minus or colour", (diffStats, text) => {
+    renderTaskItem({ diffStats });
     const stats = screen.getByTestId("sidebar-task-diff-stats");
-    expect(stats.className).toContain("ml-auto");
-    expect(stats.className).toContain("tabular-nums");
-    expect(stats.querySelector(".text-\\[\\#2f7a3d\\]")?.textContent).toBe("+12,281");
-    expect(stats.querySelector(".text-\\[\\#c2413a\\]")?.textContent).toBe("−3");
+    expect(stats.textContent?.replace(/^·\s*/, "")).toBe(text);
+    expect(stats.querySelector("[class*='text-[#']")).toBeNull();
     expect(screen.getByTestId("sidebar-task-actions-overlay")).toBeTruthy();
   });
 

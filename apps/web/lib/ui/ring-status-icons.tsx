@@ -1,20 +1,20 @@
 import type { SVGProps } from "react";
 
 /**
- * The task status marks: solid rings, no outlined checks or warning triangles.
+ * The task status marks: rings, no warning triangles.
  * Each draws in currentColor, so callers set the colour with a text class.
  */
 type RingIconProps = SVGProps<SVGSVGElement>;
 
-/** Done: a solid circle with a white check. */
+/** Done: a ring with a check inside, drawn like the running icon (24 box, 2 stroke). */
 export function RingDoneIcon(props: RingIconProps) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" {...props}>
-      <circle cx="8" cy="8" r="6.5" fill="currentColor" />
+    <svg viewBox="0 0 24 24" fill="none" {...props}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
       <path
-        d="m5.3 8.2 1.8 1.8 3.6-3.8"
-        stroke="#fff"
-        strokeWidth="1.5"
+        d="m8 12.3 2.8 2.8 5.4-5.7"
+        stroke="currentColor"
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

@@ -217,5 +217,9 @@
   "controlCircuits.lastRecorded": "마지막 기록: {{time}}",
   "integratedControl.readDenied": "이 목록을 읽을 권한이 없습니다.",
   "controlRestore.contractUnavailable": "이 빌드는 이 종합 현황을 제공하지 않습니다. 해당 값은 미확인입니다.",
-  "controlRefresh.retainedAt": "갱신 실패 · {{time}} 값 표시"
+  "controlRefresh.retainedAt": "갱신 실패 · {{time}} 값 표시",
+  "diffLinesTotal_one": "{{value}}줄",
+  "diffLinesTotal_other": "{{value}}줄",
+  "noPullRequest": "PR 없음",
+  "rowHoverWithDiff": "{{state}} · {{diff}}"
 }

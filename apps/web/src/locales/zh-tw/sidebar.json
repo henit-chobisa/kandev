@@ -217,5 +217,9 @@
   "controlCircuits.lastRecorded": "最後記錄：{{time}}",
   "integratedControl.readDenied": "您無權讀取此清單。",
   "controlRestore.contractUnavailable": "此版本不提供此概覽。這些數值尚未確認。",
-  "controlRefresh.retainedAt": "重新整理失敗 · 顯示 {{time}} 的值"
+  "controlRefresh.retainedAt": "重新整理失敗 · 顯示 {{time}} 的值",
+  "diffLinesTotal_one": "{{value}} 行",
+  "diffLinesTotal_other": "{{value}} 行",
+  "noPullRequest": "無 PR",
+  "rowHoverWithDiff": "{{state}} · {{diff}}"
 }

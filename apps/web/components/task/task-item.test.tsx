@@ -26,7 +26,7 @@ const PREPARING_SPINNER_CLASS = "text-muted-foreground/40";
 const TASK_ACTIONS_LABEL = "Task actions";
 const PR_ICON_TEST_ID = "pr-task-icon-t1";
 const MR_ICON_TEST_ID = "mr-task-icon-t1";
-const PR_STATE_TEST_ID = "sidebar-task-pr-state";
+const META_TEST_ID = "sidebar-task-meta";
 const RUNNING_ICON_ATTR = "data-running-icon";
 
 afterEach(() => cleanup());
@@ -345,20 +345,6 @@ describe("TaskItem actions", () => {
     expect(actionContainer?.className).toContain("focus-within:opacity-100");
   });
 
-  it("hides diff stats and keeps the action trigger visible when the context menu is open", () => {
-    renderTaskItem({
-      menuOpen: true,
-      diffStats: { additions: 42, deletions: 7 },
-    });
-
-    const diffStats = screen.getByTestId("sidebar-task-diff-stats");
-    const actionButton = screen.getByRole("button", { name: TASK_ACTIONS_LABEL });
-    const actionContainer = actionButton.parentElement;
-
-    expect(diffStats.className).toContain("opacity-0");
-    expect(actionContainer?.className).toContain("opacity-100");
-  });
-
   it("announces the task menu state", () => {
     renderTaskItem({ menuOpen: true });
 
@@ -647,12 +633,10 @@ describe("TaskItem contribution badges", () => {
       },
     );
 
-    // Row details on: the PR state rides the meta line in words; no "PR" pill or icon.
-    const prState = screen.getByTestId(PR_STATE_TEST_ID);
+    // Row details on: the MR icon rides the meta line; no "PR" pill or icon.
     const mrIcon = screen.getByTestId(MR_ICON_TEST_ID);
-    expect(prState.closest('[data-testid="sidebar-task-meta"]')).toBeTruthy();
+    expect(mrIcon.closest(`[data-testid="${META_TEST_ID}"]`)).toBeTruthy();
     expect(screen.queryByTestId(PR_ICON_TEST_ID)).toBeNull();
-    expect(prState.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("renders the MR badge alone when the task has an MR and no PR (AC3)", () => {
@@ -677,9 +661,9 @@ describe("TaskItem contribution badges", () => {
       },
     );
 
-    const prState = screen.getByTestId(PR_STATE_TEST_ID);
     const mrIcon = screen.getByTestId(MR_ICON_TEST_ID);
-    expect(prState.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mrIcon.closest(`[data-testid="${META_TEST_ID}"]`)).toBeTruthy();
+    expect(screen.getByTestId(META_TEST_ID).textContent).toContain("#7");
   });
 
   it("renders no MR badge when the task has no MRs (AC6)", () => {
@@ -691,7 +675,6 @@ describe("TaskItem contribution badges", () => {
       },
     );
 
-    expect(screen.getByTestId(PR_STATE_TEST_ID)).not.toBeNull();
     expect(screen.queryByTestId(MR_ICON_TEST_ID)).toBeNull();
   });
 
@@ -737,54 +720,68 @@ describe("TaskItem contribution badges", () => {
   });
 });
 
-describe("TaskItem PR state in words", () => {
-  it.each([
-    {
-      name: "checks failing",
-      pr: { checks_state: "failure" },
-      label: "Checks failed",
-      tone: "danger",
-    },
-    {
-      name: "checks running",
-      pr: { checks_state: "pending" },
-      label: "Checks running",
-      tone: "muted",
-    },
-    {
-      name: "changes requested",
-      pr: { review_state: "changes_requested" },
-      label: "Changes requested",
-      tone: "danger",
-    },
-    {
-      name: "approved",
-      pr: { review_state: "approved", mergeable_state: "blocked" },
-      label: "Approved",
-      tone: "success",
-    },
-    {
-      name: "ready to merge",
-      pr: { review_state: "approved", checks_state: "success", mergeable_state: "clean" },
-      label: "Ready to merge",
-      tone: "success",
-    },
-    { name: "merged", pr: { state: "merged" }, label: "Merged", tone: "success" },
-    { name: "draft", pr: { mergeable_state: "draft" }, label: "Draft", tone: "muted" },
-  ] satisfies { name: string; pr: Partial<TaskPR>; label: string; tone: string }[])(
-    "$name",
-    ({ pr, label, tone }) => {
-      renderTaskItem(
-        { taskId: "t1", prInfo: { number: 182, state: "Open" } },
-        {
-          taskPRs: { byTaskId: { t1: [makePR({ pr_number: 182, ...pr })] } },
-          workspaces: { items: [], activeId: "ws1" },
-        },
-      );
+describe("TaskItem PR state on the step bar", () => {
+  const STEPS = [
+    { id: "brief", title: "Brief" },
+    { id: "build", title: "Build" },
+    { id: "review", title: "Review" },
+  ];
+  const prProps = { taskId: "t1", prInfo: { number: 182, state: "Open" }, workflowStepId: "build" };
+  const withPR = (pr: Partial<TaskPR>) => ({
+    taskPRs: { byTaskId: { t1: [makePR({ pr_number: 182, ...pr })] } },
+    workspaces: { items: [], activeId: "ws1" },
+  });
+  const barColors = () =>
+    Array.from(
+      screen.getByTestId("sidebar-task-step-track").querySelectorAll("[data-step-state]"),
+      (bar) => bar.className.match(/bg-\[(#[0-9a-fA-F]{6})\]/)?.[1]?.toLowerCase(),
+    );
 
-      const prState = screen.getByTestId(PR_STATE_TEST_ID);
-      expect(prState.textContent).toBe(`·${label}`);
-      expect(prState.getAttribute("data-tone")).toBe(tone);
-    },
-  );
+  it.each([
+    ["checks failed", { checks_state: "failure" }, "#c2410c"],
+    ["checks running", { checks_state: "pending" }, "#9a958c"],
+  ] as const)("%s colours only the current segment", (_name, pr, color) => {
+    renderTaskItem({ ...prProps, workflowSteps: STEPS }, withPR(pr));
+    const colors = barColors();
+    expect(colors[1]).toBe(color);
+    expect(colors[0]).not.toBe(color);
+    expect(colors[2]).not.toBe(color);
+    expect(screen.getByTestId("sidebar-task-meta").textContent).not.toMatch(/Checks|Merged/);
+    expect(screen.queryByText("Checks failed")).toBeNull();
+  });
+
+  it("an open PR with no failing or running checks keeps the usual bar", () => {
+    renderTaskItem({ ...prProps, workflowSteps: STEPS }, withPR({ review_state: "approved" }));
+    expect(barColors()).not.toContain("#c2410c");
+    expect(barColors()).not.toContain("#9a958c");
+  });
+
+  it("a merged PR fills the whole bar in purple and labels it Merged, even on a done card", () => {
+    renderTaskItem(
+      { ...prProps, state: "COMPLETED", isOnLastWorkflowStep: true, workflowSteps: STEPS },
+      withPR({ state: "merged" }),
+    );
+    expect(barColors()).toEqual(["#7c4dcc", "#7c4dcc", "#7c4dcc"]);
+    expect(screen.getByTestId("sidebar-task-step-label").textContent).toBe("Merged");
+  });
+
+  it.each([
+    [
+      "checks failed",
+      { checks_state: "failure" },
+      { additions: 3937, deletions: 122 },
+      "Checks failed · +3,937 −122",
+    ],
+    ["merged", { state: "merged" }, { additions: 5, deletions: 1 }, "Merged · +5 −1"],
+  ] as const)("hover text for %s names the state and the exact diff", (_n, pr, diffStats, text) => {
+    renderTaskItem({ ...prProps, diffStats }, withPR(pr));
+    expect(screen.getByTestId("sidebar-task-meta").getAttribute("data-hover-text")).toBe(text);
+  });
+
+  it("hover text says No PR when the task has none", () => {
+    renderTaskItem({ taskId: "t1", diffStats: { additions: 1801, deletions: 653 } });
+    expect(screen.getByTestId("sidebar-task-meta").getAttribute("data-hover-text")).toBe(
+      "No PR · +1,801 −653",
+    );
+  });
 });

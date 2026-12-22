@@ -5,7 +5,7 @@ import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 import { computeRowIndent, resolveRowDepth } from "@/lib/sidebar/row-indent";
 import { QueuedPromptCount, TaskItemStatsRow } from "./task-item-stats-row";
-import { TaskItemPRState } from "./task-item-pr-state";
+import { useSidebarPRState } from "./task-item-pr-state";
 import { MRTaskIcon } from "@/components/gitlab/mr-task-icon";
 import { RegisteredChangeRequestTaskIcon } from "@/components/integrations/registered-change-request-task-icon";
 import { useTaskColor } from "@/hooks/use-task-color";
@@ -41,7 +41,7 @@ import { TaskItemTrailing, type DiffStats } from "./task-item-trailing";
 import { TaskStateIcon } from "./task-state-icon";
 import { useIsTitleTruncated } from "@/hooks/use-is-title-truncated";
 import { classifyTask } from "./task-classify";
-import { TaskItemStepTrack, type StepTrackStep } from "./task-item-step-track";
+import { stepTrackFor, type StepTrackStep } from "./task-item-step-track";
 
 type TaskItemProps = {
   title: string;
@@ -263,8 +263,9 @@ type TaskItemContentProps = {
   resolvedTaskRow: ResolvedTaskRowPresentation;
   relativeTime?: string;
   diffStats?: DiffStats;
-  menuOpen: boolean;
   stepTrackSteps?: StepTrackStep[];
+  /** The workflow's steps, drawn as a full bar when the PR is merged. */
+  allSteps?: StepTrackStep[];
   stepTrackLive?: boolean;
 };
 
@@ -294,11 +295,12 @@ function TaskItemContent({
   resolvedTaskRow,
   relativeTime,
   diffStats,
-  menuOpen,
   stepTrackSteps,
+  allSteps,
   stepTrackLive,
 }: TaskItemContentProps) {
   const { t } = useTranslation();
+  const prState = useSidebarPRState(taskId, prInfo);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="flex items-center gap-1 min-w-0 text-[13px] font-medium text-foreground leading-tight">
@@ -357,44 +359,30 @@ function TaskItemContent({
           showPullRequestNumber={resolvedTaskRow.showPullRequestNumber}
           diffStats={diffStatsInMeta(resolvedTaskRow) ? diffStats : undefined}
           changeRequest={
-            diffStatsInMeta(resolvedTaskRow) ? (
-              <MetaChangeRequest taskId={taskId} prInfo={prInfo} />
-            ) : undefined
+            diffStatsInMeta(resolvedTaskRow) ? <MetaChangeRequest taskId={taskId} /> : undefined
           }
-          menuOpen={menuOpen}
+          hoverState={prState.label}
         />
       )}
       <StepLine
         queuedCount={resolvedTaskRow.detailsEnabled ? queuedCount : undefined}
-        stepTrack={
-          stepTrackSteps ? (
-            <TaskItemStepTrack
-              steps={stepTrackSteps}
-              currentStepId={workflowStepId}
-              primarySessionId={primarySessionId}
-              live={stepTrackLive}
-            />
-          ) : null
-        }
+        stepTrack={stepTrackFor({
+          prBar: prState.bar,
+          steps: stepTrackSteps,
+          allSteps,
+          currentStepId: workflowStepId,
+          primarySessionId,
+          live: stepTrackLive,
+        })}
       />
     </div>
   );
 }
 
-/**
- * The meta line's change-request slot: a GitHub PR shows its state in words
- * (no "PR" pill here), and other change requests (a GitLab MR) keep their icon.
- */
-function MetaChangeRequest({
-  taskId,
-  prInfo,
-}: {
-  taskId?: string;
-  prInfo?: { number: number; state: string; aggregateState?: string };
-}) {
+/** The meta line's change-request slot: other change requests (a GitLab MR) keep their icon. */
+function MetaChangeRequest({ taskId }: { taskId?: string }) {
   return (
     <>
-      <TaskItemPRState taskId={taskId} prInfo={prInfo} />
       {taskId ? (
         <span
           data-testid="sidebar-task-change-request-status"
@@ -610,8 +598,8 @@ export const TaskItem = memo(function TaskItem({
         resolvedTaskRow={resolvedTaskRow}
         relativeTime={relativeTime}
         diffStats={diffStats}
-        menuOpen={effectiveMenuOpen}
         stepTrackSteps={stepTrackSteps}
+        allSteps={workflowSteps}
         stepTrackLive={stepTrackLive}
       />
       <TaskItemActions

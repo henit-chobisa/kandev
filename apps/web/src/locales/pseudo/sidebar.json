@@ -217,5 +217,9 @@
   "controlCircuits.lastRecorded": "Ĺàśţ ŕēćōŕďēď: {{time}}",
   "integratedControl.readDenied": "Ŷōũ ďō ńōţ ĥàvē ƥēŕḿĩśśĩōń ţō ŕēàď ţĥĩś ćōĺĺēćţĩōń.",
   "controlRestore.contractUnavailable": "Ţĥĩś ƀũĩĺď ďōēś ńōţ ƥŕōvĩďē ţĥĩś ōvēŕvĩēŵ. Ţĥēśē vàĺũēś àŕē ũńćōńƒĩŕḿēď.",
-  "controlRefresh.retainedAt": "Ŕēƒŕēśĥ ƒàĩĺēď · śĥōŵĩńĝ vàĺũēś ƒŕōḿ {{time}}"
+  "controlRefresh.retainedAt": "Ŕēƒŕēśĥ ƒàĩĺēď · śĥōŵĩńĝ vàĺũēś ƒŕōḿ {{time}}",
+  "diffLinesTotal_one": "{{value}} ĺĩńē",
+  "diffLinesTotal_other": "{{value}} ĺĩńēś",
+  "noPullRequest": "Ńō ƤŔ",
+  "rowHoverWithDiff": "{{state}} · {{diff}}"
 }

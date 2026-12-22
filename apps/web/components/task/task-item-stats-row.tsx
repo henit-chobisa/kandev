@@ -4,6 +4,7 @@ import { IconClockHour4 } from "@tabler/icons-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useAppStore } from "@/components/state-provider";
 import { isDebugUI } from "@/lib/config";
 import type { SessionPollMode } from "@/lib/state/slices/session-runtime/types";
@@ -14,7 +15,7 @@ import {
   SIDEBAR_TASK_ROW_DETAIL_KEYS,
   type SidebarTaskRowDetail,
 } from "@/lib/state/slices/ui/sidebar-task-row-presentation";
-import { DiffStatsMeta, hasDiffStats, type DiffStats } from "./task-item-trailing";
+import { DiffStatsMeta, formatDiffExact, hasDiffStats, type DiffStats } from "./task-item-trailing";
 
 /** Debug-overlay-only poll-mode legend. Labels resolve through `t()` so the
  * pseudo-locale stays complete; the row itself is gated behind `isDebugUI()`. */
@@ -211,6 +212,13 @@ function hasStatsToRender({
   );
 }
 
+/** The state in words, then the exact diff: "Checks failed · +3,937 −122". */
+function rowHoverText(t: TFunction, state?: string, diffStats?: DiffStats): string | undefined {
+  if (!state) return undefined;
+  if (!hasDiffStats(diffStats)) return state;
+  return t("sidebar:rowHoverWithDiff", { state, diff: formatDiffExact(diffStats) });
+}
+
 /**
  * The sidebar row's metadata line: relative last-update time, repository, PR number,
  * the PR state in words, WIP queue icon, (debug UI only) the session poll-mode
@@ -229,7 +237,7 @@ export function TaskItemStatsRow({
   showPullRequestNumber = true,
   diffStats,
   changeRequest,
-  menuOpen = false,
+  hoverState,
 }: {
   updatedAt?: string;
   /** Repository the task belongs to; already resolved to a slug or name. */
@@ -246,8 +254,10 @@ export function TaskItemStatsRow({
   diffStats?: DiffStats;
   /** The PR state in words, or the change-request icon when there is no PR. */
   changeRequest?: ReactNode;
-  menuOpen?: boolean;
+  /** The PR state in words, shown with the exact diff on hover; the row itself shows no state words. */
+  hoverState?: string;
 }) {
+  const { t } = useTranslation();
   const pollMode = useAppStore((s) =>
     isDebugUI() && primarySessionId
       ? (s.sessionPollMode.bySessionId[primarySessionId] ?? null)
@@ -280,22 +290,30 @@ export function TaskItemStatsRow({
     hasPullRequestNumber,
   });
 
+  const hoverText = rowHoverText(t, hoverState, diffStats);
+
   return (
-    <span
-      data-testid="sidebar-task-meta"
-      className="flex min-w-0 items-center gap-[6px] text-[12px]"
-    >
-      {detailOrder.map((detail) =>
-        detailNodes[detail] ? <Fragment key={detail}>{detailNodes[detail]}</Fragment> : null,
-      )}
-      {changeRequest}
-      <WipQueueIndicator wipQueue={wipQueue} />
-      <LaunchQueueIndicator launchQueue={launchQueue} />
-      <PollModeIndicator
-        pollMode={pollMode}
-        config={pollMode ? POLL_MODE_CONFIG[pollMode] : null}
-      />
-      <DiffStatsMeta diffStats={diffStats} menuOpen={menuOpen} />
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          data-testid="sidebar-task-meta"
+          data-hover-text={hoverText}
+          className="flex min-w-0 items-center gap-[6px] text-[12px]"
+        >
+          {detailOrder.map((detail) =>
+            detailNodes[detail] ? <Fragment key={detail}>{detailNodes[detail]}</Fragment> : null,
+          )}
+          {changeRequest}
+          <WipQueueIndicator wipQueue={wipQueue} />
+          <LaunchQueueIndicator launchQueue={launchQueue} />
+          <PollModeIndicator
+            pollMode={pollMode}
+            config={pollMode ? POLL_MODE_CONFIG[pollMode] : null}
+          />
+          <DiffStatsMeta diffStats={diffStats} />
+        </span>
+      </TooltipTrigger>
+      {hoverText && <TooltipContent side="right">{hoverText}</TooltipContent>}
+    </Tooltip>
   );
 }

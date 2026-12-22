@@ -1,9 +1,12 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useAppStore } from "@/components/state-provider";
 import { useNow } from "@/hooks/use-now";
 import { formatSidebarElapsedTime } from "@/lib/i18n/formats";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
+import type { SidebarPRBar } from "./task-item-pr-state";
 
 export type StepTrackStep = { id: string; title: string };
 export type StepTrackState = "done" | "current" | "later";
@@ -64,6 +67,24 @@ const BAR_CLASS: Record<StepTrackState, string> = {
   later: "bg-[#e2e0dc]",
 };
 
+/** The PR state's colour for the current segment (the whole bar when merged). */
+const PR_BAR_CLASS: Record<SidebarPRBar, string> = {
+  failed: "bg-[#C2410C]",
+  running: "bg-[#9A958C]",
+  merged: "bg-[#7C4DCC]",
+};
+
+/** A merged card shows every step as reached; with no steps it is one segment. */
+function mergedBars(steps: readonly StepTrackStep[] | undefined): StepTrackBar[] {
+  const list = steps?.length ? steps : [{ id: "merged", title: "" }];
+  return list.map((step) => ({ id: step.id, title: step.title, state: "current" as const }));
+}
+
+function barClass(state: StepTrackState, prBar: SidebarPRBar | null): string {
+  if (prBar === "merged" || (prBar && state === "current")) return PR_BAR_CLASS[prBar];
+  return BAR_CLASS[state];
+}
+
 function StepTrackTime({ at }: { at: string }) {
   const now = useNow(30_000);
   const label = formatSidebarElapsedTime(at, now);
@@ -81,20 +102,25 @@ export function TaskItemStepTrack({
   currentStepId,
   primarySessionId,
   live = false,
+  prBar = null,
 }: {
   steps?: readonly StepTrackStep[];
   currentStepId?: string | null;
   primarySessionId?: string | null;
   /** True while the agent runs: the current bar pulses. */
   live?: boolean;
+  /** The PR state: recolours the current segment, or fills the whole bar when merged. */
+  prBar?: SidebarPRBar | null;
 }) {
+  const { t } = useTranslation();
   const sessionStartedAt = useAppStore((s) =>
     primarySessionId ? (s.taskSessions.items[primarySessionId]?.started_at ?? null) : null,
   );
-  const bars = buildStepTrack(steps, currentStepId);
+  const merged = prBar === "merged";
+  const bars = merged ? mergedBars(steps) : buildStepTrack(steps, currentStepId);
   const current = bars.find((bar) => bar.state === "current");
-  if (!current) return null;
-  const time = resolveStepTimeSource({ sessionStartedAt });
+  if (!current && !merged) return null;
+  const time = merged ? null : resolveStepTimeSource({ sessionStartedAt });
 
   return (
     <span data-testid="sidebar-task-step-track" className="flex min-w-0 items-center gap-1.5">
@@ -110,8 +136,8 @@ export function TaskItemStepTrack({
             data-step-state={bar.state}
             className={cn(
               "h-1 w-[22px] min-w-[4px] shrink rounded-[2px]",
-              BAR_CLASS[bar.state],
-              live && bar.state === "current" && "step-track-current",
+              barClass(bar.state, prBar),
+              live && !merged && bar.state === "current" && "step-track-current",
             )}
           />
         ))}
@@ -121,9 +147,38 @@ export function TaskItemStepTrack({
         data-time-source={time?.source ?? "none"}
         className="min-w-0 max-w-full shrink-0 truncate whitespace-nowrap text-[12px] text-muted-foreground"
       >
-        {current.title}
+        {merged ? t("github:merged") : current?.title}
         {time && <StepTrackTime at={time.at} />}
       </span>
     </span>
+  );
+}
+
+/** The step track: a merged PR fills it for every step, otherwise only an active card shows one. */
+export function stepTrackFor({
+  prBar,
+  steps,
+  allSteps,
+  currentStepId,
+  primarySessionId,
+  live,
+}: {
+  prBar: SidebarPRBar | null;
+  steps?: StepTrackStep[];
+  allSteps?: StepTrackStep[];
+  currentStepId?: string | null;
+  primarySessionId?: string | null;
+  live?: boolean;
+}): ReactNode {
+  const trackSteps = prBar === "merged" ? (allSteps ?? []) : steps;
+  if (!trackSteps) return null;
+  return (
+    <TaskItemStepTrack
+      steps={trackSteps}
+      prBar={prBar}
+      currentStepId={currentStepId}
+      primarySessionId={primarySessionId}
+      live={live}
+    />
   );
 }

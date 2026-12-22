@@ -217,5 +217,9 @@
   "controlCircuits.lastRecorded": "Last recorded: {{time}}",
   "integratedControl.readDenied": "You do not have permission to read this collection.",
   "controlRestore.contractUnavailable": "This build does not provide this overview. These values are unconfirmed.",
-  "controlRefresh.retainedAt": "Refresh failed · showing values from {{time}}"
+  "controlRefresh.retainedAt": "Refresh failed · showing values from {{time}}",
+  "diffLinesTotal_one": "{{value}} line",
+  "diffLinesTotal_other": "{{value}} lines",
+  "noPullRequest": "No PR",
+  "rowHoverWithDiff": "{{state}} · {{diff}}"
 }

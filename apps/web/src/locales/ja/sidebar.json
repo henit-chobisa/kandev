@@ -217,5 +217,9 @@
   "controlCircuits.lastRecorded": "最終記録: {{time}}",
   "integratedControl.readDenied": "この一覧を読む権限がありません。",
   "controlRestore.contractUnavailable": "このビルドはこの概要を提供していません。値は未確認です。",
-  "controlRefresh.retainedAt": "更新失敗 · {{time}} の値を表示"
+  "controlRefresh.retainedAt": "更新失敗 · {{time}} の値を表示",
+  "diffLinesTotal_one": "{{value}} 行",
+  "diffLinesTotal_other": "{{value}} 行",
+  "noPullRequest": "PR なし",
+  "rowHoverWithDiff": "{{state}} · {{diff}}"
 }

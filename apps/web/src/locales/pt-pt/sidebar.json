@@ -217,5 +217,9 @@
   "controlCircuits.lastRecorded": "Último registo: {{time}}",
   "integratedControl.readDenied": "Não tem permissão para ler esta coleção.",
   "controlRestore.contractUnavailable": "Esta versão não fornece esta visão geral. Estes valores não estão confirmados.",
-  "controlRefresh.retainedAt": "Falha na atualização · a mostrar valores de {{time}}"
+  "controlRefresh.retainedAt": "Falha na atualização · a mostrar valores de {{time}}",
+  "diffLinesTotal_one": "{{value}} linha",
+  "diffLinesTotal_other": "{{value}} linhas",
+  "noPullRequest": "Sem PR",
+  "rowHoverWithDiff": "{{state}} · {{diff}}"
 }

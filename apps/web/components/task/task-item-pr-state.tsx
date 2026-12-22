@@ -16,7 +16,6 @@ import {
 import { getDisplayChecksState } from "@/components/github/pr-ci-state";
 import { getTaskPRWorkflowAttention } from "@/components/github/pr-workflow-attention";
 import type { TaskPR } from "@/lib/types/github";
-import { cn } from "@/lib/utils";
 
 /** red: someone must act; muted: waiting; green: good to go or done. */
 export type SidebarPRStateTone = "danger" | "muted" | "success";
@@ -78,24 +77,23 @@ export function sidebarPRStateFromSummary(prInfo: TaskPRInfo): SidebarPRState {
   }
 }
 
-const TONE_TEXT: Record<SidebarPRStateTone, string> = {
-  danger: "text-[#c2413a]",
-  muted: "text-muted-foreground",
-  success: "text-[#2f7a3d]",
-};
+/** The step bar's reading of the PR: failed and running recolour the current segment, merged fills the bar. */
+export type SidebarPRBar = "failed" | "running" | "merged";
 
-const TONE_DOT: Record<SidebarPRStateTone, string> = {
-  danger: "bg-[#c2413a]",
-  muted: "bg-muted-foreground/50",
-  success: "bg-[#2f7a3d]",
+const BAR_BY_LABEL: Record<string, SidebarPRBar> = {
+  "github:checksFailed": "failed",
+  "github:checksRunning": "running",
+  "github:merged": "merged",
 };
 
 /**
- * The PR's state in words on the row's meta line: a small dot, then the label.
- * The one element of the line that ellipsizes, so the time, number and diff
- * counts always fit.
+ * The row's PR state, read once: the words (for the hover text) and the step
+ * bar state. Shows nowhere as words on the row itself.
  */
-export function TaskItemPRState({ taskId, prInfo }: { taskId?: string; prInfo?: TaskPRInfo }) {
+export function useSidebarPRState(
+  taskId?: string,
+  prInfo?: TaskPRInfo,
+): { label: string; bar: SidebarPRBar | null } {
   const { t } = useTranslation();
   const prs = useAppStore((s) =>
     taskId ? normalizeTaskPRs(getTaskPRsForCurrentWorkspace(s, taskId)) : null,
@@ -106,23 +104,6 @@ export function TaskItemPRState({ taskId, prInfo }: { taskId?: string; prInfo?: 
     : prInfo
       ? sidebarPRStateFromSummary(prInfo)
       : null;
-  if (!resolved) return null;
-  const label = t(resolved.labelKey);
-  return (
-    <span
-      data-testid="sidebar-task-pr-state"
-      data-tone={resolved.tone}
-      title={label}
-      className={cn("flex min-w-0 items-center gap-1", TONE_TEXT[resolved.tone])}
-    >
-      <span aria-hidden="true" className="sidebar-meta-sep shrink-0 text-muted-foreground/50">
-        ·
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[resolved.tone])}
-      />
-      <span className="min-w-0 truncate">{label}</span>
-    </span>
-  );
+  if (!resolved) return { label: t("sidebar:noPullRequest"), bar: null };
+  return { label: t(resolved.labelKey), bar: BAR_BY_LABEL[resolved.labelKey] ?? null };
 }

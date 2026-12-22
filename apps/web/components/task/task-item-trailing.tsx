@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { TaskMenuButton } from "./task-item-menu-button";
 import { TaskItemChangeRequestStatus } from "./task-item-change-request-status";
 import type { SidebarTaskRowTrailing } from "@/lib/state/slices/ui/sidebar-task-row-presentation";
@@ -33,33 +34,29 @@ function DiffStatsRight({ diffStats, menuOpen }: { diffStats: DiffStats; menuOpe
   );
 }
 
-/**
- * Diff counts on the row's meta line, pushed to its right edge. The task menu
- * overlays this spot on hover, so the counts fade out while it shows.
- */
-export function DiffStatsMeta({
-  diffStats,
-  menuOpen,
-}: {
-  diffStats?: DiffStats;
-  menuOpen: boolean;
-}) {
+/** One muted total for the meta line: "262 lines", "4.1k lines" from 1000 up. */
+export function formatDiffTotal(diffStats: DiffStats): { value: string; count: number } {
+  const count = diffStats.additions + diffStats.deletions;
+  const value = count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
+  return { value, count };
+}
+
+/** The exact counts for the hover text: "+3,937 −122". */
+export function formatDiffExact(diffStats: DiffStats): string {
+  return `+${formatDiffCount(diffStats.additions)} −${formatDiffCount(diffStats.deletions)}`;
+}
+
+/** The changed-line total on the row's meta line, after the PR number. */
+export function DiffStatsMeta({ diffStats }: { diffStats?: DiffStats }) {
+  const { t } = useTranslation();
   if (!hasDiffStats(diffStats)) return null;
+  const { value, count } = formatDiffTotal(diffStats);
   return (
-    <span
-      data-testid="sidebar-task-diff-stats"
-      className={cn(
-        "mobile-task-diff-stats ml-auto shrink-0 pl-1 tabular-nums transition-opacity duration-100",
-        menuOpen ? "opacity-0" : "[@media(hover:hover)]:group-hover:opacity-0",
-      )}
-    >
-      {diffStats.additions > 0 && (
-        <span className="text-[#2f7a3d]">+{formatDiffCount(diffStats.additions)}</span>
-      )}
-      {diffStats.additions > 0 && diffStats.deletions > 0 && " "}
-      {diffStats.deletions > 0 && (
-        <span className="text-[#c2413a]">−{formatDiffCount(diffStats.deletions)}</span>
-      )}
+    <span data-testid="sidebar-task-diff-stats" className="shrink-0 text-muted-foreground/50">
+      <span aria-hidden="true" className="sidebar-meta-sep">
+        ·{" "}
+      </span>
+      {t("sidebar:diffLinesTotal", { count, value })}
     </span>
   );
 }

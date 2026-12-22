@@ -2643,7 +2643,7 @@ html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-
 html:not(#sidebar-rows) [data-testid="sidebar-task-step-line"] {
   font-size: 12px !important;
 }
-/* Diff counts line up digit for digit from row to row. */
+/* The changed-line total lines up digit for digit from row to row. */
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-diff-stats"] {
   font-variant-numeric: tabular-nums !important;
 }
@@ -2661,10 +2661,8 @@ html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid^="task-st
   width: 12px !important;
   height: 12px !important;
 }
-/* The PR state keeps its own tone (red, muted or green) and the diff counts their colours. */
-html:not(#sidebar-rows):not(.dark)
-  [data-testid="sidebar-task-meta"]
-  > span:not([data-testid="sidebar-task-pr-state"], [data-testid="sidebar-task-diff-stats"]) {
+/* Every part of the meta line reads as one muted grey: time, PR number, changed-line total. */
+html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span {
   color: #5f5a55 !important;
 }
 /* ===== One typeface: Inter, bundled in /fonts/inter, and one monospace: JetBrains Mono, bundled
