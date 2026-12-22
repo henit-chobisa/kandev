@@ -221,5 +221,8 @@
   "diffLinesTotal_one": "{{value}}줄",
   "diffLinesTotal_other": "{{value}}줄",
   "noPullRequest": "PR 없음",
-  "rowHoverWithDiff": "{{state}} · {{diff}}"
+  "rowHoverWithDiff": "{{state}} · {{diff}}",
+  "manualMarkLabel": "수동: 직접 진행하는 카드",
+  "rowHoverManual": "수동 · {{text}}",
+  "manualShort": "수동"
 }

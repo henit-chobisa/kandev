@@ -5,14 +5,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import { IssueTaskIcon } from "@/components/github/issue-task-icon";
 import { RegisteredChangeRequestTaskIcon } from "@/components/integrations/registered-change-request-task-icon";
-import { TaskAutopilotIcon } from "@/components/task/task-autopilot-icon";
 import type { TaskPriority } from "@/lib/types/http";
 import { TaskContributionIcons } from "./task-contribution-icons";
 import { TaskPriorityIndicator } from "./task-priority-indicator";
 import { TaskUnreadDot } from "./task-unread-dot";
 
 export function TaskItemLeadingBadges({
-  autopilot,
   priority,
   isPinned,
   taskId,
@@ -22,7 +20,6 @@ export function TaskItemLeadingBadges({
   agentErrorMessage,
   hasUnreadMessages,
 }: {
-  autopilot?: boolean;
   priority?: TaskPriority;
   isPinned?: boolean;
   taskId?: string;
@@ -35,7 +32,6 @@ export function TaskItemLeadingBadges({
   return (
     <>
       <TaskPriorityIndicator priority={priority} testId="sidebar-task-priority-indicator" />
-      {autopilot && <TaskAutopilotIcon />}
       {isPinned && (
         <IconPinFilled
           data-testid="task-pinned-icon"

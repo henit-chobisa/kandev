@@ -116,13 +116,6 @@ function expectPreparingSpinner(): void {
 }
 
 describe("TaskItem status icon states", () => {
-  it("shows the autopilot icon with an accessible description", () => {
-    renderTaskItem({ autopilot: true });
-
-    expect(screen.getByTestId("task-autopilot-icon")).not.toBeNull();
-    expect(screen.getByLabelText(/autopilot task/i)).not.toBeNull();
-  });
-
   it("shows a dashed progress check when the session is idle after a non-final turn", () => {
     renderTaskItem({ sessionState: "WAITING_FOR_INPUT" });
 
@@ -311,11 +304,25 @@ describe("TaskItem interrupted icon", () => {
   });
 });
 
+const MANUAL_LABEL = "Manual: you drive this card";
+
 describe("TaskItem autopilot identity", () => {
-  it("does not show the autopilot icon when the marker is false", () => {
-    renderTaskItem({ autopilot: false });
+  it("shows no mark on an autopilot row", () => {
+    renderTaskItem({ autopilot: true, updatedAt: "2026-12-20T10:00:00Z" });
 
     expect(screen.queryByTestId("task-autopilot-icon")).toBeNull();
+    expect(screen.queryByTestId("sidebar-task-manual-mark")).toBeNull();
+  });
+
+  it("shows the person mark after the time on a manual row", () => {
+    renderTaskItem({ autopilot: false, updatedAt: "2026-12-20T10:00:00Z" });
+
+    const mark = screen.getByLabelText(MANUAL_LABEL);
+    expect(mark.getAttribute("data-testid")).toBe("sidebar-task-manual-mark");
+    expect(screen.getByTestId("sidebar-task-time").parentElement?.contains(mark)).toBe(true);
+    expect(screen.getByTestId("sidebar-task-meta").getAttribute("data-hover-text")).toBe(
+      "Manual · No PR",
+    );
   });
 });
 

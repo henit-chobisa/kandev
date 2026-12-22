@@ -55,3 +55,20 @@ describe("TaskItemStatsRow launch queue indicator", () => {
     expect(parentKeyDown).not.toHaveBeenCalled();
   });
 });
+
+describe("TaskItemStatsRow manual mark", () => {
+  it("puts Manual in front of the state hover text", () => {
+    render(<TaskItemStatsRow updatedAt="2026-12-20T10:00:00Z" hoverState="Checks failed" manual />);
+
+    expect(screen.getByTestId("sidebar-task-meta").getAttribute("data-hover-text")).toBe(
+      "sidebar:rowHoverManual",
+    );
+    expect(screen.getByLabelText("sidebar:manualMarkLabel")).not.toBeNull();
+  });
+
+  it("shows no mark when the card is not manual", () => {
+    render(<TaskItemStatsRow updatedAt="2026-12-20T10:00:00Z" hoverState="Checks failed" />);
+
+    expect(screen.queryByTestId("sidebar-task-manual-mark")).toBeNull();
+  });
+});

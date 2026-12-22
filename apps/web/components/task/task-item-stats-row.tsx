@@ -1,6 +1,6 @@
 "use client";
 
-import { IconClockHour4 } from "@tabler/icons-react";
+import { IconClockHour4, IconUser } from "@tabler/icons-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,6 +46,29 @@ function RepositoryLabel({ label }: { label?: string }) {
       className="min-w-0 truncate text-muted-foreground/50"
     >
       {label}
+    </span>
+  );
+}
+
+/**
+ * The mark of a card the person drives (autopilot off): a small grey person after
+ * the time. Autopilot is the normal case and carries no mark.
+ */
+function ManualMark({ withSeparator }: { withSeparator: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex shrink-0 items-center gap-[3px] text-muted-foreground/50">
+      {withSeparator && (
+        <span aria-hidden="true" className="sidebar-meta-sep">
+          ·
+        </span>
+      )}
+      <IconUser
+        data-testid="sidebar-task-manual-mark"
+        role="img"
+        aria-label={t("sidebar:manualMarkLabel")}
+        className="h-[13px] w-[13px]"
+      />
     </span>
   );
 }
@@ -185,6 +208,7 @@ function PollModeIndicator({
 }
 
 function hasStatsToRender({
+  manual,
   hasRelativeTime,
   hasRepository,
   hasPullRequestNumber,
@@ -193,6 +217,7 @@ function hasStatsToRender({
   launchQueue,
   diffStats,
 }: {
+  manual: boolean;
   hasRelativeTime: boolean;
   hasRepository: boolean;
   hasPullRequestNumber: boolean;
@@ -202,6 +227,7 @@ function hasStatsToRender({
   diffStats?: DiffStats;
 }): boolean {
   return Boolean(
+    manual ||
     hasRelativeTime ||
     hasRepository ||
     hasPullRequestNumber ||
@@ -213,10 +239,18 @@ function hasStatsToRender({
 }
 
 /** The state in words, then the exact diff: "Checks failed · +3,937 −122". */
-function rowHoverText(t: TFunction, state?: string, diffStats?: DiffStats): string | undefined {
-  if (!state) return undefined;
-  if (!hasDiffStats(diffStats)) return state;
-  return t("sidebar:rowHoverWithDiff", { state, diff: formatDiffExact(diffStats) });
+function rowHoverText(
+  t: TFunction,
+  state?: string,
+  diffStats?: DiffStats,
+  manual = false,
+): string | undefined {
+  let text = state;
+  if (state && hasDiffStats(diffStats)) {
+    text = t("sidebar:rowHoverWithDiff", { state, diff: formatDiffExact(diffStats) });
+  }
+  if (!manual) return text;
+  return text ? t("sidebar:rowHoverManual", { text }) : t("sidebar:manualShort");
 }
 
 /**
@@ -238,6 +272,7 @@ export function TaskItemStatsRow({
   diffStats,
   changeRequest,
   hoverState,
+  manual = false,
 }: {
   updatedAt?: string;
   /** Repository the task belongs to; already resolved to a slug or name. */
@@ -256,6 +291,8 @@ export function TaskItemStatsRow({
   changeRequest?: ReactNode;
   /** The PR state in words, shown with the exact diff on hover; the row itself shows no state words. */
   hoverState?: string;
+  /** The person drives this card (autopilot is off): show the person mark. */
+  manual?: boolean;
 }) {
   const { t } = useTranslation();
   const pollMode = useAppStore((s) =>
@@ -269,6 +306,7 @@ export function TaskItemStatsRow({
   const hasPullRequestNumber = showPullRequestNumber && !!prInfo;
   if (
     !hasStatsToRender({
+      manual,
       hasRelativeTime,
       hasRepository,
       hasPullRequestNumber: hasPullRequestNumber || Boolean(changeRequest),
@@ -290,7 +328,7 @@ export function TaskItemStatsRow({
     hasPullRequestNumber,
   });
 
-  const hoverText = rowHoverText(t, hoverState, diffStats);
+  const hoverText = rowHoverText(t, hoverState, diffStats, manual);
 
   return (
     <Tooltip>
@@ -300,9 +338,15 @@ export function TaskItemStatsRow({
           data-hover-text={hoverText}
           className="flex min-w-0 items-center gap-[6px] text-[12px]"
         >
-          {detailOrder.map((detail) =>
-            detailNodes[detail] ? <Fragment key={detail}>{detailNodes[detail]}</Fragment> : null,
-          )}
+          {manual && !hasRelativeTime && <ManualMark withSeparator={false} />}
+          {detailOrder.map((detail) => (
+            <Fragment key={detail}>
+              {detailNodes[detail]}
+              {manual && hasRelativeTime && detail === "relative_time" && (
+                <ManualMark withSeparator />
+              )}
+            </Fragment>
+          ))}
           {changeRequest}
           <WipQueueIndicator wipQueue={wipQueue} />
           <LaunchQueueIndicator launchQueue={launchQueue} />

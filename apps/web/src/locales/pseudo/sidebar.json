@@ -221,5 +221,8 @@
   "diffLinesTotal_one": "{{value}} ĺĩńē",
   "diffLinesTotal_other": "{{value}} ĺĩńēś",
   "noPullRequest": "Ńō ƤŔ",
-  "rowHoverWithDiff": "{{state}} · {{diff}}"
+  "rowHoverWithDiff": "{{state}} · {{diff}}",
+  "manualMarkLabel": "Ḿàńūàĺ: ŷōū ďŕĩvē ťĥĩś ćàŕď",
+  "rowHoverManual": "Ḿàńūàĺ · {{text}}",
+  "manualShort": "Ḿàńūàĺ"
 }

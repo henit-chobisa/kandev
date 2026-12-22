@@ -221,5 +221,8 @@
   "diffLinesTotal_one": "{{value}} 行",
   "diffLinesTotal_other": "{{value}} 行",
   "noPullRequest": "无 PR",
-  "rowHoverWithDiff": "{{state}} · {{diff}}"
+  "rowHoverWithDiff": "{{state}} · {{diff}}",
+  "manualMarkLabel": "手动：由你推进此卡片",
+  "rowHoverManual": "手动 · {{text}}",
+  "manualShort": "手动"
 }

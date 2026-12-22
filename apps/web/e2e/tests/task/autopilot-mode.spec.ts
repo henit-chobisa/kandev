@@ -142,7 +142,7 @@ test.describe("Task autopilot", () => {
     });
     const childRow = parentSession.sidebarTaskItem("Autopilot Child");
     await expect(childRow).toBeVisible({ timeout: 30_000 });
-    await expect(childRow.getByTestId("task-autopilot-icon")).toBeVisible();
+    await expect(childRow.getByTestId("sidebar-task-manual-mark")).toHaveCount(0);
     await expect(childRow.getByTestId("task-state-waiting-for-input")).toBeVisible({
       timeout: 15_000,
     });

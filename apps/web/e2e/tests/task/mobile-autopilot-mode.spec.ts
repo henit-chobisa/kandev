@@ -136,13 +136,12 @@ test.describe("Mobile task autopilot", () => {
     // first render, which was the source of the intermittent missing-icon
     // failure.
     await expect
-      .poll(
-        async () =>
-          `${await childRow.getByTestId("task-autopilot-icon").count()}:${await childRow.getByTestId("task-state-waiting-for-input").count()}`,
-        { timeout: 30_000, message: "autopilot waiting state should reach the task switcher" },
-      )
-      .toBe("1:1");
-    await expect(childRow.getByTestId("task-autopilot-icon")).toBeVisible();
+      .poll(async () => `${await childRow.getByTestId("task-state-waiting-for-input").count()}`, {
+        timeout: 30_000,
+        message: "autopilot waiting state should reach the task switcher",
+      })
+      .toBe("1");
+    await expect(childRow.getByTestId("sidebar-task-manual-mark")).toHaveCount(0);
     await expect(childRow.getByTestId("task-state-waiting-for-input")).toBeVisible({
       timeout: 15_000,
     });

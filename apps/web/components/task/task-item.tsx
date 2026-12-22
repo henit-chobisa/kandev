@@ -307,7 +307,6 @@ function TaskItemContent({
         <TaskItemTitle title={title} />
         {flag}
         <TaskItemLeadingBadges
-          autopilot={autopilot}
           priority={priority}
           isPinned={isPinned}
           taskId={taskId}
@@ -362,6 +361,7 @@ function TaskItemContent({
             diffStatsInMeta(resolvedTaskRow) ? <MetaChangeRequest taskId={taskId} /> : undefined
           }
           hoverState={prState.label}
+          manual={autopilot === false}
         />
       )}
       <StepLine

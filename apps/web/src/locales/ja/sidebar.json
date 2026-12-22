@@ -221,5 +221,8 @@
   "diffLinesTotal_one": "{{value}} 行",
   "diffLinesTotal_other": "{{value}} 行",
   "noPullRequest": "PR なし",
-  "rowHoverWithDiff": "{{state}} · {{diff}}"
+  "rowHoverWithDiff": "{{state}} · {{diff}}",
+  "manualMarkLabel": "手動: あなたが操作するカード",
+  "rowHoverManual": "手動 · {{text}}",
+  "manualShort": "手動"
 }

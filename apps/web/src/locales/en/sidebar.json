@@ -221,5 +221,8 @@
   "diffLinesTotal_one": "{{value}} line",
   "diffLinesTotal_other": "{{value}} lines",
   "noPullRequest": "No PR",
-  "rowHoverWithDiff": "{{state}} · {{diff}}"
+  "rowHoverWithDiff": "{{state}} · {{diff}}",
+  "manualMarkLabel": "Manual: you drive this card",
+  "rowHoverManual": "Manual · {{text}}",
+  "manualShort": "Manual"
 }
