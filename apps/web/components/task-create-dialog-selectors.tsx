@@ -10,6 +10,7 @@ import {
   memo,
   useCallback,
   useMemo,
+  type ReactNode,
 } from "react";
 import { Textarea } from "@kandev/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
@@ -64,6 +65,7 @@ import type { JiraTicket } from "@/lib/types/jira";
 import type { LinearIssue } from "@/lib/types/linear";
 import { useTaskCreatePromptMention } from "@/hooks/use-task-create-prompt-mention";
 import { cn } from "@/lib/utils";
+import { defaultFilter } from "cmdk";
 import { useTaskTitleSelectionRestore } from "@/hooks/use-task-title-selection-restore";
 import { useTranslation } from "react-i18next";
 import { t } from "@/lib/i18n";
@@ -230,6 +232,52 @@ export type ExecutorProfileSelectorProps = {
   ariaDescribedBy?: string;
 };
 
+type TouchExecutorProfileOptionContext = {
+  value: string;
+  searchValue: string;
+  onValueChange: (value: string) => void;
+  closeDrawer: () => void;
+};
+
+function renderTouchExecutorProfileOption(
+  option: ComboboxOption,
+  { value, searchValue, onValueChange, closeDrawer }: TouchExecutorProfileOptionContext,
+): ReactNode {
+  const keywords = option.keywords ?? [option.label, option.description ?? ""];
+  if (searchValue && defaultFilter(option.value, searchValue, keywords) <= 0) return null;
+  const item = (
+    <CommandItem
+      key={option.value}
+      value={option.value}
+      keywords={keywords}
+      disabled={option.disabled}
+      className="min-w-0 flex-1 min-h-12 py-2"
+      onSelect={() => {
+        if (option.disabled) return;
+        onValueChange(option.value);
+        closeDrawer();
+      }}
+    >
+      <span className="flex min-w-0 flex-1 items-center">
+        {option.renderLabel ? option.renderLabel() : option.label}
+      </span>
+      <IconCheck
+        className={cn(
+          "ml-2 h-4 w-4 shrink-0",
+          option.value === value ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </CommandItem>
+  );
+  if (!option.renderOptionAction) return item;
+  return (
+    <div key={option.value} className="flex w-full min-w-0 items-center gap-1">
+      {item}
+      {option.renderOptionAction()}
+    </div>
+  );
+}
+
 function TouchExecutorProfileSelector({
   options,
   value,
@@ -241,9 +289,24 @@ function TouchExecutorProfileSelector({
 }: ExecutorProfileSelectorProps) {
   const { t } = useTranslation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState("");
   const selected = options.find((option) => option.value === value);
+  const remaining = selected ? options.filter((option) => option.value !== value) : options;
+  const renderOption = (option: ComboboxOption) =>
+    renderTouchExecutorProfileOption(option, {
+      value,
+      searchValue,
+      onValueChange,
+      closeDrawer: () => setDrawerOpen(false),
+    });
   return (
-    <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+    <Drawer
+      open={drawerOpen}
+      onOpenChange={(next) => {
+        setDrawerOpen(next);
+        if (next) setSearchValue("");
+      }}
+    >
       <DrawerTrigger asChild>
         <Button
           variant="ghost"
@@ -284,35 +347,16 @@ function TouchExecutorProfileSelector({
           className="min-h-0 flex-1 border-t"
           data-testid="executor-profile-selector-dropdown"
         >
-          <CommandInput placeholder={t("task:searchProfiles")} className="h-11 min-h-12" />
+          <CommandInput
+            value={searchValue}
+            onValueChange={setSearchValue}
+            placeholder={t("task:searchProfiles")}
+            className="h-11 min-h-12"
+          />
           <CommandList className="min-h-0 flex-1 overflow-y-auto" data-vaul-no-drag>
             <CommandEmpty>{t("task:noProfileFound")}</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  value={option.value}
-                  keywords={[option.label, option.description ?? ""]}
-                  disabled={option.disabled}
-                  className="min-h-12 py-2"
-                  onSelect={() => {
-                    if (option.disabled) return;
-                    onValueChange(option.value);
-                    setDrawerOpen(false);
-                  }}
-                >
-                  <span className="flex min-w-0 flex-1 items-center">
-                    {option.renderLabel ? option.renderLabel() : option.label}
-                  </span>
-                  <IconCheck
-                    className={cn(
-                      "ml-2 h-4 w-4 shrink-0",
-                      option.value === value ? "opacity-100" : "opacity-0",
-                    )}
-                  />
-                </CommandItem>
-              ))}
-            </CommandGroup>
+            {selected ? <CommandGroup>{renderOption(selected)}</CommandGroup> : null}
+            {remaining.length ? <CommandGroup>{remaining.map(renderOption)}</CommandGroup> : null}
           </CommandList>
         </Command>
       </DrawerContent>
@@ -420,6 +464,7 @@ type TaskFormInputsProps = {
   toolbarLeadingActions?: React.ReactNode;
   toolbarAttachmentActions?: React.ReactNode;
   contextLeadingContent?: React.ReactNode;
+  hideEmptyContextRow?: boolean;
   onPendingAttachmentUploadsChange?: (pending: boolean) => void;
   onKeyDown: (e: React.KeyboardEvent) => void;
   descriptionValueRef: React.RefObject<TaskFormInputsHandle | null>;
@@ -578,6 +623,7 @@ type DescriptionInputOptions = {
   onDescriptionValueChange?: (value: string) => void;
   attachments: FileAttachment[];
   clearAttachments: () => void;
+  resetAttachmentClaims?: () => void;
 };
 
 function useDescriptionInput({
@@ -588,6 +634,7 @@ function useDescriptionInput({
   onDescriptionValueChange,
   attachments,
   clearAttachments,
+  resetAttachmentClaims,
 }: DescriptionInputOptions) {
   const [description, setDescription] = useState(initialDescription);
   const descriptionRef = useRef(initialDescription);
@@ -617,9 +664,16 @@ function useDescriptionInput({
         setValue: setDescriptionValue,
         getAttachments: () => attachments,
         clearAttachments,
+        resetAttachmentClaims,
       };
     }
-  }, [attachments, clearAttachments, descriptionValueRef, setDescriptionValue]);
+  }, [
+    attachments,
+    clearAttachments,
+    descriptionValueRef,
+    resetAttachmentClaims,
+    setDescriptionValue,
+  ]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -675,6 +729,7 @@ function useDescriptionInput({
 type FormInputsToolbarProps = {
   onAttach: () => void;
   disabled?: boolean;
+  quickChatComposer?: boolean;
   onEnhancePrompt?: () => void;
   isEnhancingPrompt?: boolean;
   isUtilityConfigured?: boolean;
@@ -692,6 +747,7 @@ type FormInputsToolbarProps = {
 function FormInputsToolbar({
   onAttach,
   disabled,
+  quickChatComposer,
   onEnhancePrompt,
   isEnhancingPrompt,
   isUtilityConfigured,
@@ -706,7 +762,10 @@ function FormInputsToolbar({
   toolbarAttachmentActions,
 }: FormInputsToolbarProps) {
   return (
-    <div className="flex items-center p-1">
+    <div
+      className="flex min-w-0 items-center p-1"
+      data-testid={quickChatComposer ? "quick-chat-composer-toolbar" : undefined}
+    >
       {toolbarLeadingActions}
       <AttachButton onClick={onAttach} disabled={disabled} />
       {toolbarAttachmentActions}
@@ -739,7 +798,11 @@ function FormInputsToolbar({
           onImport={linearImport.onImport}
         />
       )}
-      <div className="ml-auto flex items-center gap-1">
+      <div
+        className={`ml-auto flex min-w-0 items-center gap-1 ${
+          quickChatComposer ? "shrink" : "shrink-0"
+        }`}
+      >
         {pluginActions}
         {toolbarActions}
       </div>
@@ -1006,6 +1069,7 @@ export const TaskFormInputs = memo(function TaskFormInputs({
   attachmentController,
   quickChatComposer,
   contextLeadingContent,
+  hideEmptyContextRow,
   composerSubmitDisabled,
   toolbarActions,
   toolbarLeadingActions,
@@ -1039,12 +1103,14 @@ export const TaskFormInputs = memo(function TaskFormInputs({
   });
   const {
     attachments,
+    validationError,
     isDragging,
     setIsDragging,
     addFiles,
     handleRemoveAttachment,
     handleRetryAttachment,
     clearAttachments,
+    resetAttachmentClaims,
   } = attachmentController ?? internalAttachmentController;
   const { handlePaste, handleDragOver, handleDragLeave, handleDrop } = useAttachmentHandlers(
     disabled,
@@ -1071,6 +1137,7 @@ export const TaskFormInputs = memo(function TaskFormInputs({
       onDescriptionValueChange,
       attachments,
       clearAttachments,
+      resetAttachmentClaims,
     });
   useEffect(() => {
     onAttachmentsChange?.(attachments);
@@ -1159,7 +1226,17 @@ export const TaskFormInputs = memo(function TaskFormInputs({
           leadingContent={contextLeadingContent}
           rowClassName={quickChatComposer ? "gap-2 px-3 py-2" : undefined}
           scrollable={!quickChatComposer}
+          hideEmptyRow={hideEmptyContextRow}
         />
+        {validationError && (
+          <p
+            role="alert"
+            data-testid="task-attachment-error"
+            className="px-3 py-1 text-xs text-destructive"
+          >
+            <strong>{validationError.title}</strong> {validationError.description}
+          </p>
+        )}
         <TaskDescriptionInput
           isLaunchPromptPreview={isLaunchPromptPreview}
           launchPromptPreview={launchPromptPreview}
@@ -1181,6 +1258,7 @@ export const TaskFormInputs = memo(function TaskFormInputs({
         <FormInputsToolbar
           onAttach={handleAttachClick}
           disabled={disabled}
+          quickChatComposer={quickChatComposer}
           onEnhancePrompt={onEnhancePrompt}
           isEnhancingPrompt={isEnhancingPrompt}
           isUtilityConfigured={isUtilityConfigured}

@@ -56,7 +56,10 @@ import { ChunkLoading } from "@/components/chunk-loading";
 import { NEEDS_YOU_INBOX_HREF } from "@/lib/navigation/needs-you-inbox-destination";
 import { generateUUID } from "@/lib/utils";
 import { canUseTasksListBootData, type TasksListMetadataReady } from "@/lib/tasks/tasks-list-query";
-import { isIntegratedControlPath } from "@/lib/navigation/integrated-control";
+import {
+  isIntegratedControlPath,
+  isWorkspaceOverviewPath,
+} from "@/lib/navigation/integrated-control";
 import { resolveTopLevelRoute } from "./spa-top-level-routes";
 // Every route renders from its own chunk, so the entry carries only the shell
 // and a route loads the editors and renderers it uses when it is shown.
@@ -217,7 +220,8 @@ export function resolveSpaRoute(
 ): SpaRoute {
   const normalized = normalizePath(pathname);
   return (
-    (options.integratedControlEnabled && isIntegratedControlPath(normalized)
+    (isWorkspaceOverviewPath(normalized) ||
+    (options.integratedControlEnabled && isIntegratedControlPath(normalized))
       ? { kind: "integratedControl" as const }
       : null) ??
     resolveTaskDetailRoute(normalized, searchParams) ??

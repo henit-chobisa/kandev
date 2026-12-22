@@ -158,6 +158,10 @@ func (a *Adapter) sendPrompt(
 		turn.configurationCommand = tracker
 		turn.evidenceMu.Unlock()
 	}
+	contextTurnToken := a.beginContextWindowTurn(sessionID, promptGeneration)
+	if contextTurnToken != 0 {
+		defer a.endContextWindowTurn(contextTurnToken)
+	}
 	a.beginPromptTurn(sessionID)
 	// Every prompt-ending path must close the honest inspection window for a
 	// launch whose provider ends delivery with this prompt. Success settles
@@ -446,21 +450,55 @@ func (a *Adapter) sendPrompt(
 	// result.usage and no recognized _meta shape leaves usage nil here.
 	// usageBySession tracks cumulative context-window occupancy
 	// (usage_update frames) as a fallback signal for that case; see
-	// fallbackUsageForNilTypedUsage's doc comment. usage_update cost is
-	// cumulative session cost; consumeUsageDelta converts it to the
-	// current turn's nonnegative delta.
-	delta, costSubcents, costPresent := a.consumeUsageDeltaWithPresence(sessionID)
+	// fallbackUsageForNilTypedUsage's doc comment. The original cumulative
+	// USD reading is carried separately so the durable counter, not the
+	// process-local baseline, owns cumulative spend.
+	sample := a.consumeUsageSample(sessionID)
 	if usage == nil {
-		usage = fallbackUsageForNilTypedUsage(delta, costSubcents, costPresent)
-	} else if costPresent {
-		// claude-acp: usage_update.cost.amount carries authoritative cumulative
-		// USD cost — attach the derived turn delta so Layer A wins
-		// downstream and the office cost subscriber stores the row
-		// verbatim instead of falling back to models.dev. claude-acp's
-		// model id is a logical alias (sonnet / haiku) that won't match
-		// any pricing entry, so this is the only accurate cost path.
-		usage.ProviderReportedCostSubcents = costSubcents
+		usage = fallbackUsageForNilTypedUsage(sample.deltaUsed, sample.deltaCostSubcents, sample.costPresent)
+	} else if sample.costPresent {
+		usage.ProviderReportedCostSubcents = sample.deltaCostSubcents
 		usage.ProviderReportedCostPresent = true
+	}
+	if a.agentID == openCodeAgentID && !sample.cumulativePresent && (usage == nil || !usage.ProviderReportedCostPresent) {
+		if counterKey, epoch, verified := a.usageCounterIdentity(sessionID, acpUSDCurrency); verified {
+			if usage == nil {
+				usage = &streams.PromptUsage{}
+			}
+			usage.CounterGapReason = "missing_counter_endpoint"
+			usage.CounterKey, usage.CounterMode = counterKey, "cumulative"
+			usage.CostCurrency, usage.CounterEpoch = acpUSDCurrency, epoch
+		}
+	}
+	if usage != nil && sample.cumulativePresent {
+		currency := sample.costCurrency
+		if currency == "" {
+			currency = acpUSDCurrency
+		}
+		if counterKey, epoch, verified := a.usageCounterIdentity(sessionID, currency); verified {
+			usage.ProviderReportedCostCumulativeSubcents = sample.cumulativeSubcents
+			usage.ProviderReportedCostCumulativePresent = true
+			usage.CostCurrency = currency
+			usage.CounterKey = counterKey
+			usage.CounterMode = "cumulative"
+			usage.CounterEpoch = epoch
+			usage.CounterStartMode = sample.startMode
+			usage.CounterBaselinePresent = sample.baselinePresent
+			usage.CounterBaselineSubcents = sample.baselineSubcents
+		} else {
+			usage.ProviderReportedCostSubcents = 0
+			usage.ProviderReportedCostPresent = false
+			usage.ProviderReportedCostCumulativeSubcents = 0
+			usage.ProviderReportedCostCumulativePresent = false
+			usage.CostCurrency = ""
+			usage.CounterKey = ""
+			usage.CounterMode = ""
+			usage.CounterEpoch = ""
+			usage.CounterGapReason = "missing_counter_identity"
+		}
+		usage.UsageTransport = "acp"
+		usage.UsageLifecycle = a.usageLifecycleEvidence()
+		usage.CorrelationID = acpOpaqueCorrelationID(sessionID)
 	}
 	var configurationResult *streams.ConfigurationCommandResult
 	if stopReason == string(acp.StopReasonEndTurn) {
@@ -472,10 +510,21 @@ func (a *Adapter) sendPrompt(
 		PromptGeneration:           promptGeneration,
 		Data:                       promptTerminalEventData(syntheticReason, map[string]any{"stop_reason": stopReason}),
 		ConfigurationCommandResult: configurationResult,
+		ReplyDisposition:           a.dialect.replyDispositionFor(stopReason, resp.Meta),
 		Usage:                      usage,
 	})
 
 	return nil
+}
+
+func (a *Adapter) usageLifecycleEvidence() string {
+	a.mu.RLock()
+	loading := a.isLoadingSession
+	a.mu.RUnlock()
+	if loading {
+		return "restore"
+	}
+	return "live"
 }
 
 // fallbackUsageForNilTypedUsage synthesizes a usage frame from
@@ -860,9 +909,12 @@ func (a *Adapter) cancelActiveToolCallsPreservingHandoff(
 			preserved[tcID] = payload
 		case payload != nil && payload.Kind() == streams.ToolKindSubagentTask:
 			preserved[tcID] = payload
+		case a.toolCallHasActiveOpenCodeChildLocked(tcID):
+			preserved[tcID] = payload
 		default:
 			backgroundWork := a.endUnconfirmedClaudeBackgroundShellLocked(payload, tcID)
 			toCancel[tcID] = cancelledToolCall{payload: payload, backgroundWork: backgroundWork}
+			a.retireToolCallLocked(sessionID, tcID)
 			a.forgetPromptHandoffToolLocked(tcID)
 		}
 	}
@@ -935,6 +987,31 @@ func (a *Adapter) trackToolCallLineage(toolCallID, parentToolCallID string) {
 	if _, protected := a.handoffProtectedToolCalls[parentToolCallID]; protected {
 		a.handoffProtectedToolCalls[toolCallID] = struct{}{}
 	}
+}
+
+func (a *Adapter) toolCallHasActiveOpenCodeChildLocked(toolCallID string) bool {
+	if a.openCodeChildren == nil {
+		return false
+	}
+	seen := make(map[string]struct{}, 4)
+	current := toolCallID
+	for current != "" {
+		if _, cycle := seen[current]; cycle {
+			return false
+		}
+		seen[current] = struct{}{}
+		parent := a.toolCallParents[current]
+		if parent == "" {
+			return false
+		}
+		for _, child := range a.openCodeChildren.children {
+			if child.cardID == parent && child.active && !child.terminal {
+				return true
+			}
+		}
+		current = parent
+	}
+	return false
 }
 
 func (a *Adapter) isPromptHandoffToolProtectedLocked(toolCallID string) bool {

@@ -110,6 +110,14 @@ export type KanbanState = {
     /** Card identifier (e.g. "KAN-42"); shown in place of the title where the UI calls for it. */
     identifier?: string;
     description?: string;
+    /**
+     * Record completeness: "full" only from a confirmed canonical read,
+     * "summary" from a bounded list projection, and "partial" from an
+     * event-only WebSocket stub.
+     */
+    projection?: "full" | "summary" | "partial";
+    /** True when a summary description was truncated at the 512-rune cap. */
+    descriptionTruncated?: boolean;
     flagNote?: string;
     autopilot?: boolean;
     priority?: TaskPriority;
@@ -155,6 +163,8 @@ export type KanbanState = {
     foregroundActivity?: ForegroundActivity | null;
     /** True when the task's session was mid-turn when the backend died. */
     interrupted?: boolean;
+    /** Opaque identity for the currently visible restart warning. */
+    interruptionStamp?: string;
     /** Monotonic client generation for explicit interruption-marker updates. */
     interruptedGeneration?: number;
     /** True when a workflow step's auto_start_agent on_enter action failed to

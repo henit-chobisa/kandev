@@ -1,16 +1,15 @@
 import { expect, it } from "vitest";
 import { changesBeforeLayoutKey } from "./changes-panel-body";
 import type { ChangesPanelBodyProps } from "./changes-panel-data";
+import { panelProps } from "./changes-panel-body-test-helpers";
 
 function key(hasAnything: boolean, membershipReady: boolean) {
+  const base = panelProps();
   const props = {
-    hasPRFiles: false,
-    prFiles: [],
-    hasUnstaged: true,
-    hasStaged: false,
+    ...base,
     hasAnything,
-    gitStatus: { membershipReady },
-  } as unknown as ChangesPanelBodyProps;
+    gitStatus: { ...base.gitStatus, membershipReady, showEmpty: membershipReady },
+  } as ChangesPanelBodyProps;
   return changesBeforeLayoutKey(props, false);
 }
 

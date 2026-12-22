@@ -452,6 +452,9 @@ func handlePrompt(e *emitter, prompt, model string) {
 
 	// Extract the user-facing content for command routing.
 	cmd := stripKandevSystem(prompt)
+	if command, ok := plainScenarioPrompt(cmd); ok {
+		cmd = command
+	}
 	if script := ciAutomationScript(prompt, cmd); script != "" {
 		cmd = script
 	}
@@ -538,6 +541,10 @@ func handlePrompt(e *emitter, prompt, model string) {
 		emitOpenCodeBackgroundFixture(e, cmd)
 	case strings.EqualFold(cmd, "/claude-background-terminal") || strings.HasPrefix(strings.ToLower(cmd), "/claude-background-terminal "):
 		emitClaudeBackgroundTerminalFixture(e, cmd)
+	case strings.EqualFold(cmd, "/claude-notification-recovery") ||
+		strings.HasPrefix(strings.ToLower(cmd), "/claude-notification-recovery ") ||
+		strings.EqualFold(cmd, "/claude-notification-recovery-no-boundary"):
+		emitClaudeNotificationRecoveryFixture(e, cmd)
 	case strings.EqualFold(cmd, "/claude-monitor-lifecycle"):
 		emitClaudeMonitorLifecycleFixture(e)
 	case strings.EqualFold(cmd, "/claude-monitor-stop-first"):

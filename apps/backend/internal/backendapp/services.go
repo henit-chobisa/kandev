@@ -84,6 +84,9 @@ func provideServices(ctx context.Context, cfg *config.Config, log *logger.Logger
 	if repos == nil || repos.RequiredStores == nil {
 		return nil, nil, errors.New("required-store tracker is unavailable")
 	}
+	if err := migrateDynamicProfileTierActivations(ctx, cfg, repos, log); err != nil {
+		return nil, nil, fmt.Errorf("migrate dynamic profile tier activations: %w", err)
+	}
 	storeTracker := repos.RequiredStores
 	if cfg.Features.Canvases {
 		if err := canvasskill.EnsureMaterialized(cfg.ResolvedHomeDir()); err != nil {
@@ -100,7 +103,6 @@ func provideServices(ctx context.Context, cfg *config.Config, log *logger.Logger
 	userSecretStore := secrets.NewUserVisibleStore(repos.Secrets)
 	agentSettingsController := agentsettingscontroller.NewController(repos.AgentSettings, discoveryRegistry, agentRegistry, repos.Task, log)
 	agentSettingsController.SetDynamicAgentRoutingEnabled(cfg.Features.DynamicAgentRouting)
-	agentSettingsController.SetDynamicProfileTiersEnabled(cfg.Features.DynamicProfileTiers)
 	agentSettingsController.SetSecretStore(userSecretStore)
 	agentSettingsController.SetManagedRuntimeSelectionStore(managedRuntimeSelections)
 	agentSettingsController.SetRuntimeAutoUpdateStore(managedruntime.NewAutoUpdateStore(repos.SystemSettings))
@@ -149,6 +151,10 @@ func provideServices(ctx context.Context, cfg *config.Config, log *logger.Logger
 		pluginsSvc.SetHostCallContextPolicy(boundary.enabled, boundary.validatePluginCall)
 		taskSvc.SetSidebarGroupingResolver(pluginsSvc)
 	}
+	taskSvc.SetRepositorySelectionResolver(repositorySelectionResolver{
+		github: providers.github, gitlab: providers.gitlab,
+		plugins: pluginsSvc,
+	})
 
 	services := assembleServices(managedRuntimeSelections, core, providers, integrations, credentialRefresh)
 	if services.Plugins != nil {
@@ -341,6 +347,7 @@ func initCoreTaskServices(
 }
 
 func wireSidebarWorkspaceAccess(userSvc *userservice.Service, taskSvc *taskservice.Service) {
+	taskSvc.SetWorkspaceRepositoryRecentUseDeleter(userSvc)
 	userSvc.SetSidebarWorkspaceAccess(func(ctx context.Context) ([]string, error) {
 		workspaces, err := taskSvc.ListWorkspaces(ctx)
 		if err != nil {
@@ -403,7 +410,6 @@ func initDynamicRuntimeResolver(
 		dynamicruntime.WithStateLoader(repos.Task),
 		dynamicruntime.WithCircuitRegistry(dynamicCircuits),
 		dynamicruntime.WithEngineLogger(log.Zap()),
-		dynamicruntime.WithOrderedTiers(cfg.Features.DynamicProfileTiers),
 	)
 	dynamicBindingResolver, err := dynamicruntime.NewPersistentCredentialBindingResolver(ctx, repos.Task)
 	if err != nil {
@@ -449,6 +455,8 @@ func initOrgAndUnitServices(
 	if recordErr := recordRequiredStore(ctx, storeTracker, "organization-units", unitErr); recordErr != nil {
 		return nil, nil, fmt.Errorf("initialize organization units: %w", recordErr)
 	}
+	unitSvc.SetAuthEnabled(cfg.Features.Auth)
+	unitSvc.SetTenancyEnabled(cfg.Features.MultiTenancy)
 	taskSvc.SetUnitPlacer(unitSvc)
 	taskSvc.SetUnitReach(unitSvc)
 	// Deleting an organization must take its unit tree with it.
@@ -733,6 +741,8 @@ func initPluginsWiring(
 		pluginsSvc.SetWorkspaceAdminWriter(pluginsWorkspaceAdminAdapter{tasks: taskSvc, workflows: workflowSvc, agents: agentSettingsController})
 		if cfg.Features.UsageHistory {
 			pluginsSvc.SetUsageSource(analyticsSvc)
+		} else {
+			pluginsSvc.SetLiveUsageSource(analyticsSvc)
 		}
 		// Wire the managed agent conversation service for the agent_conversation
 		// Host capability. Wired here (not at boot time in main.go) because the
@@ -750,7 +760,6 @@ func initPluginsWiring(
 		if githubSvc != nil {
 			pluginsSvc.SetTaskPRSource(githubSvc)
 		}
-		taskSvc.SetRepositorySelectionResolver(pluginRepositorySelectionResolver{inspector: pluginsSvc})
 		taskSvc.SetPluginInsecureHTTPPolicy(pluginsSvc.AllowsInsecureHTTPForProvider)
 	}
 	return pluginsSvc, pluginsCleanup, agentConversationsSvc, nil
@@ -1738,6 +1747,9 @@ func initWorkflowSyncServiceRequired(
 		return nil, nil, fmt.Errorf("workflow-sync store: %w", err)
 	}
 	svc.SetWorkspaceAuthorizer(taskSvc.AuthorizeWorkspaceAccess)
+	if workflowSvc != nil {
+		svc.SetBlockerResolver(workflowSvc)
+	}
 	return svc, cleanup, nil
 }
 

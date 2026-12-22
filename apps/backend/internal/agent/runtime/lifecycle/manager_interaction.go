@@ -590,10 +590,11 @@ func (m *Manager) SetSessionModeWithResult(
 	if client == nil {
 		return unknown, fmt.Errorf("execution %q has no agentctl client", execution.ID)
 	}
-	if !execution.isSessionInitialized() || execution.ACPSessionID == "" {
+	acpSessionID := execution.ACPSessionID()
+	if !execution.isSessionInitialized() || acpSessionID == "" {
 		return unknown, fmt.Errorf("execution %q ACP session is not ready", execution.ID)
 	}
-	result, err := client.SetMode(ctx, execution.ACPSessionID, modeID)
+	result, err := client.SetMode(ctx, acpSessionID, modeID)
 	if err != nil {
 		return unknown, err
 	}
@@ -629,15 +630,19 @@ func (m *Manager) ForkSessionBySessionID(ctx context.Context, sessionID, provide
 	if !exists {
 		return "", fmt.Errorf("no agent running for session %q", sessionID)
 	}
-	if !execution.isSessionInitialized() || execution.ACPSessionID == "" {
+	if !execution.isSessionInitialized() {
 		return "", fmt.Errorf("execution %q session is not ready", execution.ID)
 	}
 	client, release := execution.AcquireAgentCtlClient()
 	defer release()
+	acpSessionID := execution.ACPSessionID()
+	if acpSessionID == "" {
+		return "", fmt.Errorf("execution %q session is not ready", execution.ID)
+	}
 	if client == nil {
 		return "", fmt.Errorf("execution %q has no agentctl client", execution.ID)
 	}
-	return client.ForkSession(ctx, execution.ACPSessionID, providerTurnID)
+	return client.ForkSession(ctx, acpSessionID, providerTurnID)
 }
 
 // SetSessionModel changes the session model for a running agent. ACP agents
@@ -758,7 +763,7 @@ func (m *Manager) applySessionConfigOption(
 	if client == nil {
 		return unknown, fmt.Errorf("execution %q has no agentctl client", execution.ID)
 	}
-	if !execution.isSessionInitialized() || execution.ACPSessionID == "" {
+	if !execution.isSessionInitialized() || execution.ACPSessionID() == "" {
 		return unknown, fmt.Errorf("execution %q ACP session is not ready", execution.ID)
 	}
 	if includeResult {
@@ -1322,7 +1327,7 @@ func (m *Manager) ResetAgentContext(ctx context.Context, executionID string) err
 	// execution lifecycle lock indefinitely.
 	mcpStartupGeneration := execution.startupAttemptSnapshot()
 	resetCtx, cancelReset := context.WithTimeout(ctx, resetAgentContextRequestTimeout)
-	resetResult, err := client.ResetSessionWithResult(resetCtx, execution.WorkspacePath, mcpServers)
+	resetResult, err := client.ResetSessionWithResultAndAdditionalDirectories(resetCtx, execution.WorkspacePath, mcpServers, execution.ProjectWritableRoots)
 	newSessionID := resetResult.SessionID
 	resetErr := resetCtx.Err()
 	cancelReset()
@@ -1363,7 +1368,7 @@ func (m *Manager) ResetAgentContext(ctx context.Context, executionID string) err
 
 	// Success — update execution state without restarting process
 	if err := m.executionStore.WithLock(executionID, func(exec *AgentExecution) {
-		exec.ACPSessionID = newSessionID
+		exec.setACPSessionID(newSessionID)
 		exec.needsResumeContext = false
 		exec.resumeContextInjected = false
 
@@ -1527,7 +1532,7 @@ func (m *Manager) StopAgentWithReason(ctx context.Context, executionID string, r
 		if handled, err := m.stopPersistedStandaloneExecution(ctx, executionID, reason, force, stopWatch); handled {
 			return err
 		}
-		return fmt.Errorf("execution %q not found: %w", executionID, ErrExecutionNotFound)
+		return m.missingExecutionStopError(ctx, executionID)
 	}
 	execution.cancelStartupRecovery()
 	stopCtx := ctx
@@ -1710,6 +1715,7 @@ func (m *Manager) StopAgentWithReason(ctx context.Context, executionID string, r
 		now := time.Now()
 		exec.FinishedAt = &now
 	})
+	m.releaseExecutionScheduledTurn(execution, fmt.Errorf("execution %q stopped: %w", executionID, ErrExecutionNotFound))
 	preservePassthroughConversation := reason == StopReasonBackendShutdown && execution.IsPassthrough
 
 	// Persist terminal runtime state before publishing the stop event so
@@ -1739,9 +1745,18 @@ func (m *Manager) StopAgentWithReason(ctx context.Context, executionID string, r
 		zap.String("execution_id", executionID),
 		zap.String("task_id", execution.TaskID))
 
-	// Publish stopped event
+	// Publish stopped event. A shutdown-interrupted bootstrap cleanup is the
+	// retired launch of a session a replacement service will resume. The
+	// replacement shares this bus but has no execution to reconcile the event
+	// against, so the notification would terminalize the successor. Suppress
+	// only that exact combination at the source; every ordinary stop keeps its
+	// event.
 	stopWatch.advance(stopWaitPublish)
-	m.eventPublisher.PublishAgentEvent(ctx, events.AgentStopped, execution)
+	if reason != StopReasonAgentBootstrapFailed ||
+		!isInterruptedStartupCleanup(ctx) ||
+		!m.managerStopped() {
+		m.eventPublisher.PublishAgentEvent(ctx, events.AgentStopped, execution)
+	}
 
 	return nil
 }
@@ -2009,7 +2024,7 @@ func (m *Manager) restartAgentProcess(
 		(preparation.runtimeConfig.Model != "" || len(preparation.runtimeConfig.ConfigOptions) > 0) {
 		waitForFreshSessionModelState(ctx, m.logger, execution)
 	}
-	if err := m.restoreSessionRuntimeConfig(ctx, execution, execution.ACPSessionID, preparation.runtimeConfig); err != nil {
+	if err := m.restoreSessionRuntimeConfig(ctx, execution, execution.ACPSessionID(), preparation.runtimeConfig); err != nil {
 		m.updateExecutionError(executionID, "failed to restore session runtime configuration after restart: "+err.Error())
 		return fmt.Errorf("failed to restore session runtime configuration after restart: %w", err)
 	}
@@ -2023,7 +2038,7 @@ func (m *Manager) restartAgentProcess(
 	m.logger.Info("agent process restarted with fresh context",
 		zap.String("execution_id", executionID),
 		zap.String("session_id", execution.SessionID),
-		zap.String("new_acp_session_id", execution.ACPSessionID))
+		zap.String("new_acp_session_id", execution.ACPSessionID()))
 
 	m.eventPublisher.PublishAgentEvent(ctx, events.AgentContextReset, execution)
 	return nil
@@ -2127,7 +2142,7 @@ func (m *Manager) resetAgentRestartState(executionID string, preparation agentRe
 		execution.beginContextResetRecovery()
 	}
 	_ = m.executionStore.WithLock(executionID, func(exec *AgentExecution) {
-		exec.ACPSessionID = ""
+		exec.setACPSessionID("")
 		exec.Status = v1.AgentStatusStarting
 		exec.ErrorMessage = ""
 		exec.needsResumeContext = false
@@ -2181,7 +2196,7 @@ func (m *Manager) initializeACPSessionForRestart(
 		releaseClient()
 		return fmt.Errorf("agentctl client is unavailable")
 	}
-	result, err := m.sessionManager.InitializeSession(
+	result, err := m.sessionManager.InitializeSessionWithDirectories(
 		ctx,
 		execution,
 		client,
@@ -2189,13 +2204,14 @@ func (m *Manager) initializeACPSessionForRestart(
 		"", // empty — force session/new
 		execution.WorkspacePath,
 		mcpServers,
+		execution.ProjectWritableRoots,
 	)
 	releaseClient()
 	if err != nil {
 		return fmt.Errorf("ACP session initialization failed: %w", err)
 	}
 
-	execution.ACPSessionID = result.SessionID
+	execution.setACPSessionID(result.SessionID)
 	if captured {
 		execution.withStartupAttempt(mcpStartupGeneration, func(string) {
 			m.recordAcceptedMCPSetupOperation(ctx, execution, setup, revision, result.AttachmentAttemptID)
@@ -2318,7 +2334,7 @@ func (m *Manager) MaterializeAnswerAttachments(
 func (m *Manager) activeAnswerAttachmentExecution(sessionID string) (*AgentExecution, error) {
 	execution, ok := m.GetExecutionBySessionID(sessionID)
 	if !ok || execution == nil || execution.ID == "" ||
-		execution.SessionID != sessionID || execution.ACPSessionID == "" {
+		execution.SessionID != sessionID || execution.ACPSessionID() == "" {
 		return nil, ErrNoActiveAnswerExecution
 	}
 	return execution, nil
@@ -2569,7 +2585,7 @@ func (m *Manager) IsAgentReadyForPrompt(ctx context.Context, sessionID string) b
 	if execution.Status != v1.AgentStatusReady || client == nil {
 		return false
 	}
-	if !execution.isSessionInitialized() || execution.ACPSessionID == "" {
+	if !execution.isSessionInitialized() || execution.ACPSessionID() == "" {
 		return false
 	}
 
@@ -2600,7 +2616,7 @@ func (m *Manager) recoverAgentPromptStream(ctx context.Context, execution *Agent
 	// InitializeAndPrompt owns the first updates stream. Starting a recovery
 	// stream before ACP initialization finishes creates competing consumers and
 	// can split one prompt's events across them.
-	if !execution.isSessionInitialized() || execution.ACPSessionID == "" {
+	if !execution.isSessionInitialized() || execution.ACPSessionID() == "" {
 		releaseClient()
 		return nil
 	}
@@ -2648,7 +2664,7 @@ func (m *Manager) reconnectAgentPromptStream(ctx context.Context, execution *Age
 func (m *Manager) restoreExecutionAfterStreamRecovery(ctx context.Context, execution *AgentExecution) error {
 	if execution.Status == v1.AgentStatusFailed && execution.FailureCode != durableDeliveryUncertainFailureCode &&
 		execution.FailureCode != durableDeliveryReconnectingFailureCode &&
-		execution.isSessionInitialized() && execution.ACPSessionID != "" {
+		execution.isSessionInitialized() && execution.ACPSessionID() != "" {
 		return m.restoreRecoveredFailedExecution(ctx, execution)
 	}
 	return nil
@@ -3061,8 +3077,12 @@ func (m *Manager) markCompletedWithTurnIDAndAttempt(
 	attemptID string,
 	terminalEvents ...*agentctlclient.AgentEvent,
 ) error {
-	execution, exists := m.executionStore.Get(executionID)
-	if !exists {
+	// StopAgent can update the status as a stream disconnects.
+	var execution *AgentExecution
+	var status v1.AgentStatus
+	if err := m.executionStore.WithRLock(executionID, func(exec *AgentExecution) {
+		execution, status = exec, exec.Status
+	}); err != nil {
 		return fmt.Errorf("execution %q not found", executionID)
 	}
 
@@ -3070,10 +3090,10 @@ func (m *Manager) markCompletedWithTurnIDAndAttempt(
 	// MarkCompleted is a terminal transition — once in Completed/Failed/Stopped, skip
 	// re-publishing. Stopped is a terminal state too (shutdown-race abort, StopAgent),
 	// so a second completion must not overwrite it or re-emit an event.
-	if isTerminalStatus(execution.Status) {
+	if isTerminalStatus(status) {
 		m.logger.Warn("ignoring duplicate MarkCompleted for already-terminal execution",
 			zap.String("execution_id", executionID),
-			zap.String("current_status", string(execution.Status)),
+			zap.String("current_status", string(status)),
 			zap.Int("exit_code", exitCode))
 		return nil
 	}
@@ -3095,18 +3115,10 @@ func (m *Manager) markCompletedWithTurnIDAndAttempt(
 	}
 	failureEvidence = ensureCompletionFailureEvidence(execution, exitCode, errorMessage, failureEvidence)
 
-	_ = m.executionStore.WithLock(executionID, func(exec *AgentExecution) {
-		now := time.Now()
-		exec.FinishedAt = &now
-		exec.ExitCode = &exitCode
-		exec.ErrorMessage = errorMessage
-
-		if exitCode == 0 && errorMessage == "" {
-			exec.Status = v1.AgentStatusCompleted
-		} else {
-			exec.Status = v1.AgentStatusFailed
-		}
-	})
+	status, applied := m.applyCompletionStatus(execution, exitCode, errorMessage)
+	if !applied {
+		return nil
+	}
 
 	// End session trace span
 	execution.EndSessionSpan()
@@ -3123,11 +3135,11 @@ func (m *Manager) markCompletedWithTurnIDAndAttempt(
 	m.logger.Info("execution completed",
 		zap.String("execution_id", executionID),
 		zap.Int("exit_code", exitCode),
-		zap.String("status", string(execution.Status)))
+		zap.String("status", string(status)))
 
 	// Publish completion event
 	eventType := events.AgentCompleted
-	if execution.Status == v1.AgentStatusFailed {
+	if status == v1.AgentStatusFailed {
 		eventType = events.AgentFailed
 		m.classifyAndMaybeRemediate(execution, exitCode, errorMessage)
 	}
@@ -3148,6 +3160,30 @@ func (m *Manager) markCompletedWithTurnIDAndAttempt(
 	)
 
 	return nil
+}
+
+// A concurrent stop or replacement owns the terminal outcome once it wins the store lock.
+func (m *Manager) applyCompletionStatus(execution *AgentExecution, exitCode int, errorMessage string) (v1.AgentStatus, bool) {
+	var status v1.AgentStatus
+	applied := false
+	_ = m.executionStore.WithLock(execution.ID, func(exec *AgentExecution) {
+		if exec != execution || isTerminalStatus(exec.Status) {
+			return
+		}
+		now := time.Now()
+		exec.FinishedAt = &now
+		exec.ExitCode = &exitCode
+		exec.ErrorMessage = errorMessage
+
+		if exitCode == 0 && errorMessage == "" {
+			exec.Status = v1.AgentStatusCompleted
+		} else {
+			exec.Status = v1.AgentStatusFailed
+		}
+		status = exec.Status
+		applied = true
+	})
+	return status, applied
 }
 
 type promptErrorCompletionPublication struct {
@@ -3190,8 +3226,10 @@ func (m *Manager) preparePromptErrorCompletion(
 		wasShutdown: wasShutdown,
 	}
 	applied := false
+	var currentStatus v1.AgentStatus
 	err := m.executionStore.WithLock(execution.ID, func(current *AgentExecution) {
-		if current != execution || isTerminalStatus(current.Status) {
+		currentStatus = current.Status
+		if current != execution || isTerminalStatus(currentStatus) {
 			return
 		}
 		now := time.Now()
@@ -3217,7 +3255,7 @@ func (m *Manager) preparePromptErrorCompletion(
 	if !applied {
 		m.logger.Debug("ignoring stale/duplicate prompt error completion",
 			zap.String("execution_id", execution.ID),
-			zap.String("current_status", string(execution.Status)))
+			zap.String("current_status", string(currentStatus)))
 		return nil, nil
 	}
 	return publication, nil
@@ -3260,7 +3298,7 @@ func (m *Manager) finishPromptErrorCompletion(publication *promptErrorCompletion
 			zap.String("error", publication.errorMsg),
 			zap.String("status", publication.payload.Status),
 			zap.String("agent_command", execution.AgentCommand),
-			zap.String("acp_session_id", execution.ACPSessionID))
+			zap.String("acp_session_id", execution.ACPSessionID()))
 	}
 
 	execution.EndSessionSpan()
@@ -3338,9 +3376,11 @@ func (m *Manager) markStoppedDuringShutdownWithTerminalEvent(
 	errorMessage, turnID string,
 	terminal *agentctlclient.AgentEvent,
 ) error {
+	var payload AgentEventPayload
+	execution.promptLifecycleMu.Lock()
 	applied := false
 	err := m.executionStore.WithLock(execution.ID, func(exec *AgentExecution) {
-		if isTerminalStatus(exec.Status) {
+		if exec != execution || isTerminalStatus(exec.Status) {
 			return
 		}
 		now := time.Now()
@@ -3348,12 +3388,14 @@ func (m *Manager) markStoppedDuringShutdownWithTerminalEvent(
 		exec.ExitCode = &exitCode
 		exec.ErrorMessage = errorMessage
 		exec.Status = v1.AgentStatusStopped
+		payload = cloneTerminalAgentEventPayload(newAgentEventPayloadWithTurnID(exec, turnID))
+		copyDeliveryTerminalIdentity(&payload, terminal, exec)
 		applied = true
 	})
+	execution.promptLifecycleMu.Unlock()
 	if err != nil || !applied {
 		m.logger.Debug("ignoring stale/duplicate shutdown completion",
 			zap.String("execution_id", execution.ID),
-			zap.String("current_status", string(execution.Status)),
 			zap.Error(err))
 		return nil
 	}
@@ -3364,15 +3406,12 @@ func (m *Manager) markStoppedDuringShutdownWithTerminalEvent(
 		zap.Int("exit_code", exitCode),
 		zap.String("error", errorMessage))
 
+	m.releaseExecutionScheduledTurn(execution, fmt.Errorf("execution %q stopped during shutdown: %w", execution.ID, ErrExecutionNotFound))
 	execution.EndSessionSpan()
 	m.persistExecutorRunning(context.Background(), execution)
 	m.releaseActivity(executionActivityKey(execution.ID))
 
-	if terminal != nil {
-		m.eventPublisher.publishAgentEventWithTerminalEvent(context.Background(), events.AgentStopped, execution, terminal, nil)
-	} else {
-		m.eventPublisher.publishAgentEventWithTurnID(context.Background(), events.AgentStopped, execution, turnID)
-	}
+	_ = m.eventPublisher.publishAgentEventPayload(context.Background(), events.AgentStopped, payload)
 
 	return nil
 }
@@ -3592,6 +3631,16 @@ func (m *Manager) stopAgentViaBackend(ctx context.Context, executionID string, e
 		Metadata:             execution.MetadataSnapshot(),
 		StopReason:           reason,
 		AgentStopFailed:      agentStopFailed,
+	}
+	if reason == stopReasonWorkspacePromotion {
+		ref, err := m.dockerInventorySecret(ctx, buildRunningFromExecution(execution, nil), MetadataKeyAuthTokenSecret)
+		if err != nil {
+			return err
+		}
+		runtimeInstance.AuthToken, err = ref.reveal(ctx, m.secretStore)
+		if err != nil {
+			return err
+		}
 	}
 	if execution.RuntimeName == executor.NameStandalone {
 		client, release := execution.AcquireAgentCtlClient()

@@ -14,6 +14,7 @@ import type { ChangesPanelTimelineContentProps } from "./changes-panel-timeline-
 import { WorkspaceUnavailable } from "./workspace-unavailable";
 import { ROOT_FOCUS_EVENT } from "./root-context-menu";
 import { ChangesPanelRootFiles } from "./changes-panel-root-files";
+import { useFilteredTimelineProps } from "./changes-panel-file-filter";
 
 function ComparisonTargetNotice({
   comparisonTargets,
@@ -89,19 +90,49 @@ function EmptyChangesPanel({ loading = false }: { loading?: boolean }) {
   );
 }
 
+function NoMatchingFiles({ query }: { query: string }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground"
+      data-testid="changes-filter-no-matches"
+    >
+      {t("task:changesFilterNoMatches", { query })}
+    </div>
+  );
+}
+
 function ChangesPanelTimeline(
   props: ChangesPanelTimelineContentProps &
     Pick<ChangesPanelBodyProps, "gitStatus" | "commitsInitialLoading"> & {
       hasWorkspaceRootFiles: boolean;
     },
 ) {
-  if (!props.hasAnything) {
+  const query = props.fileQuery?.trim() ?? "";
+  const noMatches =
+    Boolean(query) &&
+    !props.hasUnstaged &&
+    !props.hasStaged &&
+    !props.hasPRFiles &&
+    !props.hasCommits &&
+    !props.hasPRCommits &&
+    !props.commitsInitialLoading;
+  if (!props.hasAnything && !noMatches) {
     if (props.hasWorkspaceRootFiles) return null;
     // Only the first commits result controls loading; diff retries keep their prior data.
     if (props.commitsInitialLoading) return <EmptyChangesPanel loading />;
     return props.gitStatus.membershipReady ? <EmptyChangesPanel /> : null;
   }
-  return <ChangesPanelTimelineContent {...props} />;
+  // Keep the disclosure owner mounted while the no-match status is shown so
+  // closing search restores the user's collapsed sections and directories.
+  return (
+    <>
+      <ChangesPanelTimelineContent {...props} />
+      {noMatches ? <NoMatchingFiles query={query} /> : null}
+    </>
+  );
 }
 
 export function changesBeforeLayoutKey(
@@ -122,6 +153,7 @@ export function changesBeforeLayoutKey(
 
 export function ChangesPanelBody(props: ChangesPanelBodyProps) {
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
+  const filteredTimelineProps = useFilteredTimelineProps(props, props.fileQuery ?? "");
   const activeSessionId = useAppStore((state) => state.tasks.activeSessionId);
   const workspaceRootFiles = useWorkspaceRootFiles(activeSessionId);
   const hasWorkspaceRootFiles =
@@ -148,14 +180,18 @@ export function ChangesPanelBody(props: ChangesPanelBodyProps) {
     props.workspaceRestoration && props.workspaceRestoration.status !== "ready";
   const beforeLayoutKey = changesBeforeLayoutKey(props, workspaceBlocked);
   return (
-    <PanelBody scroll={false} className="flex flex-col overflow-hidden">
+    <PanelBody
+      padding={false}
+      scroll={false}
+      className="flex flex-col overflow-hidden md:p-2.5 md:has-[[data-grouped-by-root=true]]:pt-0"
+    >
       <ComparisonTargetNotice
         comparisonTargets={props.comparisonTargets}
         comparisonUnavailable={props.comparisonUnavailable}
       />
       <div
         ref={setScrollElement}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden [--changes-gutter:0.5rem] md:[--changes-gutter:0.625rem] md:-mx-2.5 px-[var(--changes-gutter)] max-md:pb-2"
         data-testid="changes-panel-scroll-owner"
       >
         {workspaceBlocked && !props.hasAnything ? (
@@ -176,6 +212,7 @@ export function ChangesPanelBody(props: ChangesPanelBodyProps) {
             )}
             <ChangesPanelTimeline
               {...props}
+              {...filteredTimelineProps}
               hasWorkspaceRootFiles={hasWorkspaceRootFiles}
               isLoading={workspaceBlocked ? false : props.isLoading}
               scrollElement={scrollElement}

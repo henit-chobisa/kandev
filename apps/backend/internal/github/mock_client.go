@@ -141,6 +141,7 @@ type MockClient struct {
 	checks               map[checkKey][]CheckRun
 	workflowRuns         map[workflowRunKey][]WorkflowRun
 	workflowJobs         map[workflowJobKey][]WorkflowJob
+	hiddenWorkflowRuns   map[int64]struct{}
 	files                map[prKey][]PRFile
 	commits              map[prKey][]PRCommitInfo
 	prCommitsFailures    map[prKey]int
@@ -204,6 +205,7 @@ func NewMockClient() *MockClient {
 		checks:               make(map[checkKey][]CheckRun),
 		workflowRuns:         make(map[workflowRunKey][]WorkflowRun),
 		workflowJobs:         make(map[workflowJobKey][]WorkflowJob),
+		hiddenWorkflowRuns:   make(map[int64]struct{}),
 		files:                make(map[prKey][]PRFile),
 		commits:              make(map[prKey][]PRCommitInfo),
 		prCommitsFailures:    make(map[prKey]int),
@@ -238,13 +240,24 @@ func (m *MockClient) GetPR(_ context.Context, owner, repo string, number int) (*
 	defer m.mu.RUnlock()
 	key := prKey{owner, repo, number}
 	if result, ok := m.reviewWatch.details[key]; ok {
-		return result.pr, result.err
+		return mockPRWithObservedRequests(result.pr), result.err
 	}
 	pr, ok := m.prs[key]
 	if !ok {
 		return nil, fmt.Errorf("mock: PR %s/%s#%d not found", owner, repo, number)
 	}
-	return pr, nil
+	return mockPRWithObservedRequests(pr), nil
+}
+
+func mockPRWithObservedRequests(pr *PR) *PR {
+	if pr == nil {
+		return nil
+	}
+	observed := *pr
+	requested := len(observed.RequestedReviewers)
+	observed.RequestedReviewCount = &requested
+	observed.countComplete = true
+	return &observed
 }
 
 func (m *MockClient) GetIssue(_ context.Context, owner, repo string, number int) (*Issue, error) {
@@ -494,7 +507,7 @@ func (m *MockClient) ListUserRepos(_ context.Context, query string, _ int) ([]Gi
 // case-insensitive full_name substring filter the real clients use. Honours the
 // reposUnavailable toggle by returning ErrNoClient so the 503/banner e2e path
 // still works. Mirrors the single GET /user/repos call the real clients make.
-func (m *MockClient) ListAccessibleRepos(_ context.Context, query string, _ int) ([]GitHubRepo, error) {
+func (m *MockClient) ListAccessibleRepos(_ context.Context, query string, limit int) ([]GitHubRepo, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if m.reposUnavailable {
@@ -511,7 +524,11 @@ func (m *MockClient) ListAccessibleRepos(_ context.Context, query string, _ int)
 			all = append(all, r)
 		}
 	}
-	return filterReposByQuery(all, query), nil
+	filtered := filterReposByQuery(all, query)
+	if limit > 0 && len(filtered) > limit {
+		filtered = filtered[:limit]
+	}
+	return filtered, nil
 }
 
 func (m *MockClient) HasRepositoryAccess(_ context.Context, owner, repo string) (bool, error) {
@@ -632,7 +649,58 @@ func (m *MockClient) ListWorkflowRuns(_ context.Context, owner, repo, headSHA st
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	runs := m.workflowRuns[workflowRunKey{Owner: owner, Repo: repo, HeadSHA: headSHA}]
-	return append([]WorkflowRun(nil), runs...), nil
+	if len(m.hiddenWorkflowRuns) == 0 {
+		return append([]WorkflowRun(nil), runs...), nil
+	}
+	visible := make([]WorkflowRun, 0, len(runs))
+	for _, run := range runs {
+		if _, hidden := m.hiddenWorkflowRuns[run.ID]; hidden {
+			continue
+		}
+		visible = append(visible, run)
+	}
+	return visible, nil
+}
+
+// GetWorkflowRun returns the latest attempt for one run ID across stored
+// heads, including runs hidden from ListWorkflowRuns.
+func (m *MockClient) GetWorkflowRun(_ context.Context, owner, repo string, runID int64) (*WorkflowRun, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var current *WorkflowRun
+	for key, runs := range m.workflowRuns {
+		if !strings.EqualFold(key.Owner, owner) || !strings.EqualFold(key.Repo, repo) {
+			continue
+		}
+		for index := range runs {
+			run := runs[index]
+			if run.ID != runID {
+				continue
+			}
+			if current == nil || run.RunAttempt > current.RunAttempt ||
+				(run.RunAttempt == current.RunAttempt && run.UpdatedAt.After(current.UpdatedAt)) {
+				candidate := run
+				current = &candidate
+			}
+		}
+	}
+	if current == nil {
+		return nil, &GitHubAPIError{
+			StatusCode: 404,
+			Endpoint:   fmt.Sprintf("/repos/%s/%s/actions/runs/%d", owner, repo, runID),
+		}
+	}
+	run := *current
+	run.PullRequests = append([]WorkflowRunPullRequest(nil), current.PullRequests...)
+	return &run, nil
+}
+
+// HideWorkflowRunFromListing hides runID from ListWorkflowRuns while keeping
+// it readable by ID. It reproduces GitHub's head_sha listing omission.
+func (m *MockClient) HideWorkflowRunFromListing(runID int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hiddenWorkflowRuns[runID] = struct{}{}
 }
 
 func (m *MockClient) ListWorkflowRunJobs(_ context.Context, owner, repo string, runID int64, attempt int) ([]WorkflowJob, error) {
@@ -722,6 +790,7 @@ func (m *MockClient) GetPRStatus(ctx context.Context, owner, repo string, number
 	observed.ObservedAt = observedAt
 	requested := len(observed.RequestedReviewers)
 	observed.RequestedReviewCount = &requested
+	observed.countComplete = true
 	status.PR = &observed
 	status.ObservedAt = observedAt
 	return status, nil
@@ -1295,6 +1364,17 @@ func (m *MockClient) ReplaceReviews(owner, repo string, number int, reviews []PR
 	m.reviews[prKey{owner, repo, number}] = cp
 }
 
+// ReplaceRequestedReviewers overwrites the requested reviewers for a PR.
+func (m *MockClient) ReplaceRequestedReviewers(owner, repo string, number int, reviewers []RequestedReviewer) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	pr := m.prs[prKey{owner, repo, number}]
+	if pr == nil {
+		return
+	}
+	pr.RequestedReviewers = append([]RequestedReviewer(nil), reviewers...)
+}
+
 // ReplaceComments overwrites the comments for a PR.
 func (m *MockClient) ReplaceComments(owner, repo string, number int, comments []PRComment) {
 	m.mu.Lock()
@@ -1364,6 +1444,7 @@ func (m *MockClient) Reset() {
 	m.checks = make(map[checkKey][]CheckRun)
 	m.workflowRuns = make(map[workflowRunKey][]WorkflowRun)
 	m.workflowJobs = make(map[workflowJobKey][]WorkflowJob)
+	m.hiddenWorkflowRuns = make(map[int64]struct{})
 	m.files = make(map[prKey][]PRFile)
 	m.commits = make(map[prKey][]PRCommitInfo)
 	m.prCommitsFailures = make(map[prKey]int)

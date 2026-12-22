@@ -20,6 +20,7 @@ import (
 type StreamCallbacks struct {
 	OnAgentEvent       func(execution *AgentExecution, event agentctl.AgentEvent)
 	OnStreamDisconnect func(execution *AgentExecution, err error, promptGeneration uint64)
+	OnSessionNotice    func(context.Context, *AgentExecution, models.SessionNotice)
 	// Generation-aware callbacks are used for startup replacement streams. The
 	// lifecycle manager owns the completion signal and callback lease for this
 	// path; the legacy callbacks remain available to isolated callers and tests.
@@ -68,6 +69,10 @@ type StreamManager struct {
 	deliverySubmissionSettler      func(context.Context, *AgentExecution, DeliveryReconciliationIdentity, *journal.Submission) (bool, error)
 	deliveryMu                     sync.RWMutex
 	delivery                       AgentDeliveryRepository
+	startupNoticeRetryMu           sync.Mutex
+	startupNoticeRetries           map[string]struct{}
+	startupNoticeRetryDelays       []time.Duration
+	startupNoticeRetryInterval     time.Duration
 	ackMu                          sync.Mutex
 	ackWorkers                     map[string]*durableDeliveryAckWorker
 	ackStopped                     bool
@@ -192,6 +197,8 @@ func NewStreamManager(log *logger.Logger, callbacks StreamCallbacks, mcpHandler 
 		stopCh:                         stopCh,
 		waitCh:                         make(chan struct{}),
 		ackWorkers:                     make(map[string]*durableDeliveryAckWorker),
+		startupNoticeRetries:           make(map[string]struct{}),
+		startupNoticeRetryInterval:     30 * time.Second,
 		deliveryReconciliations:        make(map[string]*deliveryReconciliationCycle),
 		stoppedReconciliations:         make(map[string]struct{}),
 		reconciliationContext:          reconciliationContext,
@@ -261,6 +268,41 @@ func (sm *StreamManager) ConnectAllAndWait(ctx context.Context, execution *Agent
 		return errors.New("agent updates stream did not connect")
 	}
 	return nil
+}
+
+func (sm *StreamManager) connectAllAndRefreshMCPCatalog(ctx context.Context, execution *AgentExecution) error {
+	if err := sm.ConnectAllAndWait(ctx, execution); err != nil {
+		return err
+	}
+	sm.refreshMCPCatalogAfterRecovery(execution)
+	return nil
+}
+
+func (sm *StreamManager) refreshMCPCatalogAfterRecovery(execution *AgentExecution) {
+	if execution == nil {
+		return
+	}
+	client, releaseClient := execution.AcquireAgentCtlClient()
+	if client == nil {
+		return
+	}
+	defer releaseClient()
+	ctx, cancel := context.WithTimeout(execution.SessionTraceContext(), 10*time.Second)
+	refreshCtx := &stopChannelContext{Context: ctx, primary: sm.stopCh, secondary: sm.waitCh}
+	// This request owns its stop watcher and drains it before returning.
+	defer func() {
+		cancel()
+		<-refreshCtx.Done()
+	}()
+	if err := client.RefreshMCPCatalog(refreshCtx); err != nil {
+		if errors.Is(err, agentctl.ErrMCPCatalogRefreshUnsupported) {
+			sm.logger.Debug("agentctl does not support MCP catalog refresh",
+				zap.String("instance_id", execution.ID), zap.Error(err))
+			return
+		}
+		sm.logger.Warn("failed to refresh MCP catalog after stream recovery",
+			zap.String("instance_id", execution.ID), zap.Error(err))
+	}
 }
 
 func (sm *StreamManager) connectUpdatesStreamAsync(execution *AgentExecution, ready chan<- struct{}) {
@@ -349,26 +391,34 @@ func (sm *StreamManager) ReconnectAll(execution *AgentExecution) {
 		return
 	}
 
-	// Check if agentctl is responsive
+	// Check if agentctl is responsive before attempting to reconnect.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 
 	client, releaseClient := execution.AcquireAgentCtlClient()
 	if client == nil {
+		cancel()
 		sm.logger.Warn("agentctl unavailable for stream reconnection", zap.String("instance_id", execution.ID))
 		return
 	}
 	err := client.WaitForReady(ctx, 10*time.Second)
 	releaseClient()
+	cancel()
 	if err != nil {
 		sm.logger.Warn("agentctl not ready for stream reconnection",
 			zap.String("instance_id", execution.ID),
 			zap.Error(err))
-		// Don't return - still try to connect to streams
+		// Keep the existing best-effort stream reconnect if agentctl health
+		// could not be confirmed, but do not notify MCP clients before a writer
+		// is available.
+		sm.ConnectAll(execution, nil)
+	} else {
+		connectCtx, cancelConnect := context.WithTimeout(context.Background(), 10*time.Second)
+		if connectErr := sm.connectAllAndRefreshMCPCatalog(connectCtx, execution); connectErr != nil {
+			sm.logger.Warn("failed to reconnect agent streams after recovery",
+				zap.String("instance_id", execution.ID), zap.Error(connectErr))
+		}
+		cancelConnect()
 	}
-
-	// Reconnect to WebSocket streams
-	sm.ConnectAll(execution, nil)
 
 	sm.logger.Debug("agent streams reconnected",
 		zap.String("instance_id", execution.ID),

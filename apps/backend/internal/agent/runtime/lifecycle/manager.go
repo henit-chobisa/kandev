@@ -306,7 +306,8 @@ type Manager struct {
 	secretStore secrets.SecretStore
 	// secretRuntimeResolver resolves workspace secret values with role and use
 	// policy enforcement. Nil preserves the store-level reveal behavior.
-	secretRuntimeResolver secrets.RuntimeResolver
+	secretRuntimeResolver        secrets.RuntimeResolver
+	workspaceProfileSlotResolver func(context.Context, string, string) (string, error)
 
 	// runningWriter persists the executors_running row in lockstep with executionStore.
 	// See SetExecutorRunningWriter and persistence.go. The lifecycle manager is the
@@ -318,12 +319,15 @@ type Manager struct {
 	// environment so user shell terminals can be given the same profile env
 	// vars the agent subprocess gets. See executor_profile_env.go. Nil → the
 	// terminal inherits only the backend process environment.
-	executorProfileReader         ExecutorProfileReader
-	sessionSettingsSnapshotWriter SessionSettingsSnapshotWriter
-	pluginExecutorProfileLoader   PluginExecutorProfileLoader
-	pluginRuntimeAPIURL           string
-	pluginExecutorCallbackMu      sync.Mutex
-	pluginExecutorCallbacks       map[string]*ExecutorCreateRequest
+	executorProfileReader            ExecutorProfileReader
+	launchEnvironmentStore           LaunchEnvironmentRecordStore
+	executionPrincipalVerifier       func(context.Context, string, string, string) error
+	legacyExecutionPrincipalVerifier func(context.Context, string, string) error
+	sessionSettingsSnapshotWriter    SessionSettingsSnapshotWriter
+	pluginExecutorProfileLoader      PluginExecutorProfileLoader
+	pluginRuntimeAPIURL              string
+	pluginExecutorCallbackMu         sync.Mutex
+	pluginExecutorCallbacks          map[string]*ExecutorCreateRequest
 
 	// agentProfileReader resolves the full agent_profiles row (including the
 	// office-enrichment fields added in ADR 0005 Wave A) for the launch-prep
@@ -594,6 +598,7 @@ func NewManager(
 	// stopCh is shared with the manager so workspace-stream backoff drains on Stop.
 	mgr.streamManager = NewStreamManager(log, StreamCallbacks{
 		OnAgentEvent:                     mgr.handleAgentEvent,
+		OnSessionNotice:                  mgr.publishSessionNotice,
 		OnStreamDisconnect:               mgr.handleStreamDisconnect,
 		OnAgentEventWithGeneration:       mgr.handleAgentEventWithStartupGeneration,
 		OnStreamDisconnectWithGeneration: mgr.handleStreamDisconnectWithStartupGeneration,

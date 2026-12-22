@@ -140,6 +140,9 @@ const (
 	// capacity observation. It is independent of journal writes and transcript
 	// persistence.
 	TaskSessionRuntimeStorageChanged = "task_session.runtime_storage_changed"
+	// TaskSessionRecoverySummaryChanged carries the revisioned remote recovery
+	// projection for one authorized session.
+	TaskSessionRecoverySummaryChanged = "task_session.recovery_summary_changed"
 
 	// TaskSessionReadCursorChanged carries a session's persisted read cursor
 	// (last_read_message_id and its created_at) after a write. The task
@@ -189,6 +192,12 @@ const (
 	TurnCompleted = "turn.completed"
 	TurnRemoved   = "turn.removed"
 )
+
+// SecretChanged is published after a secret write through the secrets API.
+// Its payload carries only routing fields: workspace_id for workspace readers,
+// actor_user_id and personal for account-owned changes. It never contains a
+// secret ID, name, value, or policy.
+const SecretChanged = "secret.changed"
 
 // Event types for repositories
 const (
@@ -246,6 +255,7 @@ const (
 const (
 	UserSettingsUpdated              = "user.settings.updated"
 	UserAgentProfileRecentUseUpdated = "user.agent_profile_recent_use.updated"
+	UserRepositoryRecentUseUpdated   = "user.repository_recent_use.updated"
 	AuthSessionHostnameResolved      = "auth.session.hostname.resolved"
 )
 
@@ -379,6 +389,7 @@ const (
 	// SessionCopilotManagedPluginsWarning announces the first committed Copilot
 	// managed-plugin refresh warning. It never creates a turn or unread activity.
 	SessionCopilotManagedPluginsWarning = "session.copilot_managed_plugins_warning"
+	SessionNoticeChanged                = "session.notice_changed"
 	BackgroundWorkUpdated               = "background_work.updated" // Background workload updated
 	BackgroundWorkOutput                = "background_work.output"  // Background workload output streamed
 )
@@ -389,8 +400,9 @@ const (
 )
 
 const (
-	SessionPromptUsageUpdated = "session_prompt_usage.updated" // Prompt token usage updated
-	SessionUsageUpdated       = "session.usage_updated"        // A committed usage row changed session projections
+	SessionPromptUsageUpdated        = "session_prompt_usage.updated" // Prompt token usage updated
+	SessionPromptUsageAdmittedSource = "orchestrator-usage-admitted"
+	SessionUsageUpdated              = "session.usage_updated" // A committed usage row changed session projections
 )
 
 // Event types for automations
@@ -603,6 +615,14 @@ func BuildSessionCopilotManagedPluginsWarningWildcardSubject() string {
 	return SessionCopilotManagedPluginsWarning + ".*"
 }
 
+func BuildSessionNoticeSubject(sessionID string) string {
+	return SessionNoticeChanged + "." + sessionID
+}
+
+func BuildSessionNoticeWildcardSubject() string {
+	return SessionNoticeChanged + ".*"
+}
+
 // BuildAgentCapabilitiesWildcardSubject creates a wildcard subscription for all agent capabilities events
 func BuildAgentCapabilitiesWildcardSubject() string {
 	return AgentCapabilitiesUpdated + ".*"
@@ -710,6 +730,16 @@ func BuildSessionRuntimeStorageSubject(sessionID string) string {
 // BuildSessionRuntimeStorageWildcardSubject subscribes to every advisory storage event.
 func BuildSessionRuntimeStorageWildcardSubject() string {
 	return TaskSessionRuntimeStorageChanged + ".*"
+}
+
+// BuildSessionRecoverySummarySubject creates one session's recovery summary subject.
+func BuildSessionRecoverySummarySubject(sessionID string) string {
+	return TaskSessionRecoverySummaryChanged + "." + sessionID
+}
+
+// BuildSessionRecoverySummaryWildcardSubject subscribes to every recovery summary event.
+func BuildSessionRecoverySummaryWildcardSubject() string {
+	return TaskSessionRecoverySummaryChanged + ".*"
 }
 
 // BuildSessionPromptUsageSubject creates a prompt usage subject for a specific session

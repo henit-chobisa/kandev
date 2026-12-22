@@ -136,6 +136,8 @@ const (
 // workspace. Long-lived secret material is stored separately under a
 // deterministic workspace-scoped secret key.
 type WorkspaceConnection struct {
+	TeamManaged              bool             `json:"team_managed" db:"team_managed"`
+	CanManage                bool             `json:"can_manage" db:"-"`
 	WorkspaceID              string           `json:"workspace_id" db:"workspace_id"`
 	Source                   ConnectionSource `json:"source" db:"source"`
 	GitHubHost               string           `json:"github_host" db:"github_host"`
@@ -186,6 +188,7 @@ const (
 )
 
 type AuthFlow struct {
+	TeamManaged                        bool             `json:"-" db:"team_managed"`
 	RedirectURI                        string           `json:"redirect_uri" db:"redirect_uri"`
 	ExpectedAppCredentialGeneration    int64            `json:"app_credential_generation" db:"app_credential_generation"`
 	GitHubHost                         string           `json:"github_host" db:"github_host"`
@@ -280,45 +283,48 @@ const (
 	TaskCIAutoFixOutcomeBlocked       TaskCIAutoFixOutcome = "blocked"
 )
 
-// PR represents a GitHub Pull Request.
+// PR represents a GitHub Pull Request. Request totals carry completeness and
+// lower-bound metadata separately from their numeric value.
 type PR struct {
 	// The CLI reads base OID separately from policy/mergeability.
 	baseEvidenceUnavailable bool
 	ObservedAt              time.Time `json:"-"`
 	ReviewDecision          *string   `json:"review_decision,omitempty"`
 	ReviewDecisionObserved  bool      `json:"-"`
-	RequestedReviewCount    *int      `json:"-"`
-	AutoMergeObserved       bool      `json:"-"`
-	GitHubHost              string    `json:"github_host,omitempty"`
-	operationFence          *githubOperationFence
-	ID                      int64  `json:"id"`
-	NodeID                  string `json:"node_id"`
-	Number                  int    `json:"number"`
-	Title                   string `json:"title"`
-	URL                     string `json:"url"`
-	HTMLURL                 string `json:"html_url"`
-	State                   string `json:"state"` // open, closed, merged
-	HeadBranch              string `json:"head_branch"`
-	HeadSHA                 string `json:"head_sha"`
-	BaseBranch              string `json:"base_branch"`
-	BaseSHA                 string `json:"base_sha,omitempty"`
-	AuthorLogin             string `json:"author_login"`
-	RepoOwner               string `json:"repo_owner"`
-	RepoName                string `json:"repo_name"`
-	HeadRepoID              int64  `json:"head_repo_id,omitempty"`
-	HeadRepoNodeID          string `json:"head_repo_node_id,omitempty"`
-	HeadRepoOwner           string `json:"head_repo_owner,omitempty"`
-	HeadRepoName            string `json:"head_repo_name,omitempty"`
-	HeadRepoCloneURL        string `json:"head_repo_clone_url,omitempty"`
-	BaseRepoID              int64  `json:"base_repo_id,omitempty"`
-	BaseRepoOwner           string `json:"base_repo_owner,omitempty"`
-	BaseRepoName            string `json:"base_repo_name,omitempty"`
-	BaseDefaultBranch       string `json:"base_default_branch,omitempty"`
-	MaintainerCanModify     bool   `json:"maintainer_can_modify"`
-	Body                    string `json:"body"`
-	Draft                   bool   `json:"draft"`
-	Mergeable               bool   `json:"mergeable"`
-	MergeableState          string `json:"mergeable_state"` // clean, blocked, behind, dirty, has_hooks, unstable, draft, unknown, ""
+	// RequestedReviewCount is the source-provided total; countComplete marks
+	// whether it is exact.
+	RequestedReviewCount *int   `json:"-"`
+	AutoMergeObserved    bool   `json:"-"`
+	GitHubHost           string `json:"github_host,omitempty"`
+	operationFence       *githubOperationFence
+	ID                   int64  `json:"id"`
+	NodeID               string `json:"node_id"`
+	Number               int    `json:"number"`
+	Title                string `json:"title"`
+	URL                  string `json:"url"`
+	HTMLURL              string `json:"html_url"`
+	State                string `json:"state"` // open, closed, merged
+	HeadBranch           string `json:"head_branch"`
+	HeadSHA              string `json:"head_sha"`
+	BaseBranch           string `json:"base_branch"`
+	BaseSHA              string `json:"base_sha,omitempty"`
+	AuthorLogin          string `json:"author_login"`
+	RepoOwner            string `json:"repo_owner"`
+	RepoName             string `json:"repo_name"`
+	HeadRepoID           int64  `json:"head_repo_id,omitempty"`
+	HeadRepoNodeID       string `json:"head_repo_node_id,omitempty"`
+	HeadRepoOwner        string `json:"head_repo_owner,omitempty"`
+	HeadRepoName         string `json:"head_repo_name,omitempty"`
+	HeadRepoCloneURL     string `json:"head_repo_clone_url,omitempty"`
+	BaseRepoID           int64  `json:"base_repo_id,omitempty"`
+	BaseRepoOwner        string `json:"base_repo_owner,omitempty"`
+	BaseRepoName         string `json:"base_repo_name,omitempty"`
+	BaseDefaultBranch    string `json:"base_default_branch,omitempty"`
+	MaintainerCanModify  bool   `json:"maintainer_can_modify"`
+	Body                 string `json:"body"`
+	Draft                bool   `json:"draft"`
+	Mergeable            bool   `json:"mergeable"`
+	MergeableState       string `json:"mergeable_state"` // clean, blocked, behind, dirty, has_hooks, unstable, draft, unknown, ""
 	// HasMergeConflicts is the nullable raw value carried by a status snapshot.
 	HasMergeConflicts *bool `json:"-"`
 	// HasMergeConflictsObserved distinguishes an explicit nil observation from no snapshot override.
@@ -370,6 +376,7 @@ type PR struct {
 	// observed empty queue entry/event from a REST payload with no queue data.
 	mergeQueuePopulated         bool `json:"-"`
 	mergeQueueRecoveryPopulated bool `json:"-"`
+	countComplete               bool `json:"-"`
 }
 
 // RequestedReviewer represents a pending reviewer request on a PR.
@@ -597,11 +604,9 @@ type PRStatus struct {
 	// this flag to avoid clobbering a non-zero value set by the GraphQL
 	// path during a subsequent REST sync.
 	UnresolvedReviewThreadsPopulated bool `json:"unresolved_review_threads_populated,omitempty"`
-	// ReviewCountsPopulated covers ReviewCount + PendingReviewCount. Both
-	// REST and GraphQL paths compute these now, but historically only the
-	// REST path did, so without the guard a GraphQL poll would clobber
-	// the REST value back to 0 (the popover's "Approved (1)" turning
-	// into "Approved (0)" until a new REST call landed).
+	// ReviewCountsPopulated reports whether the sync counted submitted review
+	// history. RequestedReviewCount on PR independently indicates whether the
+	// requested-review total was observed, including an explicit zero.
 	ReviewCountsPopulated bool `json:"review_counts_populated,omitempty"`
 	// OutcomeFieldsPopulated mirrors ChecksPopulated for is_draft,
 	// changed_files, and merged_by_login: set only by sync paths that fetched
@@ -679,26 +684,38 @@ const (
 	TaskPRSourceWatch = "watch"
 	// TaskPRSourceURLLink is a PR the user explicitly linked by URL.
 	TaskPRSourceURLLink = "url_link"
+	// TaskPRSourceObservation is a read-only PR association registered by an
+	// agent for work undertaken on the task. Observations never create watches,
+	// select comparison targets, or grant automation.
+	TaskPRSourceObservation = "observation"
 )
+
+// IsObservationTaskPR reports whether the row is a read-only observation.
+func IsObservationTaskPR(tp *TaskPR) bool {
+	return tp != nil && tp.Source == TaskPRSourceObservation
+}
 
 // TaskPR associates a PR with a task. RepositoryID identifies which task
 // repository this PR belongs to (multi-repo tasks can have one PR per repo).
 // Empty for legacy rows persisted before multi-repo support.
 type TaskPR struct {
-	GitHubHost                            string     `json:"github_host" db:"github_host"`
-	ID                                    string     `json:"id" db:"id"`
-	WorkspaceID                           string     `json:"workspace_id" db:"workspace_id"`
-	TaskID                                string     `json:"task_id" db:"task_id"`
-	RepositoryID                          string     `json:"repository_id,omitempty" db:"repository_id"`
-	Owner                                 string     `json:"owner" db:"owner"`
-	Repo                                  string     `json:"repo" db:"repo"`
-	PRNumber                              int        `json:"pr_number" db:"pr_number"`
-	PRURL                                 string     `json:"pr_url" db:"pr_url"`
-	PRTitle                               string     `json:"pr_title" db:"pr_title"`
-	HeadBranch                            string     `json:"head_branch" db:"head_branch"`
-	BaseBranch                            string     `json:"base_branch" db:"base_branch"`
-	AuthorLogin                           string     `json:"author_login" db:"author_login"`
-	State                                 string     `json:"state" db:"state"`                     // open, closed, merged
+	GitHubHost   string `json:"github_host" db:"github_host"`
+	ID           string `json:"id" db:"id"`
+	WorkspaceID  string `json:"workspace_id" db:"workspace_id"`
+	TaskID       string `json:"task_id" db:"task_id"`
+	RepositoryID string `json:"repository_id,omitempty" db:"repository_id"`
+	Owner        string `json:"owner" db:"owner"`
+	Repo         string `json:"repo" db:"repo"`
+	PRNumber     int    `json:"pr_number" db:"pr_number"`
+	PRURL        string `json:"pr_url" db:"pr_url"`
+	PRTitle      string `json:"pr_title" db:"pr_title"`
+	HeadBranch   string `json:"head_branch" db:"head_branch"`
+	BaseBranch   string `json:"base_branch" db:"base_branch"`
+	AuthorLogin  string `json:"author_login" db:"author_login"`
+	State        string `json:"state" db:"state"` // open, closed, merged
+	// ReviewDecisionRequired is an ephemeral, head-scoped projection of GitHub's
+	// reviewDecision. InboxEvidenceJSON remains its durable source.
+	ReviewDecisionRequired                *bool      `json:"review_decision_required,omitempty" db:"-"`
 	ReviewState                           string     `json:"review_state" db:"review_state"`       // approved, changes_requested, pending, ""
 	ChecksState                           string     `json:"checks_state" db:"checks_state"`       // success, failure, pending, ""
 	MergeableState                        string     `json:"mergeable_state" db:"mergeable_state"` // clean, blocked, behind, dirty, has_hooks, unstable, draft, unknown, ""

@@ -263,7 +263,9 @@ func compatibleCanonicalBatch(previous, next preparedAgentEvent, execution *Agen
 	if previous.durableEvent == nil || next.durableEvent == nil {
 		return false
 	}
-	if previous.event.Type != next.event.Type {
+	if previous.event.Type != next.event.Type ||
+		previous.event.ParentToolCallID != next.event.ParentToolCallID ||
+		previous.event.TurnID != next.event.TurnID {
 		return false
 	}
 	return canonicalAgentMessageID(execution, previous.event) == canonicalAgentMessageID(execution, next.event)
@@ -296,6 +298,14 @@ func (sm *StreamManager) processPreparedAgentEvent(
 			sm.notifyAgentEvent(execution, prepared.event, startupGeneration)
 		}
 		return nil
+	}
+	if streams.IsSessionNoticeEvent(prepared.event.Type) {
+		if projector, ok := delivery.(sessionNoticeProjector); ok && prepared.durableEvent != nil {
+			return sm.processSessionNotice(ctx, execution, client, projector, prepared)
+		}
+		if prepared.event.Type == streams.EventTypeSessionNotice {
+			return fmt.Errorf("session notice requires durable projection: %w", ErrDeliveryRecoveryBlocked)
+		}
 	}
 	event, canonicalProjected, notify, err := sm.projectCanonicalAgentEvent(
 		ctx, execution, prepared.event, prepared.durableEvent, delivery, client,

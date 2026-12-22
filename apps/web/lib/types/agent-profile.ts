@@ -82,9 +82,19 @@ export type DynamicAgentCandidate = {
   rules?: Record<string, string>;
 };
 
+export type DynamicTiersActivation = "active" | "dormant" | "unknown" | "legacy";
+
 export type DynamicAgentProfile = {
   version: number;
   candidates: DynamicAgentCandidate[];
+  /** Opt-in automatic Try next after a mid-turn provider-capacity failure. */
+  midTurnFailoverEnabled?: boolean;
+  /** Opt-in automatic Retry of a route a provider-capacity failure left in recovery. */
+  failedRouteAutoRetryEnabled?: boolean;
+  /** Automatic retries between successful turns (1-3). */
+  failedRouteAutoRetryMax?: number;
+  /** Persisted activation decision for saved tier selection rules. */
+  tiersActivation?: DynamicTiersActivation;
 };
 
 export type UtilizationWindow = {
@@ -166,6 +176,8 @@ export type AgentProfile = {
   providerBaseUrl?: string;
   /** Kandev global secret ID holding the provider bearer key. Never returned. */
   providerApiKeySecretId?: string;
+  providerApiKeyWorkspaceSlotId?: string;
+  providerApiKeyWorkspaceProvided?: boolean;
   /**
    * Computed at read time: true when this profile's agent advertises
    * OpenAI-compatible provider support. Not persisted; never sent back.
@@ -269,8 +281,11 @@ export type AgentProfilePayload = {
   provider_kind?: string;
   provider_base_url?: string;
   provider_api_key_secret_id?: string;
+  provider_api_key_workspace_slot_id?: string;
+  provider_api_key_workspace_provided?: boolean;
   provider_supported?: boolean;
   env_vars?: ProfileEnvVar[];
+  removed_workspace_secret_slot_ids?: string[];
   cli_passthrough: boolean;
   cursor_mcp_auth_enabled?: boolean;
   cursor_plugins_mcp_enabled?: boolean;
@@ -283,6 +298,9 @@ export type AgentProfilePayload = {
   updated_at: string;
   dynamic?: {
     version: number;
+    midturn_failover_enabled?: boolean;
+    failed_route_auto_retry_enabled?: boolean;
+    failed_route_auto_retry_max?: number;
     candidates: Array<{
       position: number;
       execution_profile_id: string;

@@ -20,7 +20,8 @@ type SharedSecretStore interface {
 	CreateShared(ctx context.Context, secret *SecretWithValue) error
 	GetShared(ctx context.Context, id, workspaceID string) (*Secret, error)
 	RevealShared(ctx context.Context, id, workspaceID string) (string, error)
-	RevealSharedSnapshot(ctx context.Context, id, workspaceID string) (*Secret, string, error)
+	RevealSharedSnapshot(ctx context.Context, id, workspaceID string) (*Secret, string, string, error)
+	SharedSecretRevision(ctx context.Context, id, workspaceID string) (string, error)
 	UpdateShared(ctx context.Context, id, workspaceID string, req *UpdateSecretRequest) error
 	DeleteShared(ctx context.Context, id, workspaceID string) error
 	ListShared(ctx context.Context, workspaceID string) ([]*SecretListItem, error)
@@ -95,9 +96,9 @@ func (s *sqliteStore) CreateShared(ctx context.Context, secret *SecretWithValue)
 		return fmt.Errorf("encrypt secret: %w", err)
 	}
 	_, err = s.db.ExecContext(ctx, s.db.Rebind(`
-		INSERT INTO secrets (id, name, user_id, scope, owner_kind, use_policy, workspace_id, encrypted_value, nonce, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-		secret.ID, secret.Name, scopeOwner(ctx), ScopeWorkspace, OwnerKindWorkspace, secret.UsePolicy,
+		INSERT INTO secrets (id, name, user_id, scope, owner_kind, use_policy, team_managed, workspace_id, encrypted_value, nonce, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		secret.ID, secret.Name, scopeOwner(ctx), ScopeWorkspace, OwnerKindWorkspace, secret.UsePolicy, secret.TeamManaged,
 		secret.WorkspaceID, ciphertext, nonce, now, now,
 	)
 	if err != nil {
@@ -110,7 +111,7 @@ func (s *sqliteStore) CreateShared(ctx context.Context, secret *SecretWithValue)
 func (s *sqliteStore) GetShared(ctx context.Context, id, workspaceID string) (*Secret, error) {
 	var row secretRow
 	err := s.ro.GetContext(ctx, &row, s.ro.Rebind(`
-		SELECT id, name, user_id, scope, owner_kind, use_policy, workspace_id, created_at, updated_at
+		SELECT id, name, user_id, scope, owner_kind, use_policy, team_managed, workspace_id, created_at, updated_at
 		FROM secrets WHERE id = ? AND owner_kind = ? AND workspace_id = ?`),
 		id, OwnerKindWorkspace, workspaceID)
 	if err != nil {
@@ -145,10 +146,12 @@ func (s *sqliteStore) RevealShared(ctx context.Context, id, workspaceID string) 
 	return string(plaintext), nil
 }
 
-// RevealSharedSnapshot returns metadata and the decrypted value from one read,
-// so policy and value come from the same committed row.
-func (s *sqliteStore) RevealSharedSnapshot(ctx context.Context, id, workspaceID string) (*Secret, string, error) {
+// RevealSharedSnapshot returns metadata, the decrypted value and the
+// nonce-derived revision from one read, so policy and value come from the same
+// committed row.
+func (s *sqliteStore) RevealSharedSnapshot(ctx context.Context, id, workspaceID string) (*Secret, string, string, error) {
 	var row struct {
+		TeamManaged bool                  `db:"team_managed"`
 		ID          string                `db:"id"`
 		Name        string                `db:"name"`
 		OwnerUserID string                `db:"user_id"`
@@ -162,27 +165,43 @@ func (s *sqliteStore) RevealSharedSnapshot(ctx context.Context, id, workspaceID 
 		Nonce       []byte                `db:"nonce"`
 	}
 	err := s.ro.GetContext(ctx, &row, s.ro.Rebind(`
-		SELECT id, name, user_id, scope, owner_kind, use_policy, workspace_id,
+		SELECT id, name, user_id, scope, owner_kind, use_policy, team_managed, workspace_id,
 			encrypted_value, nonce, created_at, updated_at
 		FROM secrets WHERE id = ? AND owner_kind = ? AND workspace_id = ?`),
 		id, OwnerKindWorkspace, workspaceID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, "", fmt.Errorf("%w: %s", ErrNotFound, id)
+			return nil, "", "", fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
-		return nil, "", fmt.Errorf("get shared secret snapshot: %w", err)
+		return nil, "", "", fmt.Errorf("get shared secret snapshot: %w", err)
 	}
 	plaintext, err := Decrypt(row.Ciphertext, row.Nonce, s.crypto.Key())
 	if err != nil {
-		return nil, "", fmt.Errorf("decrypt shared secret: %w", err)
+		return nil, "", "", fmt.Errorf("decrypt shared secret: %w", err)
 	}
 	secret := &Secret{
 		ID: row.ID, OwnerUserID: row.OwnerUserID, Name: row.Name,
 		Scope: normalizeStoredScope(row.Scope), OwnerKind: normalizeOwnerKind(row.OwnerKind),
-		UsePolicy: normalizeUsePolicy(row.UsePolicy), WorkspaceID: row.WorkspaceID,
+		UsePolicy: normalizeUsePolicy(row.UsePolicy), TeamManaged: row.TeamManaged, WorkspaceID: row.WorkspaceID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
-	return secret, string(plaintext), nil
+	return secret, string(plaintext), valueRevisionFromNonce(row.Nonce), nil
+}
+
+// SharedSecretRevision returns only the nonce-derived revision of one
+// workspace-owned secret without decrypting or exposing its value.
+func (s *sqliteStore) SharedSecretRevision(ctx context.Context, id, workspaceID string) (string, error) {
+	var nonce []byte
+	err := s.ro.QueryRowContext(ctx, s.ro.Rebind(`
+		SELECT nonce FROM secrets WHERE id = ? AND owner_kind = ? AND workspace_id = ?`),
+		id, OwnerKindWorkspace, workspaceID).Scan(&nonce)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+		return "", fmt.Errorf("read shared secret revision: %w", err)
+	}
+	return valueRevisionFromNonce(nonce), nil
 }
 
 // UpdateShared applies a name, value, and use-policy change to a workspace-owned
@@ -249,7 +268,7 @@ func (s *sqliteStore) ListShared(ctx context.Context, workspaceID string) ([]*Se
 	}
 	var rows []secretListRow
 	err := s.ro.SelectContext(ctx, &rows, s.ro.Rebind(`
-		SELECT id, name, scope, owner_kind, use_policy, workspace_id, 1 as has_value, created_at, updated_at
+		SELECT id, name, scope, owner_kind, use_policy, team_managed, workspace_id, 1 as has_value, created_at, updated_at
 		FROM secrets WHERE owner_kind = ? AND workspace_id = ?
 		ORDER BY created_at DESC`), OwnerKindWorkspace, workspaceID)
 	if err != nil {

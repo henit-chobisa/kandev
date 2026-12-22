@@ -43,6 +43,11 @@ function findCurrentActionableFailure(
   return footerActionMessages.at(-1);
 }
 
+/** The composer's own recovery notice replaces the status row. */
+function composerOwnsAgentStatus(owner: ReturnType<typeof useSessionComposerRecovery>): boolean {
+  return Boolean(owner?.model || owner?.bootstrapSetupError);
+}
+
 /**
  * Footer rendered below the transcript rows: the agent status summary plus
  * any footer action messages (actionable failures / recovery), with
@@ -62,6 +67,7 @@ export function MessageListFooter({
   // A lead/autopilot chat says what the agent is doing in its live line over
   // the composer; this row would repeat it. Failures still show here.
   const leadHidesStatus = useLeadChat() !== null && sessionState !== "FAILED";
+  const composerOwnsStatus = composerOwnsAgentStatus(composerOwner);
   const currentActionableFailure = findCurrentActionableFailure(messages, footerActionMessages);
   const recoveryOwnsFailure =
     !launchErrorOwned &&
@@ -76,7 +82,7 @@ export function MessageListFooter({
       );
   return (
     <>
-      {!composerOwner?.model &&
+      {!composerOwnsStatus &&
         !leadHidesStatus &&
         !recoveryOwnsFailure &&
         !(launchErrorOwned && sessionState === "FAILED") && (

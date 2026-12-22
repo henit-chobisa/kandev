@@ -188,6 +188,9 @@ const (
 	RecoveryOutcomeRecordedResourceAbsent RecoveryCandidateOutcome = "recorded_resource_absent"
 	RecoveryOutcomeEnumerationFailed      RecoveryCandidateOutcome = "enumeration_failed"
 	RecoveryOutcomeUnknown                RecoveryCandidateOutcome = "unknown"
+	// RecoveryOutcomeAgentStopped means the recorded resource still exists but the
+	// provider reports it parked or stopped, so no agent process can be running in it.
+	RecoveryOutcomeAgentStopped RecoveryCandidateOutcome = "agent_stopped"
 )
 
 // DetailedRecoveryBackend is an optional extension for ExecutorBackend implementations
@@ -241,6 +244,7 @@ const (
 	MetadataKeyDockerLogMaxFiles        = "docker_log_max_files"
 	MetadataKeyContainerID              = "container_id"
 	MetadataKeySpriteName               = "sprite_name"
+	MetadataKeySpriteBackend            = "sprite_backend"
 	MetadataKeySpriteState              = "sprite_state"
 	MetadataKeySpriteCreatedAt          = "sprite_created_at"
 	MetadataKeyLocalPort                = "local_port"
@@ -394,6 +398,13 @@ var persistentMetadataKeys = map[string]bool{
 	idleActivityMetadataKey:                 true,
 	metadataKeySSHPassthroughState:          true,
 	deliveryPromptTurnBindingMetadataKey:    true,
+	MetadataKeyDurableJournalPath:           true,
+	MetadataKeyDurableJournalOwnerID:        true,
+	MetadataKeyDeliveryStreamID:             true,
+	MetadataKeyDeliveryIncarnationID:        true,
+	MetadataKeyDeliveryHarnessGeneration:    true,
+	MetadataKeyDeliveryRetention:            true,
+	MetadataKeyDockerJournalVolume:          true,
 	MetadataKeySSHConnectionID:              true,
 	MetadataKeySSHRouteStamp:                true,
 	MetadataKeySSHIdentityGeneration:        true,
@@ -403,6 +414,7 @@ var persistentMetadataKeys = map[string]bool{
 	"kandev.builtin_mcp_binding":            true,
 	// Sprites runtime
 	MetadataKeySpriteName:      true,
+	MetadataKeySpriteBackend:   true,
 	MetadataKeySpriteState:     true,
 	MetadataKeySpriteCreatedAt: true,
 	MetadataKeyLocalPort:       true,
@@ -474,6 +486,8 @@ var persistentMetadataKeys = map[string]bool{
 	MetadataKeyKubernetesTemplateHash:           true,
 	MetadataKeyKubernetesProfileSnapshot:        true,
 	MetadataKeyKubernetesInventoryState:         true,
+	metadataWorkspaceSlotKeys:                   true,
+	metadataPreparedWorkspaceHasSlots:           true,
 
 	MetadataKeyKubernetesSandboxRootKind:           true,
 	MetadataKeyKubernetesSandboxRootName:           true,
@@ -548,6 +562,13 @@ var sessionScopedMetadataKeys = map[string]bool{
 	idleActivityMetadataKey:              true,
 	metadataKeySSHPassthroughState:       true,
 	deliveryPromptTurnBindingMetadataKey: true,
+	MetadataKeyDurableJournalPath:        true,
+	MetadataKeyDurableJournalOwnerID:     true,
+	MetadataKeyDeliveryStreamID:          true,
+	MetadataKeyDeliveryIncarnationID:     true,
+	MetadataKeyDeliveryHarnessGeneration: true,
+	MetadataKeyDeliveryRetention:         true,
+	MetadataKeyDockerJournalVolume:       true,
 	// Project MCP ownership belongs to the execution that materialized the
 	// workspace file. It survives same-session recovery but must not be copied
 	// into a sibling session's launch request.
@@ -734,7 +755,8 @@ type RemoteInstanceRefresher interface {
 
 // ExecutorCreateRequest contains parameters for creating an agentctl instance.
 type ExecutorCreateRequest struct {
-	PreferACPV2 bool
+	workspaceSlotInventoryVersion time.Time
+	PreferACPV2                   bool
 
 	InstanceID    string
 	CausingRunID  string
@@ -784,8 +806,9 @@ type ExecutorCreateRequest struct {
 	OriginalWorkspacePath      string
 	// DurableJournalHostRoot is the retained storage root owned by the
 	// executor. Providers map it to their own stable environment path.
-	DurableJournalHostRoot string
-	DurableJournalOwnerID  string
+	DurableJournalHostRoot   string
+	DurableJournalOwnerID    string
+	DurableJournalInitialize *bool
 	// DeliveryStreamID is stable across agentctl replacement within one
 	// harness generation. The incarnation and generation fence stale events.
 	DeliveryStreamID          string
@@ -795,7 +818,9 @@ type ExecutorCreateRequest struct {
 	// the provider, durable delivery, canonical projector, and authenticated
 	// peer capability. Executors only forward it; they never re-derive it.
 	CopilotNativeSessionEvents bool
+	SessionNotices             bool
 	WorkspaceSourceRoots       []string
+	ProjectWritableRoots       []string
 	WorkspaceExcludedRoots     []string
 	TaskWorkspaceRoot          string
 	Protocol                   string
@@ -979,6 +1004,10 @@ type ExecutorInstance struct {
 	// implement the status route. It is distinct from an undiscovered or failed
 	// status request, both of which block durable recovery.
 	DeliveryLegacyEvidence bool
+	// DeliveryHistoryUnverified is set when legacy acceptance cannot prove that
+	// the retained journal covered every event. A terminal signal alone never
+	// clears this classification.
+	DeliveryHistoryUnverified bool
 	// DeliveryRecoveryError carries an adoption evidence failure back to the
 	// lifecycle manager. The instance remains attached so the manager can use
 	// its existing bounded stop and recovery-guard path.
@@ -1008,6 +1037,15 @@ type ExecutorInstance struct {
 	// credential to each bound instance client, and Sprites (no agentctl auth).
 	AuthToken string
 
+	// ControlAuthToken is the current agentctl control credential for this
+	// attempt. It is process-local cleanup evidence; it is never persisted.
+	ControlAuthToken string
+
+	// CreatedAgentctlInstanceID records the exact helper this attempt created
+	// inside retained compute. Empty means an adopted or pre-existing helper or
+	// a fresh container allocation. It is never inferred from process reuse.
+	CreatedAgentctlInstanceID string
+
 	// BootstrapNonce is the one-time nonce injected into the remote agentctl environment.
 	// It is persisted so a restarted container can complete a fresh handshake
 	// against the newly started agentctl process.
@@ -1022,10 +1060,16 @@ type ExecutorInstance struct {
 func (ri *ExecutorInstance) ToAgentExecution(req *ExecutorCreateRequest) *AgentExecution {
 	metadata := make(map[string]interface{}, len(req.Metadata)+len(ri.Metadata)+1)
 	for k, v := range req.Metadata {
+		if mcpprofile.IsProviderMCPMetadataKey(k) {
+			continue
+		}
 		metadata[k] = v
 	}
 	// Merge runtime metadata
 	for k, v := range ri.Metadata {
+		if mcpprofile.IsProviderMCPMetadataKey(k) && !instanceReusesExistingProcess(ri) {
+			continue
+		}
 		metadata[k] = v
 	}
 	adoptedPeer := ri.RuntimeName == agentruntime.RuntimeStandalone && instanceReusesExistingProcess(ri)
@@ -1147,6 +1191,7 @@ func (ri *ExecutorInstance) ToAgentExecution(req *ExecutorCreateRequest) *AgentE
 		WorkspacePath:                    workspacePath,
 		OriginalWorkspacePath:            originalWorkspacePath,
 		WorkspaceSourceRoots:             append([]string(nil), workspaceSourceRoots...),
+		ProjectWritableRoots:             append([]string(nil), req.ProjectWritableRoots...),
 		DeliveryStreamID:                 req.DeliveryStreamID,
 		DeliveryIncarnationID:            req.DeliveryIncarnationID,
 		DeliveryHarnessGeneration:        req.DeliveryHarnessGeneration,
@@ -1160,6 +1205,8 @@ func (ri *ExecutorInstance) ToAgentExecution(req *ExecutorCreateRequest) *AgentE
 		CopilotAppGrantID:                req.CopilotAppGrantID,
 		RuntimeName:                      ri.RuntimeName,
 		attachedExistingCompute:          ri.ReusedWorkspace,
+		attemptCreatedAgentctlInstanceID: ri.CreatedAgentctlInstanceID,
+		agentctlControlToken:             ri.ControlAuthToken,
 		Status:                           v1.AgentStatusRunning,
 		StartedAt:                        time.Now(),
 		metadata:                         metadata,

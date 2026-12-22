@@ -1,6 +1,9 @@
 package streams
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type promptSubmissionKey struct{}
 
@@ -19,3 +22,19 @@ type ReportedPromptFailure struct{ Message string }
 
 func (e *ReportedPromptFailure) Error() string                  { return e.Message }
 func (*ReportedPromptFailure) DeterministicPromptFailure() bool { return true }
+
+// PromptRefusalDeliveryRecovering is the error-detail kind agentctl sets when
+// it refuses a prompt before recording it because the delivery journal is
+// reopening or draining unacknowledged output. The same prompt may be offered
+// again once recovery completes.
+const PromptRefusalDeliveryRecovering = "durable_delivery_recovering"
+
+// PromptRefusalAdmissionDeferred is the error-detail kind agentctl returns
+// when a live interaction scope owns prompt admission. The prompt was not sent
+// to the provider and the caller must keep it queued until the scope settles.
+const PromptRefusalAdmissionDeferred = "prompt_admission_deferred"
+
+// ErrPromptAdmissionDeferred marks a prompt that was not sent because another
+// interaction still owns admission. Unlike a provider rejection, this outcome
+// must not settle or fail the queued prompt.
+var ErrPromptAdmissionDeferred = errors.New("prompt admission deferred")

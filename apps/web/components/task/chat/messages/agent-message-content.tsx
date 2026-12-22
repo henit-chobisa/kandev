@@ -8,11 +8,29 @@ import { useChatTextMotion } from "../chat-motion";
 import { MemoizedMarkdown } from "@/components/shared/memoized-markdown";
 import { agentTaskReferenceComponents } from "./agent-task-reference-components";
 import { MessageCommentSurface } from "./message-comment-surface";
+import { ChatPrMarkdown } from "./chat-pr-cards";
 import { useMessageFavorite } from "@/hooks/domains/session/use-message-favorite";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { splitAttentionItems, useLeadChat } from "../lead-chat/lead-chat-context";
 import { LeadAttentionItems } from "../lead-chat/lead-chat-parts";
+import { AssistantMarkdownContext } from "@/components/shared/assistant-markdown-context";
+import { useAssistantSandboxReferences } from "./use-assistant-sandbox-references";
+
+/** In a lead or autopilot chat, open `- [ ]` items become checkboxes that answer the task. */
+function useLeadAttention(content: string | undefined) {
+  const lead = useLeadChat();
+  const attention = useMemo(
+    () => (lead ? splitAttentionItems(content || "") : null),
+    [lead, content],
+  );
+  const markdownContent = attention && attention.items.length > 0 ? attention.body : content;
+  return { lead, attention, markdownContent };
+}
+
+function assistantSandboxContent(showRaw: boolean, content: string | undefined): string {
+  return showRaw ? "" : (content ?? "");
+}
 
 type AgentMessageContentProps = {
   comment: Message;
@@ -38,14 +56,13 @@ export const AgentMessageContent = memo(function AgentMessageContent({
   const { t } = useTranslation();
   const animateText = useChatTextMotion();
   const { isFavorite, toggleFavorite } = useMessageFavorite(comment.session_id, comment.id);
-  // In a lead or autopilot chat, open `- [ ]` items become checkboxes that answer the task.
-  const lead = useLeadChat();
-  const attention = useMemo(
-    () => (lead ? splitAttentionItems(comment.content || "") : null),
-    [lead, comment.content],
+  const { lead, attention, markdownContent } = useLeadAttention(comment.content);
+  const isProseMessage = !comment.type || comment.type === "message" || comment.type === "content";
+  const { contextValue: assistantMarkdownContext } = useAssistantSandboxReferences(
+    comment,
+    assistantSandboxContent(showRaw, comment.content),
   );
-  const markdownContent =
-    attention && attention.items.length > 0 ? attention.body : comment.content;
+  const Markdown = isProseMessage ? ChatPrMarkdown : MemoizedMarkdown;
   return (
     <div className="flex items-start gap-2 sm:gap-3 w-full group">
       <div
@@ -65,16 +82,18 @@ export const AgentMessageContent = memo(function AgentMessageContent({
             sessionId={sessionId}
             isTurnActive={isTurnActive}
           >
-            <div className="markdown-body max-w-none">
-              <MemoizedMarkdown
-                components={agentTaskReferenceComponents}
-                animateText={animateText}
-                content={markdownContent || t("task:empty")}
-                taskId={comment.task_id}
-                worktreePath={worktreePath}
-                onOpenFile={onOpenFile}
-              />
-            </div>
+            <AssistantMarkdownContext.Provider value={assistantMarkdownContext}>
+              <div className="markdown-body max-w-none">
+                <Markdown
+                  components={agentTaskReferenceComponents}
+                  animateText={animateText}
+                  content={markdownContent || t("task:empty")}
+                  taskId={comment.task_id}
+                  worktreePath={worktreePath}
+                  onOpenFile={onOpenFile}
+                />
+              </div>
+            </AssistantMarkdownContext.Provider>
           </MessageCommentSurface>
         )}
         {!showRaw && lead && attention && attention.items.length > 0 ? (

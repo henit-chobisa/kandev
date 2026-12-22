@@ -9,7 +9,9 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { RightSidePanel } from "@/components/right-side-panel";
@@ -19,7 +21,11 @@ import {
   createWorkspaceCopilotStore,
   type WorkspaceCopilotStore,
 } from "@/hooks/domains/coordinator/workspace-copilot-store";
-import { WorkspaceCopilotStoreProvider } from "@/hooks/domains/coordinator/workspace-copilot-context";
+import {
+  WorkspaceCopilotLauncherSlotProvider,
+  WorkspaceCopilotStoreProvider,
+} from "@/hooks/domains/coordinator/workspace-copilot-context";
+import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import { hasScope, SCOPE } from "@/lib/types/team-access";
 import { useResolvedSpaRoute } from "@/src/spa-routes";
 import { useCoordinatorList } from "../use-coordinator-list";
@@ -135,6 +141,35 @@ function usePanelActions(store: WorkspaceCopilotStore, e: Eligibility) {
   return { launcherRef, handleGone, openPanel, closePanel, switchTo };
 }
 
+/** The phone task header hosts the launcher; every other view keeps it floating. */
+function selectHeaderLauncherSlot(
+  isMobile: boolean,
+  pageRoute: WorkspacePageRoute | null,
+  slot: HTMLElement | null,
+): HTMLElement | null {
+  if (!isMobile || pageRoute?.kind !== "taskDetail") return null;
+  return slot;
+}
+
+type HostLauncherProps = {
+  headerSlot: HTMLElement | null;
+  launcherRef: RefObject<HTMLButtonElement | null>;
+  onOpen: () => void;
+  aboveWalkthrough: boolean;
+};
+
+function HostLauncher({ headerSlot, launcherRef, onOpen, aboveWalkthrough }: HostLauncherProps) {
+  const launcher = (
+    <WorkspaceCopilotLauncher
+      ref={launcherRef}
+      onOpen={onOpen}
+      aboveWalkthrough={aboveWalkthrough}
+      placement={headerSlot ? "header" : "floating"}
+    />
+  );
+  return headerSlot ? createPortal(launcher, headerSlot) : launcher;
+}
+
 type HostProps = { children: ReactNode };
 
 /**
@@ -153,10 +188,13 @@ function EnabledHost({ children }: HostProps) {
   );
 
   const [store] = useState(createWorkspaceCopilotStore);
+  const [launcherSlot, setLauncherSlot] = useState<HTMLElement | null>(null);
+  const { isMobile } = useResponsiveBreakpoint();
   const open = useStore(store, (s) => s.open);
   const coordinatorId = useStore(store, (s) => s.coordinatorId);
   const { widthPx, updateWidth } = useCopilotPanelWidth();
   const { launcherRef, handleGone, openPanel, closePanel, switchTo } = usePanelActions(store, elig);
+  const headerLauncherSlot = selectHeaderLauncherSlot(isMobile, pageRoute, launcherSlot);
 
   useEffect(() => {
     const state = store.getState();
@@ -183,42 +221,45 @@ function EnabledHost({ children }: HostProps) {
 
   return (
     <WorkspaceCopilotStoreProvider store={store}>
-      <RightSidePanel
-        open={active !== null}
-        onClose={closePanel}
-        widthPx={widthPx}
-        onWidthChange={updateWidth}
-        backdropLabel={t("coordinator:copilotClose")}
-        mainSizing="fluid"
-        mobileFullScreen
-        closeOnEscape
-        panelTestId="workspace-copilot-panel"
-        main={children}
-      >
-        {active && workspaceId && (
-          <Suspense fallback={<ChunkLoading />}>
-            <WorkspaceCopilotPanel
-              key={active.id}
-              store={store}
-              workspaceId={workspaceId}
-              coordinator={active}
-              coordinators={coordinators ?? []}
-              context={context}
-              routeKey={routeKey}
-              onClose={closePanel}
-              onSwitch={switchTo}
-              onGone={handleGone}
-            />
-          </Suspense>
+      <WorkspaceCopilotLauncherSlotProvider register={setLauncherSlot}>
+        <RightSidePanel
+          open={active !== null}
+          onClose={closePanel}
+          widthPx={widthPx}
+          onWidthChange={updateWidth}
+          backdropLabel={t("coordinator:copilotClose")}
+          mainSizing="fluid"
+          mobileFullScreen
+          closeOnEscape
+          panelTestId="workspace-copilot-panel"
+          main={children}
+        >
+          {active && workspaceId && (
+            <Suspense fallback={<ChunkLoading />}>
+              <WorkspaceCopilotPanel
+                key={active.id}
+                store={store}
+                workspaceId={workspaceId}
+                coordinator={active}
+                coordinators={coordinators ?? []}
+                context={context}
+                routeKey={routeKey}
+                onClose={closePanel}
+                onSwitch={switchTo}
+                onGone={handleGone}
+              />
+            </Suspense>
+          )}
+        </RightSidePanel>
+        {eligible && active === null && (
+          <HostLauncher
+            headerSlot={headerLauncherSlot}
+            launcherRef={launcherRef}
+            onOpen={openPanel}
+            aboveWalkthrough={taskHasWalkthrough}
+          />
         )}
-      </RightSidePanel>
-      {eligible && active === null && (
-        <WorkspaceCopilotLauncher
-          ref={launcherRef}
-          onOpen={openPanel}
-          aboveWalkthrough={taskHasWalkthrough}
-        />
-      )}
+      </WorkspaceCopilotLauncherSlotProvider>
     </WorkspaceCopilotStoreProvider>
   );
 }

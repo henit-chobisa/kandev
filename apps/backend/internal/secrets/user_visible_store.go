@@ -9,17 +9,57 @@ import (
 )
 
 const (
+	integrationTokenKeySuffix             = "token"
 	internalSSHIdentitySecretPrefix       = "ssh-identity:"
 	internalGitHubSecretPrefix            = "github:"
 	internalRuntimeSecretPrefix           = "kandev-runtime:"
 	internalAutomationWebhookSecretPrefix = "automation-webhook:"
 )
 
+// IsWorkspaceIntegrationID identifies backend-generated workspace or instance
+// credential keys. Personal provider accounts and arbitrary secret IDs stay scoped.
+func IsWorkspaceIntegrationID(id string) bool {
+	parts := strings.Split(id, ":")
+	if len(parts) < 3 || parts[1] == "" {
+		return false
+	}
+	switch parts[0] {
+	case "jira":
+		return len(parts) == 3 && (parts[2] == integrationTokenKeySuffix || parts[2] == "oauth_access_token" || parts[2] == "oauth_refresh_token")
+	case "linear", "gitlab":
+		return len(parts) == 3 && parts[2] == integrationTokenKeySuffix
+	case "sentry":
+		return isSentryIntegrationKey(parts)
+	case "github":
+		return isGitHubWorkspaceIntegrationKey(parts)
+	default:
+		return false
+	}
+}
+
+func isSentryIntegrationKey(parts []string) bool {
+	if len(parts) == 3 {
+		return parts[2] == integrationTokenKeySuffix
+	}
+	return len(parts) == 4 && parts[1] == "instance" && parts[2] != "" && parts[3] == integrationTokenKeySuffix
+}
+
+func isGitHubWorkspaceIntegrationKey(parts []string) bool {
+	if parts[1] != "workspace" || len(parts) < 4 || parts[2] == "" {
+		return false
+	}
+	if len(parts) == 4 {
+		return parts[3] == "pat"
+	}
+	return len(parts) >= 6 && parts[3] == "host" && parts[4] != "" && parts[len(parts)-1] == "pat"
+}
+
 // IsInternalID reports whether a secret is owned by backend infrastructure
 // and must never be listed, revealed, or selected as an agent credential.
 func IsInternalID(id string) bool {
 	normalized := strings.ToLower(strings.TrimSpace(id))
-	return strings.HasPrefix(normalized, internalSSHIdentitySecretPrefix) ||
+	return IsWorkspaceIntegrationID(id) ||
+		strings.HasPrefix(normalized, internalSSHIdentitySecretPrefix) ||
 		strings.HasPrefix(normalized, internalGitHubSecretPrefix) ||
 		strings.HasPrefix(normalized, internalRuntimeSecretPrefix) ||
 		strings.HasPrefix(normalized, internalAutomationWebhookSecretPrefix)
@@ -306,15 +346,26 @@ func (s *UserVisibleStore) RevealShared(ctx context.Context, id, workspaceID str
 	return shared.RevealShared(ctx, id, workspaceID)
 }
 
-func (s *UserVisibleStore) RevealSharedSnapshot(ctx context.Context, id, workspaceID string) (*Secret, string, error) {
+func (s *UserVisibleStore) RevealSharedSnapshot(ctx context.Context, id, workspaceID string) (*Secret, string, string, error) {
 	if IsInternalID(id) {
-		return nil, "", internalSecretNotFound(id)
+		return nil, "", "", internalSecretNotFound(id)
 	}
 	shared, ok := s.store.(SharedSecretStore)
 	if !ok {
-		return nil, "", fmt.Errorf("shared secret storage is unavailable")
+		return nil, "", "", fmt.Errorf("shared secret storage is unavailable")
 	}
 	return shared.RevealSharedSnapshot(ctx, id, workspaceID)
+}
+
+func (s *UserVisibleStore) SharedSecretRevision(ctx context.Context, id, workspaceID string) (string, error) {
+	if IsInternalID(id) {
+		return "", internalSecretNotFound(id)
+	}
+	shared, ok := s.store.(SharedSecretStore)
+	if !ok {
+		return "", fmt.Errorf("shared secret storage is unavailable")
+	}
+	return shared.SharedSecretRevision(ctx, id, workspaceID)
 }
 
 func (s *UserVisibleStore) UpdateShared(ctx context.Context, id, workspaceID string, req *UpdateSecretRequest) error {

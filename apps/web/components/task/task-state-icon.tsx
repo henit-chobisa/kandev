@@ -209,6 +209,22 @@ function visibleTaskWaitReason(
   return waitReason && !interrupted && !isTerminalInterruptedState(state) ? waitReason : null;
 }
 
+/** Whether the restart warning is the icon that would be visible for a task. */
+export function isInterruptedTaskWarningVisible(props: TaskStateIconProps): boolean {
+  if (!props.interrupted || props.isPendingRemoval) return false;
+  if (props.hasPendingPermission) return false;
+  if (shouldUseQuestionTaskIcon(props.state, props.hasPendingClarification)) return false;
+  if (props.foregroundActivity === "generating" || props.foregroundActivity === "background") {
+    return false;
+  }
+  if (props.parkedOnBackgroundWork) return false;
+  if (visibleTaskWaitReason(props.waitReason, props.state, props.interrupted)) return false;
+  if (props.sessionState === "IDLE" && props.state !== "SCHEDULING") return false;
+  if (computeIsPreparing(props.state, props.sessionState)) return false;
+  if (computeIsInProgress(props.state, props.sessionState)) return false;
+  return !isTerminalInterruptedState(props.state, props.sessionState);
+}
+
 function resolveActiveTaskIcon({
   foregroundActivity,
   hasPendingClarification,
@@ -286,22 +302,23 @@ function resolveActiveTaskIcon({
   return null;
 }
 
-function TaskStateIconContent({
-  sessionState,
-  state,
-  foregroundActivity,
-  hasPendingClarification,
-  hasPendingPermission,
-  waitingOnCards,
-  isOnLastWorkflowStep,
-  interrupted,
-  parkedOnBackgroundWork,
-  waitReason,
-  launchQueue,
-  quotaWait,
-  accessibleLabel,
-  showBackgroundTooltip = false,
-}: TaskStateIconProps) {
+function TaskStateIconContent(props: TaskStateIconProps) {
+  const {
+    sessionState,
+    state,
+    foregroundActivity,
+    hasPendingClarification,
+    hasPendingPermission,
+    waitingOnCards,
+    isOnLastWorkflowStep,
+    interrupted,
+    parkedOnBackgroundWork,
+    waitReason,
+    launchQueue,
+    quotaWait,
+    accessibleLabel,
+    showBackgroundTooltip = false,
+  } = props;
   const activeIcon = resolveActiveTaskIcon({
     foregroundActivity,
     hasPendingClarification,
@@ -320,11 +337,16 @@ function TaskStateIconContent({
     showBackgroundTooltip,
   });
   if (activeIcon) return activeIcon;
+  if (isInterruptedTaskWarningVisible(props)) {
+    return withAccessibleLabel(
+      <InterruptedTaskIcon className="mt-[1px] h-3.5 w-3.5 shrink-0" />,
+      accessibleLabel,
+    );
+  }
   return (
     <TaskSessionStateIcon
       sessionState={sessionState}
       state={state}
-      interrupted={interrupted}
       isOnLastWorkflowStep={isOnLastWorkflowStep}
       accessibleLabel={accessibleLabel}
     />
@@ -334,12 +356,11 @@ function TaskStateIconContent({
 function TaskSessionStateIcon({
   sessionState,
   state,
-  interrupted,
   isOnLastWorkflowStep,
   accessibleLabel,
 }: Pick<
   TaskStateIconProps,
-  "sessionState" | "state" | "interrupted" | "isOnLastWorkflowStep" | "accessibleLabel"
+  "sessionState" | "state" | "isOnLastWorkflowStep" | "accessibleLabel"
 >) {
   if (sessionState === "IDLE" && state !== "SCHEDULING") {
     return <TaskReadyIcon accessibleLabel={accessibleLabel} />;
@@ -356,12 +377,6 @@ function TaskSessionStateIcon({
   if (computeIsInProgress(state, sessionState)) {
     return withAccessibleLabel(
       <TaskRunningIcon phase="running" className="mt-[1px] h-3.5 w-3.5 shrink-0 text-yellow-500" />,
-      accessibleLabel,
-    );
-  }
-  if (interrupted && !isTerminalInterruptedState(state, sessionState)) {
-    return withAccessibleLabel(
-      <InterruptedTaskIcon className="mt-[1px] h-3.5 w-3.5 shrink-0" />,
       accessibleLabel,
     );
   }

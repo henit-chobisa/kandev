@@ -229,7 +229,7 @@ func (s *Service) UpdateWorkspace(ctx context.Context, id string, req *UpdateWor
 	if err != nil {
 		return nil, err
 	}
-	if err := s.requireWorkspaceManage(ctx, workspace); err != nil {
+	if err := s.authorizeWorkspaceUpdate(ctx, workspace, req); err != nil {
 		return nil, err
 	}
 	if req.ExpectedUpdatedAt != nil && !workspace.UpdatedAt.Equal(*req.ExpectedUpdatedAt) {
@@ -429,6 +429,12 @@ func (s *Service) deleteWorkspace(ctx context.Context, workspace *models.Workspa
 	if s.workspaceSecretDeleter != nil && (!hasTransactionalCleanup || !hasTransactionalCascade) {
 		if err := s.workspaceSecretDeleter.DeleteWorkspaceSecrets(ctx, workspace.ID); err != nil {
 			s.logger.Error("failed to delete workspace secrets", zap.String("workspace_id", workspace.ID), zap.Error(err))
+			postCommitErr = errors.Join(postCommitErr, err)
+		}
+	}
+	if s.workspaceRepositoryRecentUseDeleter != nil {
+		if err := s.workspaceRepositoryRecentUseDeleter.DeleteRepositoryRecentUseByWorkspace(ctx, workspace.ID); err != nil {
+			s.logger.Error("failed to delete workspace repository recent use", zap.String("workspace_id", workspace.ID), zap.Error(err))
 			postCommitErr = errors.Join(postCommitErr, err)
 		}
 	}
@@ -768,7 +774,7 @@ func (s *Service) listWorkspaces(ctx context.Context, reportAccessErrors bool) (
 
 // CreateWorkflow creates a new workflow
 func (s *Service) CreateWorkflow(ctx context.Context, req *CreateWorkflowRequest) (*models.Workflow, error) {
-	if err := s.AuthorizeWorkspaceScope(ctx, req.WorkspaceID, authz.ScopeRepositoryManage); err != nil {
+	if err := s.AuthorizeWorkspaceScope(ctx, req.WorkspaceID, authz.ScopeWorkspaceConfigure); err != nil {
 		return nil, err
 	}
 	workflow := &models.Workflow{
@@ -1024,6 +1030,7 @@ func (s *Service) DeleteWorkflow(ctx context.Context, id string) error {
 				postCommitErr = errors.Join(postCommitErr, err)
 				continue
 			}
+			archiveErr = err
 		} else {
 			archiveErr = s.ArchiveTask(ctx, task.ID)
 			if errors.Is(archiveErr, ErrTaskAlreadyArchived) {
@@ -1477,6 +1484,17 @@ func (s *Service) UpdateRepository(ctx context.Context, id string, req *UpdateRe
 	if req.ExpectedUpdatedAt != nil && (repository == nil || !repository.UpdatedAt.Equal(*req.ExpectedUpdatedAt)) {
 		return nil, repoerrors.ErrTaskVersionConflict
 	}
+	if req.SecretBindings != nil {
+		if err := s.authorizeRepositorySecretAssignment(ctx, repository.WorkspaceID, *req.SecretBindings, [][]models.RepositorySecretBinding{repository.SecretBindings}); err != nil {
+			return nil, err
+		}
+	}
+	if req.SecretBindings != nil && sameRepositorySecretAssignment(*req.SecretBindings, repository.SecretBindings) &&
+		s.AuthorizeWorkspaceScope(ctx, repository.WorkspaceID, authz.ScopeSecretManage) != nil {
+		request := *req
+		request.SecretBindings = nil
+		req = &request
+	}
 	updates := *req
 	if req.RemoteURL != nil {
 		if err := s.applyRepositoryRemoteURLUpdate(ctx, repository, &updates); err != nil {
@@ -1551,6 +1569,12 @@ func (s *Service) UpdateRepository(ctx context.Context, id string, req *UpdateRe
 func (s *Service) validateRepositorySecretBindings(
 	ctx context.Context, workspaceID string, inputs []RepositorySecretBindingInput, previous ...[]models.RepositorySecretBinding,
 ) ([]models.RepositorySecretBinding, error) {
+	if err := s.authorizeRepositorySecretAssignment(ctx, workspaceID, inputs, previous); err != nil {
+		return nil, err
+	}
+	if len(previous) > 0 && sameRepositorySecretAssignment(inputs, previous[0]) {
+		return append([]models.RepositorySecretBinding(nil), previous[0]...), nil
+	}
 	if len(inputs) > maxRepositorySecretBindings {
 		return nil, fmt.Errorf("%w: at most %d secret bindings are allowed", ErrInvalidRepositorySettings, maxRepositorySecretBindings)
 	}
@@ -1706,6 +1730,11 @@ func (s *Service) DeleteRepository(ctx context.Context, id string) error {
 			return repoerrors.ErrRepositoryNotFound
 		}
 	}
+	if repository != nil && len(repository.SecretBindings) > 0 {
+		if err := s.AuthorizeWorkspaceScope(ctx, repository.WorkspaceID, authz.ScopeSecretManage); err != nil {
+			return err
+		}
+	}
 	active, err := s.sessions.HasActiveTaskSessionsByRepository(ctx, id)
 	if err != nil {
 		s.logger.Error("failed to check active agent sessions for repository", zap.String("repository_id", id), zap.Error(err))
@@ -1717,7 +1746,7 @@ func (s *Service) DeleteRepository(ctx context.Context, id string) error {
 	// Captured before the delete, because deleting prunes the membership rows
 	// that identify the affected sets.
 	affectedSetIDs := s.repositorySetIDsHolding(ctx, id)
-	if err := s.repoEntities.DeleteRepository(ctx, id); err != nil {
+	if err := s.deleteRepositoryWithCredentialAuthority(ctx, repository); err != nil {
 		s.logger.Error("failed to delete repository", zap.String("repository_id", id), zap.Error(err))
 		return err
 	}
@@ -1753,7 +1782,11 @@ func (s *Service) ListRepositories(ctx context.Context, workspaceID string) ([]*
 			live = append(live, repository)
 			continue
 		}
-		deleted, err := pruner.DeleteRepositoryIfNoActiveTaskSessions(ctx, repository.ID)
+		if len(repository.SecretBindings) > 0 && s.AuthorizeWorkspaceScope(ctx, repository.WorkspaceID, authz.ScopeSecretManage) != nil {
+			live = append(live, repository)
+			continue
+		}
+		deleted, err := s.pruneRepositoryWithCredentialAuthority(ctx, repository, pruner)
 		if err != nil {
 			s.logger.Warn("failed to prune missing task worktree repository",
 				zap.String("repository_id", repository.ID),
@@ -1778,34 +1811,31 @@ func (s *Service) ListRepositories(ctx context.Context, workspaceID string) ([]*
 			live = append(live, repository)
 		}
 	}
+	for _, repository := range live {
+		s.stampRepositoryPickerFlags(repository)
+	}
 	return dedupeRepositoriesByIdentity(live), nil
 }
 
-// repositoryIdentityKey returns a stable dedup key for repo: local_path when
-// set (a local checkout is identified by where it lives on disk), otherwise
-// the provider identity tuple when host/owner/name are all present (a
-// provider-backed repo is identified by where it lives upstream), otherwise
-// the row's own ID. A missing provider_host (legacy rows, or self-managed
-// providers we've never normalized a host for) means we cannot tell two
-// same-namespace repos on different unknown hosts apart, so those rows fail
-// closed to their own ID instead of risking a false-positive collapse.
-// Placeholder rows with neither local_path nor provider also fall back to ID
-// so they never collide with one another.
-func repositoryIdentityKey(repo *models.Repository) string {
-	if repo.LocalPath != "" {
-		return "local\x00" + repo.LocalPath
+func (s *Service) stampRepositoryPickerFlags(repository *models.Repository) {
+	if repository == nil {
+		return
 	}
-	if repo.Provider != "" && repo.ProviderScope != "" && repo.ProviderRepoID != "" {
-		return "provider-scope\x00" + repo.Provider + "\x00" + repo.ProviderScope + "\x00" + repo.ProviderRepoID
+	repository.TaskWorktree = repository.LocalPath != "" &&
+		(pathAtOrInsideAnyRoot(repository.LocalPath, s.discoveryConfig.TaskWorktreeRoots) ||
+			isLinkedWorktreeWithinRoots(repository.LocalPath, s.discoveryExcludedRoots()))
+	if s.repoCloneLocation == nil || repository.LocalPath == "" {
+		return
 	}
-	if repo.Provider != "" && repo.ProviderHost != "" && repo.ProviderOwner != "" && repo.ProviderName != "" {
-		return "provider\x00" + repo.Provider + "\x00" + repo.ProviderHost + "\x00" + repo.ProviderOwner + "\x00" + repo.ProviderName
+	base, err := s.repoCloneLocation.ExpandedBasePath()
+	if err != nil || base == "" {
+		return
 	}
-	return "id\x00" + repo.ID
+	repository.ManagedClone = isWithinRoot(repository.LocalPath, base)
 }
 
 // dedupeRepositoriesByIdentity collapses rows that share a
-// repositoryIdentityKey — e.g. two rows for the same local_path left behind
+// Repository.IdentityKey — e.g. two rows for the same local_path left behind
 // by a resolver race, or the same provider repo registered twice — down to
 // one. Keeps the earliest-created row per key (ties broken by the smaller
 // ID), matching the winner FindOrCreateRepository /
@@ -1823,12 +1853,26 @@ func dedupeRepositoriesByIdentity(repos []*models.Repository) []*models.Reposito
 		if repo == nil {
 			continue
 		}
-		key := repositoryIdentityKey(repo)
+		key := repo.IdentityKey()
 		current, ok := winners[key]
+		winner := current
 		if !ok || repo.CreatedAt.Before(current.CreatedAt) ||
 			(repo.CreatedAt.Equal(current.CreatedAt) && repo.ID < current.ID) {
-			winners[key] = repo
+			winner = repo
 		}
+		if ok {
+			winner.ManagedClone = winner.ManagedClone || current.ManagedClone || repo.ManagedClone
+			winner.TaskWorktree = winner.TaskWorktree || current.TaskWorktree || repo.TaskWorktree
+			if repo.LastUsedAt != nil && (winner.LastUsedAt == nil || repo.LastUsedAt.After(*winner.LastUsedAt)) {
+				lastUsed := *repo.LastUsedAt
+				winner.LastUsedAt = &lastUsed
+			}
+			if current.LastUsedAt != nil && (winner.LastUsedAt == nil || current.LastUsedAt.After(*winner.LastUsedAt)) {
+				lastUsed := *current.LastUsedAt
+				winner.LastUsedAt = &lastUsed
+			}
+		}
+		winners[key] = winner
 	}
 	deduped := make([]*models.Repository, 0, len(winners))
 	seen := make(map[string]struct{}, len(winners))
@@ -1836,7 +1880,7 @@ func dedupeRepositoriesByIdentity(repos []*models.Repository) []*models.Reposito
 		if repo == nil {
 			continue
 		}
-		key := repositoryIdentityKey(repo)
+		key := repo.IdentityKey()
 		if _, done := seen[key]; done {
 			continue
 		}
@@ -2384,6 +2428,11 @@ func (s *Service) CreateExecutorProfile(ctx context.Context, req *CreateExecutor
 			return nil, err
 		}
 	}
+	preparedEnv, err := prepareExecutorProfileEnv(req.EnvVars, nil, executor.Type)
+	if err != nil {
+		return nil, err
+	}
+	req.EnvVars = preparedEnv
 	if err := s.validateGlobalProfileEnvRefs(ctx, req.EnvVars); err != nil {
 		return nil, err
 	}
@@ -2423,6 +2472,8 @@ func (s *Service) UpdateExecutorProfile(ctx context.Context, id string, req *Upd
 	if err != nil {
 		return nil, err
 	}
+	expectedEnv := append([]models.ProfileEnvVar(nil), profile.EnvVars...)
+	profile.ExpectedCredentialEnv = &expectedEnv
 	executor, err := s.GetExecutor(ctx, profile.ExecutorID)
 	if err != nil {
 		return nil, err
@@ -2491,10 +2542,12 @@ func (s *Service) UpdateExecutorProfile(ctx context.Context, id string, req *Upd
 		if err := s.validateGlobalProfileEnvRefs(ctx, req.EnvVars, profile.EnvVars); err != nil {
 			return nil, err
 		}
-		if executor.Type == models.ExecutorTypeSprites {
-			req.EnvVars = mergeSpritesTokenEnvVars(profile.EnvVars, req.EnvVars)
+		preparedEnv, err := prepareExecutorProfileEnv(req.EnvVars, profile.EnvVars, executor.Type, req.RemovedWorkspaceSecretSlotIDs...)
+		if err != nil {
+			return nil, err
 		}
-		profile.EnvVars = req.EnvVars
+		req.EnvVars = preparedEnv
+		profile.EnvVars = preparedEnv
 	}
 	var updateErr error
 	if req.ExpectedUpdatedAt != nil {

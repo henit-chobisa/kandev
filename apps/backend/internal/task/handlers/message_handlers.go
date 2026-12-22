@@ -299,16 +299,17 @@ func (h *MessageHandlers) injectMessageContext(
 	}
 	includeWorktreeAdoption, _ := h.resolveWorktreeAdoptionGuidance(ctx, req.TaskID, req.TaskSessionID)
 	return sysprompt.InjectKandevContextWithOptions(req.TaskID, req.TaskSessionID, content, sysprompt.KandevContextOptions{
-		BuiltinPackages:                req.builtinPackages,
-		RequiresCompletionSignal:       requiresSignal,
-		IncludeCoordinatorTaskControls: !configMode,
-		IncludeTaskTitleTool:           !configMode && titleOwner,
-		IncludeCanvasGuidance:          includeCanvasGuidance,
-		IncludeWorktreeAdoption:        includeWorktreeAdoption,
-		Autopilot:                      task.Autopilot,
-		IncludeUserQuestionTool:        !task.Autopilot && !sessionResp.Session.IsPassthrough,
-		IncludeParentQuestionTool:      task.Autopilot && task.ParentID != "",
-		IncludePostMessageTool:         h.resolvePostMessageGuidance(ctx, req.TaskID, req.TaskSessionID),
+		BuiltinPackages:                  req.builtinPackages,
+		RequiresCompletionSignal:         requiresSignal,
+		IncludeCoordinatorTaskControls:   !configMode,
+		IncludeTaskTitleTool:             !configMode && titleOwner,
+		IncludeCanvasGuidance:            includeCanvasGuidance,
+		IncludeTaskChangeRequestGuidance: !configMode,
+		IncludeWorktreeAdoption:          includeWorktreeAdoption,
+		Autopilot:                        task.Autopilot,
+		IncludeUserQuestionTool:          !task.Autopilot && !sessionResp.Session.IsPassthrough,
+		IncludeParentQuestionTool:        task.Autopilot && task.ParentID != "",
+		IncludePostMessageTool:           h.resolvePostMessageGuidance(ctx, req.TaskID, req.TaskSessionID),
 	}, referenceContext, trustedPromptContext, pullRequestTargetContext)
 }
 
@@ -1046,6 +1047,9 @@ func (h *MessageHandlers) wsAddMessage(ctx context.Context, msg *ws.Message) (*w
 		req.canvasGuidanceResolved = canvasGuidanceResolved
 		req.includeCanvasGuidance = includeCanvasGuidance
 	}
+	if err := h.service.AdmitProjectWorkerChat(admissionCtx, req.TaskID); err != nil {
+		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeConflict, err.Error(), nil)
+	}
 	initialBriefRequest := req
 	initialTaskBrief := h.prepareInitialTaskBriefCandidate(
 		ctx, initialBriefRequest, sessionResp, task, configMode, startCreatedSession, titleOwner, hasMessageContent,
@@ -1590,7 +1594,8 @@ func validateAddMessageRequest(req wsAddMessageRequest) string {
 	if len(req.ClientMessageID) > 128 {
 		return "client_message_id is too long"
 	}
-	if strings.HasPrefix(req.ClientMessageID, models.WorkflowReviewNoChangesMessageIDPrefix) {
+	if strings.HasPrefix(req.ClientMessageID, models.WorkflowReviewNoChangesMessageIDPrefix) ||
+		strings.HasPrefix(req.ClientMessageID, models.WorkflowReplacementAttachFailedMessageIDPrefix) {
 		return "client_message_id uses a reserved prefix"
 	}
 	if (len(req.PlanCommentRefs) > 0 || len(req.PreviewFeedbackRefs) > 0) && req.ClientMessageID == "" {
@@ -2106,7 +2111,7 @@ func (h *MessageHandlers) forwardMessageAsPrompt(
 			trustedPromptContext, promptReferencesPrepared, references, initialTaskBriefDispatchOwner, deliverySubmissionID, err,
 		)
 	}
-	if err != nil && h.queuePromptIfCapacityRefused(
+	if err != nil && h.queuePromptIfAdmissionDeferred(
 		ctx, taskID, sessionID, content, model, planMode, attachments, deliverySubmissionID, err,
 	) {
 		return
@@ -2198,11 +2203,11 @@ func (h *MessageHandlers) queuePromptIfRuntimeUnavailable(
 	return true
 }
 
-// queuePromptIfCapacityRefused turns an accepted direct message into durable
+// queuePromptIfAdmissionDeferred turns an accepted direct message into durable
 // pending input when its fallback dispatch (for example a steer that is no
 // longer eligible) loses the capacity race. The transcript already exists, so
 // the queue receipt carries its identity and records no second row.
-func (h *MessageHandlers) queuePromptIfCapacityRefused(
+func (h *MessageHandlers) queuePromptIfAdmissionDeferred(
 	ctx context.Context,
 	taskID, sessionID, content, model string,
 	planMode bool,
@@ -2210,8 +2215,10 @@ func (h *MessageHandlers) queuePromptIfCapacityRefused(
 	deliverySubmissionID string,
 	promptErr error,
 ) bool {
-	if !orchestrator.IsMessageTurnCapacityRefusal(promptErr) || h.orchestrator == nil ||
-		deliverySubmissionID == "" {
+	capacityDeferred := orchestrator.IsMessageTurnCapacityRefusal(promptErr)
+	providerDeferred := errors.Is(promptErr, lifecycle.ErrProviderMCPApplicationPending)
+	if (!capacityDeferred && !providerDeferred) || errors.Is(promptErr, orchestrator.ErrSessionRecoveryRequired) ||
+		h.orchestrator == nil || deliverySubmissionID == "" {
 		return false
 	}
 	session, err := h.service.GetTaskSession(ctx, sessionID)
@@ -2232,7 +2239,7 @@ func (h *MessageHandlers) queuePromptIfCapacityRefused(
 	if queueErr := h.orchestrator.QueueUserPrompt(
 		ctx, taskID, sessionID, content, model, planMode, attachments, queueMetadata, true,
 	); queueErr != nil {
-		h.logger.Warn("failed to queue prompt after capacity refusal",
+		h.logger.Warn("failed to queue prompt after admission deferral",
 			zap.String("task_id", taskID),
 			zap.String("session_id", sessionID),
 			zap.Error(queueErr))
@@ -2241,7 +2248,7 @@ func (h *MessageHandlers) queuePromptIfCapacityRefused(
 	if registrar, ok := h.orchestrator.(messageCapacityWaitRegistrar); ok {
 		registrar.RegisterMessageCapacityWait(ctx, taskID, sessionID, "")
 	}
-	h.logger.Info("queued accepted prompt until session ceiling capacity is available",
+	h.logger.Info("queued accepted prompt after admission deferral",
 		zap.String("task_id", taskID),
 		zap.String("session_id", sessionID))
 	return true

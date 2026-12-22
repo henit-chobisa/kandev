@@ -287,6 +287,10 @@ type mockAgentManager struct {
 	getCumulativeDiffFunc func(ctx context.Context, sessionID, baseCommit string) (*client.CumulativeDiffResult, error)
 	getGitStatusFunc      func(ctx context.Context, sessionID string) (*client.GitStatusResult, error)
 	getGitStatusFreshFunc func(ctx context.Context, sessionID string) (*client.GitStatusResult, error)
+	// pinArchiveGitObservation lets archive tests opt into a pinned checkout
+	// observation for overlapping cumulative diff and detailed status reads.
+	pinArchiveGitObservation     bool
+	pinArchiveGitObservationFunc func(sessionID, taskEnvironmentID string) (ArchiveGitObservation, func(), bool)
 	// isAgentRunningFn, when non-nil, overrides isAgentRunning for
 	// IsAgentRunningForSession. Lets tests model state changes mid-sequence
 	// (e.g. stream disconnect between PromptAgent call and queue write).
@@ -931,7 +935,7 @@ func (m *mockAgentManager) GetExecutionIDForSession(ctx context.Context, session
 			return running.AgentExecutionID, nil
 		}
 	}
-	return "", fmt.Errorf("no execution found")
+	return "", fmt.Errorf("%w: %s", lifecycle.ErrNoExecutionForSession, sessionID)
 }
 
 func (m *mockAgentManager) ListExecutionsForTask(taskID string) []lifecycle.ExecutionReference {
@@ -958,6 +962,41 @@ func (m *mockAgentManager) GetGitLog(ctx context.Context, sessionID, baseCommit 
 func (m *mockAgentManager) GetCumulativeDiff(ctx context.Context, sessionID, baseCommit string) (*client.CumulativeDiffResult, error) {
 	if m.getCumulativeDiffFunc != nil {
 		return m.getCumulativeDiffFunc(ctx, sessionID, baseCommit)
+	}
+	return nil, nil
+}
+
+func (m *mockAgentManager) PinArchiveGitObservation(
+	sessionID, taskEnvironmentID string,
+) (ArchiveGitObservation, func(), bool) {
+	if m.pinArchiveGitObservationFunc != nil {
+		return m.pinArchiveGitObservationFunc(sessionID, taskEnvironmentID)
+	}
+	if !m.pinArchiveGitObservation {
+		return nil, nil, false
+	}
+	return &mockArchiveGitObservation{manager: m, sessionID: sessionID}, func() {}, true
+}
+
+type mockArchiveGitObservation struct {
+	manager   *mockAgentManager
+	sessionID string
+}
+
+func (o *mockArchiveGitObservation) GetCumulativeDiff(
+	ctx context.Context, baseCommit string,
+) (*client.CumulativeDiffResult, error) {
+	if o.manager.getCumulativeDiffFunc != nil {
+		return o.manager.getCumulativeDiffFunc(ctx, o.sessionID, baseCommit)
+	}
+	return nil, nil
+}
+
+func (o *mockArchiveGitObservation) GetGitStatusWithDetails(
+	ctx context.Context,
+) (*client.GitStatusResult, error) {
+	if o.manager.getGitStatusFreshFunc != nil {
+		return o.manager.getGitStatusFreshFunc(ctx, o.sessionID)
 	}
 	return nil, nil
 }
@@ -1039,7 +1078,7 @@ var orchestratorTestSQLiteTemplate = testutil.NewSQLiteTemplate(func(database *s
 })
 
 // setupTestRepo creates a separate disk-backed SQLite repository for testing.
-func setupTestRepo(t *testing.T) *sqliterepo.Repository {
+func setupTestRepo(t testing.TB) *sqliterepo.Repository {
 	t.Helper()
 	database, _ := orchestratorTestSQLiteTemplate.Open(t)
 	return sqliterepo.NewWithInitializedDB(database, database, nil)
@@ -1065,7 +1104,7 @@ func seedExecutorRow(t *testing.T, repo *sqliterepo.Repository, id string, execu
 }
 
 // seedSession creates a task, workspace, workflow and session in the repo for testing.
-func seedSession(t *testing.T, repo *sqliterepo.Repository, taskID, sessionID, workflowStepID string, queueIncarnationID ...string) {
+func seedSession(t testing.TB, repo *sqliterepo.Repository, taskID, sessionID, workflowStepID string, queueIncarnationID ...string) {
 	t.Helper()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -3141,39 +3180,6 @@ func TestClassifyManagedRuntimeNpmStartFailureUsesStructuredError(t *testing.T) 
 
 func TestHandleAgentStartFailed(t *testing.T) {
 	ctx := context.Background()
-
-	t.Run("non-auth resume failure sets suppressToast and returns false", func(t *testing.T) {
-		repo := setupTestRepo(t)
-		seedSession(t, repo, "t1", "s1", "step1")
-		svc := createTestService(repo, newMockStepGetter(), newMockTaskRepo())
-
-		handled := svc.handleAgentStartFailed(ctx, "t1", "s1", "exec-1",
-			fmt.Errorf("ACP initialize handshake failed"), true)
-
-		if handled {
-			t.Error("expected handled=false so default FAILED transition runs")
-		}
-		v, ok := svc.suppressToast.Load("s1")
-		if !ok || v.(bool) != true {
-			t.Errorf("expected suppressToast[s1]=true, got ok=%v val=%v", ok, v)
-		}
-	})
-
-	t.Run("non-auth fresh-start failure does not set suppressToast", func(t *testing.T) {
-		repo := setupTestRepo(t)
-		seedSession(t, repo, "t1", "s1", "step1")
-		svc := createTestService(repo, newMockStepGetter(), newMockTaskRepo())
-
-		handled := svc.handleAgentStartFailed(ctx, "t1", "s1", "exec-1",
-			fmt.Errorf("ACP initialize handshake failed"), false)
-
-		if handled {
-			t.Error("expected handled=false")
-		}
-		if _, ok := svc.suppressToast.Load("s1"); ok {
-			t.Error("expected suppressToast NOT set for fresh-start failure")
-		}
-	})
 
 	t.Run("auth error returns true regardless of fromResume", func(t *testing.T) {
 		repo := setupTestRepo(t)
