@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, memo } from "react";
+import { memo } from "react";
 import { IconBrain } from "@tabler/icons-react";
 import type { Message } from "@/lib/types/http";
 import type { RichMetadata } from "@/components/task/chat/types";
@@ -9,6 +9,7 @@ import { useChatTextMotion } from "../chat-motion";
 import { MemoizedMarkdown } from "@/components/shared/memoized-markdown";
 import { ExpandableRow } from "./expandable-row";
 import { useTranslation } from "react-i18next";
+import { useRetainedState } from "../retained-row-state";
 
 // Strip markdown formatting for inline display
 function stripMarkdown(text: string): string {
@@ -56,7 +57,7 @@ export const ThinkingMessage = memo(function ThinkingMessage({
 }) {
   const { t } = useTranslation();
   const animateText = useChatTextMotion();
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useRetainedState("thinking", false);
   const metadata = comment.metadata as RichMetadata | undefined;
   const text = metadata?.thinking ?? comment.content;
 

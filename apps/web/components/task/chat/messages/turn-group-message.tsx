@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, memo, useMemo } from "react";
+import { useCallback, memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { GridSpinner } from "@/components/grid-spinner";
@@ -11,6 +11,7 @@ import { hasProjectedShellOutput, type ToolCallMetadata } from "@/components/tas
 import { MessageRenderer } from "@/components/task/chat/message-renderer";
 import { isSubagentEffectivelyActive } from "@/components/task/chat/messages/tool-subagent-message";
 import { isContextCompactionEffectivelyActive } from "@/components/task/chat/messages/context-compaction-message";
+import { useRetainedState } from "../retained-row-state";
 
 type TurnGroupMessageProps = {
   group: TurnGroup;
@@ -274,7 +275,7 @@ function RepeatedToolSummary({
   renderProps: MessageRenderProps;
 }) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useRetainedState("repeated-tools", false, entry.messages[0]?.id);
   const count = entry.messages.length;
   return (
     <div data-testid="repeated-tool-summary" className="text-xs text-muted-foreground">
@@ -361,7 +362,11 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
   const isGroupRunning = hasRunningTool(group.messages, isTurnActive);
   const hasPending = hasPendingPermission(group.messages, permissionsByToolCallId);
 
-  const [manualExpandState, setManualExpandState] = useState<boolean | null>(null);
+  const [manualExpandState, setManualExpandState] = useRetainedState<boolean | null>(
+    "turn-group",
+    null,
+    group.id,
+  );
 
   // Auto behavior: expand if running, has pending, or is the last group while turn is active
   const autoExpanded = isGroupRunning || hasPending || (isTurnActive && isLastGroup);

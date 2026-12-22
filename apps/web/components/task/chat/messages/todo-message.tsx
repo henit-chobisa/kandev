@@ -8,6 +8,7 @@ import type { TodoSnapshot } from "@/components/task/chat/types";
 import { ExpandableRow } from "./expandable-row";
 import { StatusIcon, resolveStatus } from "../todo-indicator";
 import { useTranslation } from "react-i18next";
+import { useRetainedState } from "../retained-row-state";
 
 type TodoItem = {
   text: string;
@@ -122,7 +123,7 @@ export function TodoMessage({
   const { t } = useTranslation();
   const todoItems = parseTodos(comment);
   const snapshots = parseSnapshots(comment);
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const [isExpanded, setIsExpanded] = useRetainedState("todo", defaultExpanded);
 
   if (!todoItems.length) return null;
 

@@ -1,4 +1,5 @@
-import { useState, useCallback } from "react";
+import { useCallback } from "react";
+import { useRetainedState } from "../retained-row-state";
 
 /**
  * Manages expandable row state for tool message components.
@@ -11,8 +12,11 @@ import { useState, useCallback } from "react";
  * @param autoExpanded - Whether the row should be auto-expanded (e.g. when running)
  */
 export function useExpandState(status: string | undefined, autoExpanded: boolean) {
-  const [manualExpandState, setManualExpandState] = useState<boolean | null>(null);
-  const [prevStatus, setPrevStatus] = useState(status);
+  const [manualExpandState, setManualExpandState] = useRetainedState<boolean | null>(
+    "expand",
+    null,
+  );
+  const [prevStatus, setPrevStatus] = useRetainedState("expand-status", status);
 
   // Reset manual state when status changes (allows auto-expand behavior to resume)
   // This uses React's recommended pattern for deriving state from props changes.

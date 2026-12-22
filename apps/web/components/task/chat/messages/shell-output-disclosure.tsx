@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@kandev/ui/collapsible";
@@ -12,6 +11,7 @@ import { isTerminalToolCallStatus, normalizeToolCallStatus } from "@/lib/utils/t
 import type { ShellExecOutputSummary } from "../types";
 import { useTranslation } from "react-i18next";
 import { t } from "@/lib/i18n";
+import { useRetainedState } from "../retained-row-state";
 
 type ShellOutputDisclosureProps = {
   sessionId: string;
@@ -127,7 +127,7 @@ export function ShellOutputDisclosure({
   summary,
 }: ShellOutputDisclosureProps) {
   const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useRetainedState("shell-output", false, messageId);
   const output = useShellCommandOutput({ sessionId, messageId, isOpen, messageStatus });
   const label = formatOutputSize(summary);
 

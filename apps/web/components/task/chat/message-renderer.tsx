@@ -40,6 +40,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { t } from "@/lib/i18n";
 import { isDismissedGitPushErrorMessage } from "@/lib/utils/git-push-error-message";
+import { RetainedStateScope } from "./retained-row-state";
 
 type AdapterContext = {
   isTaskDescription: boolean;
@@ -566,9 +567,13 @@ export const MessageRenderer = memo(function MessageRenderer({
   const adapter =
     adapters.find((entry) => entry.matches(comment, ctx)) ?? adapters[adapters.length - 1];
   const content = adapter.render(comment, ctx);
-  return isTaskDescription ? (
-    content
-  ) : (
-    <ChatMotionItem messageId={comment.id}>{content}</ChatMotionItem>
+  return (
+    <RetainedStateScope id={comment.id}>
+      {isTaskDescription ? (
+        content
+      ) : (
+        <ChatMotionItem messageId={comment.id}>{content}</ChatMotionItem>
+      )}
+    </RetainedStateScope>
   );
 });

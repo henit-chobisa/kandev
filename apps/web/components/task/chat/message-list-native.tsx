@@ -27,6 +27,8 @@ import { OLDER_PAGE_LIMIT, useLazyLoadMessages } from "@/hooks/use-lazy-load-mes
 import { useSessionTurn } from "@/hooks/domains/session/use-session-turn";
 import { MessageListFooter } from "./message-list-footer";
 import { findMessageRow, useNativeScrollManagement } from "./message-list-native-scroll";
+import { TranscriptVirtualRows, type TranscriptVirtualRowsHandle } from "./transcript-virtual-rows";
+import { RetainedRowStateProvider } from "./retained-row-state";
 import { scheduleAfterPanelRestore, useActivationPending } from "./transcript-auto-scroll";
 import { useTranscriptAutoScrollEnabled } from "./use-transcript-auto-scroll-enabled";
 import { useDockviewStore } from "@/lib/state/dockview-store";
@@ -191,6 +193,8 @@ type NativeMessageListScrollParams = {
   /** Changes when transcript status rows can add/remove space above messages. */
   scrollLayoutKey: string;
   isVisible: boolean;
+  /** Mounts a virtualized row before a DOM-located scroll looks for it. */
+  ensureRowMounted: (itemKey: string) => void;
 };
 
 type ScrollToDividerOptions = {
@@ -330,9 +334,10 @@ function useNativeMessageListScroll(params: NativeMessageListScrollParams) {
     onLatestVisibilityChange,
     scrollLayoutKey,
     isVisible,
+    ensureRowMounted,
   } = params;
   const {
-    handleScrollToMessage,
+    handleScrollToMessage: scrollToMountedMessage,
     claimReaderPosition,
     isReaderPositionClaimed,
     scrollToLatest: handleScrollToLatest,
@@ -357,6 +362,13 @@ function useNativeMessageListScroll(params: NativeMessageListScrollParams) {
     loadMore,
     isVisible,
   });
+  const handleScrollToMessage = useCallback(
+    (...args: Parameters<typeof scrollToMountedMessage>) => {
+      ensureRowMounted(args[0]);
+      return scrollToMountedMessage(...args);
+    },
+    [ensureRowMounted, scrollToMountedMessage],
+  );
   const anchoredBarOffsetPx = anchoredBarScrollOffsetPx(anchoredBarHeight);
   useEffect(() => {
     scrollRef.current?.style.setProperty("--anchored-bar-h", `${anchoredBarOffsetPx}px`);
@@ -495,6 +507,13 @@ type NativeMessageListBodyProps = {
   launchErrorOwned: boolean;
   launchErrorStamp?: string;
   launchErrorOccurredAt?: string;
+  virtualRows: TranscriptVirtualRowsWiring;
+};
+
+type TranscriptVirtualRowsWiring = {
+  handleRef: React.RefObject<TranscriptVirtualRowsHandle | null>;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  pinnedKeys: readonly (string | null | undefined)[];
 };
 
 /**
@@ -678,6 +697,7 @@ function NativeMessageListBody({
   launchErrorOwned,
   launchErrorStamp,
   launchErrorOccurredAt,
+  virtualRows,
 }: NativeMessageListBodyProps) {
   return (
     <div className="p-4" data-chat-content>
@@ -717,6 +737,7 @@ function NativeMessageListBody({
         streamingMessageId={streamingMessageId}
         onScrollToMessage={onScrollToMessage}
         dividerBeforeItemKey={dividerBeforeItemKey}
+        virtualRows={virtualRows}
       />
 
       <NativeMessageListFooter
@@ -758,28 +779,25 @@ type TranscriptMessageItemsProps = Pick<
   | "streamingMessageId"
   | "onScrollToMessage"
   | "dividerBeforeItemKey"
+  | "virtualRows"
 >;
 
-function TranscriptMessageItems({
-  items,
-  permissionsByToolCallId,
-  childrenByParentToolCallId,
-  taskId,
-  sessionId,
-  worktreePath,
-  onOpenFile,
-  onOpenHistoricalDiff,
-  turnChangeSummaries,
-  messageHistoryHasMore,
-  showTurnChangedFiles,
-  lastTurnGroupId,
-  activeTurnId,
-  streamingMessageId,
-  onScrollToMessage,
-  dividerBeforeItemKey,
-}: TranscriptMessageItemsProps) {
-  const fallbackByItem = new Map<number, NonNullable<MessageListProps["turnChangeSummaries"]>>();
-  if (sessionId) {
+/** Transcripts up to this many rows render every row; longer ones mount a window. */
+export const VIRTUALIZE_FROM_ROWS = 150;
+
+type TurnChangeSummaries = NonNullable<MessageListProps["turnChangeSummaries"]>;
+const NO_FALLBACK_SUMMARIES: TurnChangeSummaries = [];
+
+function useTurnChangeFallbacks(
+  items: RenderItem[],
+  sessionId: string | null,
+  turnChangeSummaries: TurnChangeSummaries,
+  messageHistoryHasMore: boolean,
+  showTurnChangedFiles: boolean,
+) {
+  return useMemo(() => {
+    const fallbackByItem = new Map<number, TurnChangeSummaries>();
+    if (!sessionId) return fallbackByItem;
     turnChangeSummaries.forEach((summary) => {
       if (!isTurnChangeCardVisible(summary)) return;
       if (
@@ -797,31 +815,42 @@ function TranscriptMessageItems({
       bucket.push(summary);
       fallbackByItem.set(index, bucket);
     });
-  }
-  return items.map((item, itemIndex) => (
-    <div key={getItemKey(item)}>
-      <MessageRow
-        item={item}
-        sessionId={sessionId}
-        permissionsByToolCallId={permissionsByToolCallId}
-        childrenByParentToolCallId={childrenByParentToolCallId}
-        taskId={taskId}
-        worktreePath={worktreePath}
-        onOpenFile={onOpenFile}
-        isLastGroup={item.type === "turn_group" && item.id === lastTurnGroupId}
-        activeTurnId={activeTurnId}
-        streamingMessageId={streamingMessageId}
-        onScrollToMessage={onScrollToMessage}
-        dividerBeforeItemKey={dividerBeforeItemKey}
-      />
+    return fallbackByItem;
+  }, [items, sessionId, turnChangeSummaries, messageHistoryHasMore, showTurnChangedFiles]);
+}
+
+type TranscriptItemRowProps = Omit<
+  TranscriptMessageItemsProps,
+  "items" | "messageHistoryHasMore" | "lastTurnGroupId" | "turnChangeSummaries" | "virtualRows"
+> & {
+  item: RenderItem;
+  isLastGroup: boolean;
+  summaries: TurnChangeSummaries;
+  fallbacks: TurnChangeSummaries;
+};
+
+/** One transcript item: its message row, its turn's changed-files cards, and fallbacks. */
+const TranscriptItemRow = memo(function TranscriptItemRow({
+  item,
+  isLastGroup,
+  summaries,
+  fallbacks,
+  sessionId,
+  showTurnChangedFiles,
+  onOpenHistoricalDiff,
+  ...rowProps
+}: TranscriptItemRowProps) {
+  return (
+    <>
+      <MessageRow item={item} sessionId={sessionId} isLastGroup={isLastGroup} {...rowProps} />
       <TurnChangedFilesAfterMessage
         item={item}
         sessionId={sessionId}
-        summaries={turnChangeSummaries}
+        summaries={summaries}
         enabled={showTurnChangedFiles}
         onOpenDiff={onOpenHistoricalDiff}
       />
-      {(fallbackByItem.get(itemIndex) ?? []).map((summary) => (
+      {fallbacks.map((summary) => (
         <div
           key={`turn-change-fallback-${summary.id}`}
           data-transcript-fallback-anchor={summary.fallback_anchor}
@@ -833,8 +862,49 @@ function TranscriptMessageItems({
           />
         </div>
       ))}
-    </div>
-  ));
+    </>
+  );
+});
+
+function TranscriptMessageItems({
+  items,
+  turnChangeSummaries,
+  messageHistoryHasMore,
+  lastTurnGroupId,
+  virtualRows,
+  ...rowProps
+}: TranscriptMessageItemsProps) {
+  const fallbackByItem = useTurnChangeFallbacks(
+    items,
+    rowProps.sessionId,
+    turnChangeSummaries,
+    messageHistoryHasMore,
+    rowProps.showTurnChangedFiles,
+  );
+  const renderRow = (item: RenderItem, itemIndex: number) => (
+    <TranscriptItemRow
+      item={item}
+      isLastGroup={item.type === "turn_group" && item.id === lastTurnGroupId}
+      summaries={turnChangeSummaries}
+      fallbacks={fallbackByItem.get(itemIndex) ?? NO_FALLBACK_SUMMARIES}
+      {...rowProps}
+    />
+  );
+  if (items.length <= VIRTUALIZE_FROM_ROWS) {
+    return items.map((item, itemIndex) => (
+      <div key={getItemKey(item)}>{renderRow(item, itemIndex)}</div>
+    ));
+  }
+  return (
+    <TranscriptVirtualRows
+      ref={virtualRows.handleRef}
+      scrollRef={virtualRows.scrollRef}
+      items={items}
+      sessionId={rowProps.sessionId}
+      pinnedKeys={virtualRows.pinnedKeys}
+      renderRow={renderRow}
+    />
+  );
 }
 
 export function shouldRenderTurnChangeFallback(
@@ -983,6 +1053,49 @@ function getTranscriptHistoryPresentation(
   };
 }
 
+/** Rows located through the DOM by the scroll owners, so they stay mounted. */
+function useTranscriptPinnedKeys(params: {
+  items: RenderItem[];
+  dividerBeforeItemKey: string | null | undefined;
+  lastPromptMessageId: string | null | undefined;
+  lastPromptMessage: Message | null | undefined;
+  lastPromptUnloaded: boolean | undefined;
+  firstMessageId: string | null | undefined;
+  streamingMessageId: string | null;
+}) {
+  const {
+    items,
+    dividerBeforeItemKey,
+    lastPromptMessageId,
+    lastPromptMessage,
+    lastPromptUnloaded,
+    firstMessageId,
+    streamingMessageId,
+  } = params;
+  return useMemo(() => {
+    const neighbors =
+      lastPromptUnloaded && lastPromptMessage
+        ? findPromptNeighbors(items, lastPromptMessage)
+        : null;
+    return [
+      dividerBeforeItemKey,
+      lastPromptMessageId,
+      firstMessageId,
+      streamingMessageId,
+      neighbors?.olderKey,
+      neighbors?.newerKey,
+    ];
+  }, [
+    items,
+    dividerBeforeItemKey,
+    lastPromptMessageId,
+    lastPromptMessage,
+    lastPromptUnloaded,
+    firstMessageId,
+    streamingMessageId,
+  ]);
+}
+
 /**
  * Renders the transcript as plain DOM nodes with `overflow-anchor` for
  * scroll pinning. Wires together lazy-loading of older messages, the
@@ -1096,6 +1209,10 @@ export const NativeMessageList = memo(
     const lastTurnGroupId = useMemo(() => getLastTurnGroupId(visibleItems), [visibleItems]);
     const autoScrollEnabled = useTranscriptAutoScrollEnabled(sessionId);
     const motionEnabled = useChatMotion();
+    const virtualRowsRef = useRef<TranscriptVirtualRowsHandle>(null);
+    const ensureRowMounted = useCallback((itemKey: string) => {
+      virtualRowsRef.current?.ensureMounted(itemKey);
+    }, []);
     const { handleScrollToMessage, sentinelRef, retryLoadMore, showRecovery } =
       useNativeMessageListScroll({
         scrollRef,
@@ -1129,7 +1246,25 @@ export const NativeMessageList = memo(
           isWorking,
         ].join(":"),
         isVisible,
+        ensureRowMounted,
       });
+    const pinnedKeys = useTranscriptPinnedKeys({
+      items: visibleItems,
+      dividerBeforeItemKey,
+      lastPromptMessageId,
+      lastPromptMessage,
+      lastPromptUnloaded,
+      firstMessageId,
+      streamingMessageId,
+    });
+    const virtualRows = useMemo(
+      () => ({ handleRef: virtualRowsRef, scrollRef, pinnedKeys }),
+      [pinnedKeys],
+    );
+    const turnChangeSummaries = useMemo(
+      () => turnChanges.summaries.filter((summary) => isTurnChangeCardVisible(summary)),
+      [turnChanges.summaries],
+    );
 
     return (
       <SessionPanelContent
@@ -1152,45 +1287,46 @@ export const NativeMessageList = memo(
           messages={visibleMessages}
           live={isVisible && !messagesLoading && !historyRefreshPending && !isLoadingMore}
         >
-          <NativeMessageListBody
-            items={visibleItems}
-            messages={visibleMessages}
-            footerActionMessages={visibleFooterActionMessages}
-            permissionsByToolCallId={permissionsByToolCallId}
-            childrenByParentToolCallId={childrenByParentToolCallId}
-            taskId={taskId}
-            sessionId={sessionId}
-            isWorking={isWorking}
-            messagesLoading={messagesLoading}
-            sessionState={sessionState}
-            worktreePath={worktreePath}
-            onOpenFile={onOpenFile}
-            onOpenHistoricalDiff={onOpenHistoricalDiff}
-            turnChangeSummaries={turnChanges.summaries.filter((summary) =>
-              isTurnChangeCardVisible(summary),
-            )}
-            messageHistoryHasMore={hasMore}
-            showTurnChangedFiles={showTurnChangedFiles}
-            hasMore={hasMore}
-            isLoadingMore={isLoadingMore}
-            isInitialLoading={isInitialLoading}
-            showLoadingState={showLoadingState}
-            historyStatus={historyPresentation.historyStatus}
-            historyError={historyError}
-            onRetryHistory={onRetryHistory}
-            retryLoadMore={retryLoadMore}
-            showRecovery={showRecovery}
-            sentinelRef={sentinelRef}
-            lastTurnGroupId={lastTurnGroupId}
-            activeTurnId={effectiveActiveTurnId}
-            streamingMessageId={streamingMessageId}
-            onScrollToMessage={handleScrollToMessage}
-            autoScrollEnabled={autoScrollEnabled}
-            dividerBeforeItemKey={dividerBeforeItemKey}
-            launchErrorOwned={launchErrorOwned}
-            launchErrorStamp={launchErrorStamp}
-            launchErrorOccurredAt={launchErrorOccurredAt}
-          />
+          <RetainedRowStateProvider transcriptKey={sessionId}>
+            <NativeMessageListBody
+              items={visibleItems}
+              messages={visibleMessages}
+              footerActionMessages={visibleFooterActionMessages}
+              permissionsByToolCallId={permissionsByToolCallId}
+              childrenByParentToolCallId={childrenByParentToolCallId}
+              taskId={taskId}
+              sessionId={sessionId}
+              isWorking={isWorking}
+              messagesLoading={messagesLoading}
+              sessionState={sessionState}
+              worktreePath={worktreePath}
+              onOpenFile={onOpenFile}
+              onOpenHistoricalDiff={onOpenHistoricalDiff}
+              turnChangeSummaries={turnChangeSummaries}
+              messageHistoryHasMore={hasMore}
+              showTurnChangedFiles={showTurnChangedFiles}
+              hasMore={hasMore}
+              isLoadingMore={isLoadingMore}
+              isInitialLoading={isInitialLoading}
+              showLoadingState={showLoadingState}
+              historyStatus={historyPresentation.historyStatus}
+              historyError={historyError}
+              onRetryHistory={onRetryHistory}
+              retryLoadMore={retryLoadMore}
+              showRecovery={showRecovery}
+              sentinelRef={sentinelRef}
+              lastTurnGroupId={lastTurnGroupId}
+              activeTurnId={effectiveActiveTurnId}
+              streamingMessageId={streamingMessageId}
+              onScrollToMessage={handleScrollToMessage}
+              autoScrollEnabled={autoScrollEnabled}
+              dividerBeforeItemKey={dividerBeforeItemKey}
+              launchErrorOwned={launchErrorOwned}
+              launchErrorStamp={launchErrorStamp}
+              launchErrorOccurredAt={launchErrorOccurredAt}
+              virtualRows={virtualRows}
+            />
+          </RetainedRowStateProvider>
         </ChatMotionProvider>
       </SessionPanelContent>
     );

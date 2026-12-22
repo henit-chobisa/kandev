@@ -9,6 +9,7 @@ import { agentTaskReferenceComponents } from "./agent-task-reference-components"
 import type { Message } from "@/lib/types/http";
 import { useTranslation } from "react-i18next";
 import { t } from "@/lib/i18n";
+import { useRetainedState } from "../retained-row-state";
 
 function parsePlanContent(text: string): { title: string; body: string } {
   const lines = text.split("\n");
@@ -59,7 +60,7 @@ export const AgentPlanMessage = memo(function AgentPlanMessage({
   onOpenFile?: (path: string) => void;
 }) {
   const { t } = useTranslation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useRetainedState("plan-collapsed", false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const text = comment.content;
 

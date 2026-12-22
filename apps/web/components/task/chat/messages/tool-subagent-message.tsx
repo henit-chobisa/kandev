@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, memo } from "react";
+import { useCallback, memo } from "react";
 import { IconCheck, IconChevronDown, IconChevronRight, IconX } from "@tabler/icons-react";
 import { GridSpinner } from "@/components/grid-spinner";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { SubagentMetaRow } from "@/components/task/chat/messages/subagent-meta-r
 import { isTerminalToolCallStatus } from "@/lib/utils/tool-call-status";
 import { normalizeToolCallStatus } from "./tool-status";
 import { useTranslation } from "react-i18next";
+import { useRetainedState } from "../retained-row-state";
 
 type ToolSubagentMessageProps = {
   comment: Message;
@@ -412,7 +413,10 @@ export const ToolSubagentMessage = memo(function ToolSubagentMessage({
   const subagentType = subagentTask?.subagent_type || t("common:task");
 
   // Track manual override state - null means "use auto behavior"
-  const [manualExpandState, setManualExpandState] = useState<boolean | null>(null);
+  const [manualExpandState, setManualExpandState] = useRetainedState<boolean | null>(
+    "subagent",
+    null,
+  );
 
   // Auto behavior: expand only while the subagent is active. On completion the
   // card auto-collapses to its header + metadata row, matching subagents that

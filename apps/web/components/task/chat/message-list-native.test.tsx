@@ -123,6 +123,7 @@ import {
   useNativeScrollManagement,
   useScrollToMessage,
 } from "./message-list-native-scroll";
+import { TRANSCRIPT_ROW_ESTIMATE_PX, TranscriptVirtualRows } from "./transcript-virtual-rows";
 
 const DIVIDER_KEY = "m2";
 const DIVIDER_SCROLL_CONTAINER_TEST_ID = "divider-scroll-container";
@@ -4341,3 +4342,249 @@ it.each([
     }
   },
 );
+
+const VIRTUAL_TRANSCRIPT_TEST_ID = "virtual-transcript";
+const VIRTUAL_VIEWPORT_PX = 600;
+const VIRTUAL_SESSION_ID = "virtual-session";
+
+type FakeTranscriptLayout = { scrollTop: number; heights: Map<string, number> };
+
+/** A block layout for the virtual transcript in happy-dom: rows and spacers stack
+ *  in the rows container, every row is TRANSCRIPT_ROW_ESTIMATE_PX tall unless
+ *  `heights` says otherwise, and the scroller shows VIRTUAL_VIEWPORT_PX. */
+function installFakeTranscriptLayout(layout: FakeTranscriptLayout) {
+  const isScroller = (el: unknown): boolean =>
+    el instanceof HTMLElement && el.dataset.testid === VIRTUAL_TRANSCRIPT_TEST_ID;
+  const rowsOf = (scroller: Element) =>
+    Array.from(scroller.querySelector("[data-transcript-rows]")?.children ?? []);
+  const heightOf = (el: Element): number => {
+    if (!(el instanceof HTMLElement)) return 0;
+    if (el.dataset.transcriptSpacer !== undefined) return parseFloat(el.style.height) || 0;
+    const row = el.matches("[id^='msg-']") ? el : el.querySelector("[id^='msg-']");
+    if (!row) return 0;
+    return layout.heights.get(row.id.slice("msg-".length)) ?? TRANSCRIPT_ROW_ESTIMATE_PX;
+  };
+  const contentHeight = (scroller: Element) =>
+    rowsOf(scroller).reduce((sum, child) => sum + heightOf(child), 0);
+  const topOf = (scroller: Element, el: Element) => {
+    let top = 0;
+    for (const child of rowsOf(scroller)) {
+      if (child === el || child.contains(el)) return top;
+      top += heightOf(child);
+    }
+    return 0;
+  };
+  const scrollerOf = (el: Element) =>
+    el.closest<HTMLElement>(`[data-testid='${VIRTUAL_TRANSCRIPT_TEST_ID}']`);
+  const setScrollTop = (scroller: HTMLElement, value: number) => {
+    const max = Math.max(0, contentHeight(scroller) - VIRTUAL_VIEWPORT_PX);
+    layout.scrollTop = Math.min(Math.max(0, value), max);
+  };
+  const originals: Array<[object, string, PropertyDescriptor]> = [];
+  const override = (proto: object, name: string, descriptor: PropertyDescriptor) => {
+    originals.push([proto, name, Object.getOwnPropertyDescriptor(proto, name)!]);
+    Object.defineProperty(proto, name, { configurable: true, ...descriptor });
+  };
+  const original = (proto: object, name: string) => Object.getOwnPropertyDescriptor(proto, name)!;
+  const offsetHeight = original(HTMLElement.prototype, "offsetHeight");
+  const clientHeight = original(HTMLElement.prototype, "clientHeight");
+  const scrollTop = original(Element.prototype, "scrollTop");
+  const scrollHeight = original(Element.prototype, "scrollHeight");
+  const rect = original(Element.prototype, "getBoundingClientRect");
+  override(HTMLElement.prototype, "offsetHeight", {
+    get(this: HTMLElement) {
+      if (isScroller(this)) return VIRTUAL_VIEWPORT_PX;
+      if (this.dataset.index !== undefined) return heightOf(this);
+      return offsetHeight.get!.call(this);
+    },
+  });
+  override(HTMLElement.prototype, "offsetWidth", { get: () => 800 });
+  override(HTMLElement.prototype, "clientHeight", {
+    get(this: HTMLElement) {
+      return isScroller(this) ? VIRTUAL_VIEWPORT_PX : clientHeight.get!.call(this);
+    },
+  });
+  override(Element.prototype, "scrollHeight", {
+    get(this: Element) {
+      return isScroller(this) ? contentHeight(this) : scrollHeight.get!.call(this);
+    },
+  });
+  override(Element.prototype, "scrollTop", {
+    get(this: Element) {
+      return isScroller(this) ? layout.scrollTop : scrollTop.get!.call(this);
+    },
+    set(this: Element, value: number) {
+      if (isScroller(this)) setScrollTop(this as HTMLElement, value);
+      else scrollTop.set!.call(this, value);
+    },
+  });
+  override(Element.prototype, "scrollTo", {
+    value(this: Element, options: ScrollToOptions) {
+      if (isScroller(this)) setScrollTop(this as HTMLElement, options.top ?? layout.scrollTop);
+    },
+  });
+  override(Element.prototype, "getBoundingClientRect", {
+    value(this: Element) {
+      if (isScroller(this)) return createRect(0, VIRTUAL_VIEWPORT_PX);
+      const scroller = scrollerOf(this);
+      if (!scroller) return rect.value.call(this);
+      if (this.hasAttribute("data-transcript-rows"))
+        return createRect(-layout.scrollTop, contentHeight(scroller));
+      const row = this.closest("[data-index], [data-transcript-spacer]");
+      if (!row) return createRect(-layout.scrollTop, 0);
+      return createRect(topOf(scroller, row) - layout.scrollTop, heightOf(row));
+    },
+  });
+  return () => {
+    for (const [proto, name, descriptor] of originals.reverse()) {
+      Object.defineProperty(proto, name, descriptor);
+    }
+  };
+}
+
+/** Unchanged rows keep their item identity across renders, as the processed list does. */
+const virtualRowItems = new Map<string, RenderItem>();
+const virtualRows = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, offset) => {
+    const id = `m${from + offset}`;
+    const item = virtualRowItems.get(id) ?? transcriptMessage(id);
+    virtualRowItems.set(id, item);
+    return item;
+  });
+
+function VirtualTranscriptHarness({
+  items,
+  messages = TEST_MESSAGES,
+  isLoadingMore = false,
+  enabled = true,
+}: {
+  items: RenderItem[];
+  messages?: Message[];
+  isLoadingMore?: boolean;
+  enabled?: boolean;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useNativeScrollManagement({
+    scrollRef,
+    items,
+    messages,
+    isWorking: false,
+    sessionId: VIRTUAL_SESSION_ID,
+    enabled,
+    hasUnreadDivider: false,
+    messagesLoading: false,
+    hasMore: true,
+    isLoadingMore,
+    loadMore: async () => 0,
+    isVisible: true,
+  });
+  return (
+    <div ref={scrollRef} className="chat-message-list" data-testid={VIRTUAL_TRANSCRIPT_TEST_ID}>
+      <div data-chat-content>
+        <TranscriptVirtualRows
+          scrollRef={scrollRef}
+          items={items}
+          sessionId={VIRTUAL_SESSION_ID}
+          pinnedKeys={[]}
+          renderRow={(item) => <div id={`msg-${getItemKey(item)}`} />}
+        />
+      </div>
+    </div>
+  );
+}
+
+const mountedRowIds = () =>
+  Array.from(
+    screen.getByTestId(VIRTUAL_TRANSCRIPT_TEST_ID).querySelectorAll("[id^='msg-']"),
+    (row) => row.id.slice("msg-".length),
+  );
+
+/** Moves the transcript as a reader would (a wheel, then the scroll); `follow`
+ *  skips the wheel so a bottom move keeps the transcript following. */
+const scrollVirtualTranscript = (layout: FakeTranscriptLayout, scrollTop: number, follow = false) =>
+  act(() => {
+    const scroller = screen.getByTestId(VIRTUAL_TRANSCRIPT_TEST_ID);
+    if (!follow) scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -120 }));
+    scroller.scrollTop = scrollTop;
+    scroller.dispatchEvent(new Event("scroll"));
+  });
+
+const rowTop = (id: string) =>
+  document.getElementById(`msg-${id}`)?.getBoundingClientRect().top ?? null;
+
+describe("virtualized transcript rows", () => {
+  let layout: FakeTranscriptLayout;
+  let restoreLayout: () => void;
+  beforeEach(() => {
+    layout = { scrollTop: 0, heights: new Map() };
+    restoreLayout = installFakeTranscriptLayout(layout);
+    // Rows report their size as soon as they are observed, as a browser does.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(element: Element) {
+          const blockSize = (element as HTMLElement).offsetHeight;
+          const entry = {
+            target: element,
+            borderBoxSize: [{ blockSize, inlineSize: 800 }],
+            contentRect: createRect(0, blockSize),
+          } as unknown as ResizeObserverEntry;
+          this.callback([entry], this as unknown as ResizeObserver);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    cleanup();
+    restoreLayout();
+    vi.unstubAllGlobals();
+  });
+
+  it("mounts only the rows near the viewport of a long transcript, plus the newest row", () => {
+    render(<VirtualTranscriptHarness items={virtualRows(0, 400)} />);
+    scrollVirtualTranscript(layout, 200 * TRANSCRIPT_ROW_ESTIMATE_PX);
+
+    const mounted = mountedRowIds();
+    expect(mounted.length).toBeLessThan(20);
+    expect(mounted).toEqual(expect.arrayContaining(["m200", "m203", "m399"]));
+    expect(rowTop("m200")).toBe(0);
+  });
+
+  it("keeps the reader's row mounted and in place when an older page lands above it", () => {
+    const view = render(<VirtualTranscriptHarness items={virtualRows(100, 160)} />);
+    scrollVirtualTranscript(layout, 30 * TRANSCRIPT_ROW_ESTIMATE_PX);
+    expect(rowTop("m130")).toBe(0);
+
+    view.rerender(<VirtualTranscriptHarness items={virtualRows(100, 160)} isLoadingMore />);
+    view.rerender(<VirtualTranscriptHarness items={virtualRows(80, 160)} />);
+    // An unrelated update lands before the browser reports the corrected scroll.
+    view.rerender(<VirtualTranscriptHarness items={virtualRows(80, 160)} />);
+    expect(rowTop("m130")).toBe(0);
+
+    scrollVirtualTranscript(layout, layout.scrollTop);
+    expect(rowTop("m130")).toBe(0);
+  });
+
+  it("stays at the bottom while the newest reply streams, with only a window mounted", () => {
+    const items = virtualRows(0, 300);
+    const view = render(<VirtualTranscriptHarness items={items} />);
+    scrollVirtualTranscript(layout, Number.MAX_SAFE_INTEGER, true);
+
+    for (const extra of [400, 900, 1600]) {
+      layout.heights.set("m299", TRANSCRIPT_ROW_ESTIMATE_PX + extra);
+      view.rerender(
+        <VirtualTranscriptHarness
+          items={items}
+          messages={[...TEST_MESSAGES, { id: `${extra}` } as Message]}
+        />,
+      );
+      const scroller = screen.getByTestId(VIRTUAL_TRANSCRIPT_TEST_ID);
+      expect(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight).toBe(0);
+    }
+    expect(mountedRowIds()).toContain("m299");
+    expect(mountedRowIds().length).toBeLessThan(20);
+  });
+});
