@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -75,6 +76,7 @@ type httpUpdateRepositoryScriptRequest struct {
 	Name     *string `json:"name"`
 	Command  *string `json:"command"`
 	Position *int    `json:"position"`
+	Status   *string `json:"status"`
 }
 
 func (h *RepositoryHandlers) httpUpdateRepositoryScript(c *gin.Context) {
@@ -87,7 +89,12 @@ func (h *RepositoryHandlers) httpUpdateRepositoryScript(c *gin.Context) {
 		Name:     body.Name,
 		Command:  body.Command,
 		Position: body.Position,
+		Status:   body.Status,
 	})
+	if errors.Is(err, service.ErrCommandValidation) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		handleNotFound(c, h.logger, err, "repository script not found")
 		return
@@ -210,6 +217,7 @@ type wsUpdateRepositoryScriptRequest struct {
 	Name     *string `json:"name,omitempty"`
 	Command  *string `json:"command,omitempty"`
 	Position *int    `json:"position,omitempty"`
+	Status   *string `json:"status,omitempty"`
 }
 
 func (h *RepositoryHandlers) wsUpdateRepositoryScript(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
@@ -227,7 +235,11 @@ func (h *RepositoryHandlers) wsUpdateRepositoryScript(ctx context.Context, msg *
 		Name:     req.Name,
 		Command:  req.Command,
 		Position: req.Position,
+		Status:   req.Status,
 	})
+	if errors.Is(err, service.ErrCommandValidation) {
+		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeValidation, err.Error(), nil)
+	}
 	if err != nil {
 		h.logger.Error("failed to update repository script", zap.Error(err))
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, "Failed to update repository script", nil)

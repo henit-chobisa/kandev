@@ -1,8 +1,9 @@
 import type { Task } from "@/components/kanban-card-types";
 import type { TaskPR } from "@/lib/types/github";
+import { leadWaitingOnCards, type LeadWaitingChild } from "@/lib/tasks/lead-waiting";
 import { needsAction } from "@/lib/utils/needs-action";
 
-export type CardState = "needs" | "working" | "done" | "";
+export type CardState = "needs" | "working" | "waiting" | "done" | "";
 export type AttentionTone = "needs" | "working";
 export type WorkflowAttention = { count: number; tone: AttentionTone };
 export type ChecksChip = { passing: number; total: number; tone: "bad" | "good" | "neutral" };
@@ -17,24 +18,60 @@ type CardStateTask = Pick<
   | "workflowStepId"
 >;
 
-/** A card on the workflow's last step is done before any session state applies. */
-export function cardState(task: CardStateTask, isLastStep: boolean): CardState {
+/**
+ * A card on the workflow's last step is done before any session state applies.
+ * A lead waiting on its live child cards (lib/tasks/lead-waiting) is "waiting",
+ * not "needs": `waitingOnCards` is that function's answer for this card.
+ */
+export function cardState(
+  task: CardStateTask,
+  isLastStep: boolean,
+  waitingOnCards: number | null = null,
+): CardState {
   if (isLastStep) return "done";
+  if (waitingOnCards !== null) return "waiting";
   if (needsAction(task) || task.primarySessionState === "WAITING_FOR_INPUT") return "needs";
   const session = task.primarySessionState;
   if (session === "RUNNING" || session === "STARTING") return "working";
   return "";
 }
 
-/** Tasks that need the user outrank tasks with a working agent. */
-export function workflowAttention(
-  tasks: readonly CardStateTask[],
+type LeadCardTask = Pick<
+  Task,
+  "primarySessionState" | "foregroundActivity" | "taskPendingAction" | "statusSummary"
+>;
+
+/** Board-card adapter for leadWaitingOnCards: maps the card's fields onto the rule. */
+export function cardLeadWaitingOnCards(
+  task: LeadCardTask,
+  children: readonly LeadWaitingChild[] | null | undefined,
+): number | null {
+  const pending =
+    task.statusSummary != null ? task.statusSummary.pending_action : task.taskPendingAction;
+  return leadWaitingOnCards(
+    {
+      sessionState: task.primarySessionState,
+      foregroundActivity: task.foregroundActivity,
+      hasPendingClarification: pending === "clarification",
+      hasPendingPermission: pending === "permission",
+    },
+    children,
+  );
+}
+
+/**
+ * Tasks that need the user outrank tasks with a working agent. A lead waiting
+ * on its cards counts as neither.
+ */
+export function workflowAttention<T extends CardStateTask>(
+  tasks: readonly T[],
   lastStepId: string | null | undefined,
+  waitingOnCardsOf: (task: T) => number | null = () => null,
 ): WorkflowAttention | null {
   let needs = 0;
   let working = 0;
   for (const task of tasks) {
-    const state = cardState(task, task.workflowStepId === lastStepId);
+    const state = cardState(task, task.workflowStepId === lastStepId, waitingOnCardsOf(task));
     if (state === "needs") needs += 1;
     else if (state === "working") working += 1;
   }

@@ -58,6 +58,8 @@ type PullRequestInput struct {
 	WorkflowAttentionState   string
 	WorkflowAttentionHeadSHA string
 	WorkflowAttentionStale   bool
+	Additions                int
+	Deletions                int
 }
 
 // RebuildInput contains the authoritative bounded facts available from
@@ -152,11 +154,7 @@ func BuildFromAuthoritative(input RebuildInput) TaskStatusSummary {
 	}
 	recomputeTaskPending(state)
 	for _, git := range input.Git {
-		repository := strings.TrimSpace(git.Repository)
-		if repository == "" {
-			repository = RootRepositoryKey
-		}
-		state.git[repository] = git.Summary
+		state.git[GitObservationKey(git.Repository)] = git.Summary
 	}
 	applyPullRequestInputs(state, input.PullRequests)
 	state.queuedCount = maxInt(input.QueuedPromptCount, 0)

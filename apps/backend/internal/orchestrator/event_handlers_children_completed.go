@@ -28,6 +28,7 @@ func (s *Service) handleTaskStateChanged(ctx context.Context, data watcher.TaskE
 	}
 
 	s.processParentChildrenCompletedForTaskState(ctx, data.TaskID, *data.NewState)
+	s.notifyParentOfEndedChild(ctx, data.TaskID, *data.NewState)
 	// Both paths observe terminal transitions, then apply their own readiness
 	// rules. Parent workflow completion requires every counted child to succeed;
 	// dependency resolution keeps its separate contract.

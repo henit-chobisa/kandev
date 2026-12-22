@@ -2045,6 +2045,7 @@ func registerSecondaryRoutes(
 
 	notificationhandlers.RegisterRoutes(p.router, p.notificationCtrl, p.log)
 	if p.notificationCtrl != nil {
+		notificationhandlers.RegisterPresenceHandler(p.gateway.Dispatcher, p.notificationCtrl)
 		if pushSvc := p.notificationCtrl.WebPush(); pushSvc != nil {
 			webpush.RegisterRoutes(p.router, pushSvc, p.notificationCtrl, notificationcontroller.CallerUserID, p.log)
 		}
@@ -2720,6 +2721,9 @@ func registerMCPAndDebugRoutes(
 		p.taskSvc, wfCtrl,
 		clarificationStore, clarificationCanceller, p.msgCreator, p.taskRepo, p.taskRepo, p.eventBus, planService, walkthroughService, p.orchestratorSvc, p.orchestratorSvc.GetMessageQueue(), p.log,
 	)
+	if p.orchestratorSvc != nil {
+		p.orchestratorSvc.SetChildEndedMessenger(mcpHandlers.DeliverTaskMessage)
+	}
 	mcpHandlers.SetPluginService(p.services.Plugins)
 	mcpHandlers.SetPluginToolAuthEnabled(func() bool { return p.authSvc != nil && p.authSvc.Mode() != auth.ModeDisabled })
 	if p.features.Canvases && p.services != nil && p.services.Canvas != nil && p.services.Plugins != nil {
@@ -2799,6 +2803,7 @@ func registerMCPAndDebugRoutes(
 	mcpHandlers.SetPromptWriter(p.services.Prompts, func() bool { return p.authSvc != nil && p.authSvc.Mode() != auth.ModeDisabled })
 	mcpHandlers.SetTaskStopper(p.orchestratorSvc)
 	if p.orchestratorSvc != nil {
+		mcpHandlers.SetUnblockedTaskLauncher(p.orchestratorSvc)
 		mcpHandlers.SetExternalSessionControl(p.orchestratorSvc)
 	}
 	mcpHandlers.SetAgentPermissionService(p.orchestratorSvc)

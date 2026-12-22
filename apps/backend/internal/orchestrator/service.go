@@ -1055,6 +1055,7 @@ type Service struct {
 	childCompletionLocksMu               sync.Mutex
 	childCompletionLocks                 map[string]*childCompletionOperationLock
 	parentChildrenCompletionWakeRecorder func(context.Context, string, string, string, string) error
+	childEndedMessenger                  ChildEndedMessenger
 	// officeTerminalCompletionLocks serializes concurrent
 	// markOfficeTaskCompletedForTerminalStep deliveries for the same task, so
 	// two deliveries racing past the taskRuntimeStateMu check above cannot
@@ -1625,6 +1626,14 @@ type Service struct {
 	// this feature uses for both processes. Runtime-only, never persisted.
 	observedDetachedMu sync.Mutex
 	observedDetached   map[string]bool
+
+	// stalledMu guards stalledAfter and stalledReported. stalledReported
+	// maps a session to the last turn whose idle period was reported as
+	// stalled (session_stalled.go). Runtime-only: the notification delivery
+	// ledger and the operation ledger dedupe across restarts.
+	stalledMu       sync.Mutex
+	stalledAfter    time.Duration
+	stalledReported map[string]string
 
 	// transientRetries tracks in-progress transient-provider-error (529
 	// Overloaded) retry loops. key: sessionID, value: *transientRetryEntry.

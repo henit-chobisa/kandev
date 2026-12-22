@@ -2,6 +2,7 @@
 
 /* eslint-disable max-lines -- this component composes the complete transcript surface. */
 
+import { markTappedLeadMessage } from "./chat/lead-chat/tap-message";
 import { SessionlessChatContentContext } from "./sessionless-chat-content";
 import { SelectionActionSlotProvider } from "@/components/shared/selection-action-slot";
 import {
@@ -34,6 +35,14 @@ import {
   resolveLastPromptControls,
 } from "@/components/task/chat/message-list-shared";
 import { AnchoredLastPromptBar } from "@/components/task/chat/anchored-last-prompt-bar";
+import { LeadIssueHeader } from "@/components/task/chat/lead-chat/issue-header";
+import { LeadChatContext } from "@/components/task/chat/lead-chat/lead-chat-context";
+import { useLeadChatPanel } from "@/components/task/chat/lead-chat/use-lead-chat-panel";
+import {
+  useLeadChatInfo,
+  useSessionFirstMessage,
+  useSessionModelName,
+} from "@/components/task/chat/lead-chat/use-lead-chat";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import { useIsTaskArchived } from "./task-archived-context";
 import { useChatPanelState } from "./chat/use-chat-panel-state";
@@ -1554,6 +1563,47 @@ function SessionChatPanel({
   const search = useSessionSearch(resolvedSessionId, loadMoreRaw, navigateSearchHit);
   const { label: agentLabel, name: agentName } = useSessionAgentIdentity(resolvedSessionId);
   const subscriptionUsage = useSessionSubscriptionUsage(resolvedSessionId);
+  const leadChat = useLeadChatInfo(statusTaskId ?? taskIdHint ?? taskId);
+  const modelName = useSessionModelName(resolvedSessionId);
+  // The first prompt is the step's full instructions; a lead/autopilot header
+  // folds it away. A long session loads newest first, so the header reads the
+  // first prompt on its own and the oldest loaded page is only a fallback.
+  const fetchedFirstMessage = useSessionFirstMessage(resolvedSessionId, Boolean(leadChat));
+  const foldedFirstMessage = useMemo(() => {
+    if (!leadChat) return null;
+    if (fetchedFirstMessage) return fetchedFirstMessage;
+    return !hasMore && firstMessageId
+      ? (allMessages.find((message) => message.id === firstMessageId) ?? null)
+      : null;
+  }, [leadChat, fetchedFirstMessage, hasMore, firstMessageId, allMessages]);
+  // Stable, so the lead chat context does not change on every send.
+  const handleSubmitRef = useRef(handleSubmit);
+  useEffect(() => {
+    handleSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
+  const sendLeadText = useCallback((text: string) => {
+    void handleSubmitRef.current({ message: text });
+  }, []);
+  const leadPanel = useLeadChatPanel({
+    info: leadChat,
+    messages: allMessages,
+    items: groupedItems,
+    hiddenItemKey: foldedFirstMessage?.id ?? null,
+    isWorking,
+    isVisible,
+    sendText: sendLeadText,
+  });
+  // A box above the transcript's scroll area: the expanded header bar mounts
+  // there, so it pushes the chat down instead of covering it.
+  const [leadBarSlot, setLeadBarSlot] = useState<HTMLDivElement | null>(null);
+  const leadHeader = leadChat ? (
+    <LeadIssueHeader
+      barSlot={leadBarSlot}
+      info={leadChat}
+      agentName={modelName ?? agentLabel}
+      firstMessage={foldedFirstMessage}
+    />
+  ) : undefined;
   usePanelSearch({
     containerRef: panelRef,
     isOpen: search.isOpen,
@@ -1579,152 +1629,162 @@ function SessionChatPanel({
       enabled={!isArchived && !launchErrorOwned}
     >
       <SelectionActionSlotProvider>
-        <PanelRoot
-          ref={panelRef}
-          data-testid="session-chat"
-          data-panel-kind="session"
-          data-session-id={resolvedSessionId ?? undefined}
-          data-detail-active={detailActive ? "true" : "false"}
-          tabIndex={-1}
-          onMouseDown={handlePanelMouseDown}
-          className="outline-none"
-        >
-          <div ref={launchQueueStatusRef} className="shrink-0">
-            {!hideLaunchQueueStatus && (
-              <LaunchQueueStatus queue={launchStatusSummary?.launch_queue} />
-            )}
-          </div>
-          <div ref={wipQueueStatusRef} className="shrink-0">
-            {!hideWipQueueStatus && <WipQueueStatus taskId={summaryTaskId} />}
-          </div>
-          <PanelBody
-            padding={false}
-            scroll={false}
-            className="relative flex min-h-0 flex-col overflow-hidden"
+        <LeadChatContext.Provider value={leadPanel.context}>
+          <PanelRoot
+            ref={panelRef}
+            data-testid="session-chat"
+            data-lead-chat={leadChat?.kind}
+            data-panel-kind="session"
+            data-session-id={resolvedSessionId ?? undefined}
+            data-detail-active={detailActive ? "true" : "false"}
+            tabIndex={-1}
+            onMouseDown={handlePanelMouseDown}
+            onClick={leadChat ? markTappedLeadMessage : undefined}
+            className="outline-none"
           >
-            <div className="flex min-h-0 flex-1 flex-col">
-              {resolvedSessionId ? (
-                <div className="shrink-0 px-2">
-                  <LaunchWarning sessionId={resolvedSessionId} />
-                </div>
-              ) : null}
-              <div className="min-h-0 flex-1">
-                <TaskMarkdownFileLinkProvider
-                  taskId={taskId}
-                  sessionId={resolvedSessionId}
-                  worktreePath={getSessionWorkspacePath(session)}
-                  detailActive={detailActive}
-                  onOpenFile={onOpenFile}
-                >
-                  <MessageList
-                    ref={messageListRef}
-                    items={groupedItems}
-                    messages={allMessages}
-                    footerActionMessages={footerActionMessages}
-                    permissionsByToolCallId={permissionsByToolCallId}
-                    childrenByParentToolCallId={childrenByParentToolCallId}
-                    taskId={taskId ?? undefined}
+            <div ref={launchQueueStatusRef} className="shrink-0">
+              {!hideLaunchQueueStatus && (
+                <LaunchQueueStatus queue={launchStatusSummary?.launch_queue} />
+              )}
+            </div>
+            <div ref={wipQueueStatusRef} className="shrink-0">
+              {!hideWipQueueStatus && <WipQueueStatus taskId={summaryTaskId} />}
+            </div>
+            <PanelBody
+              padding={false}
+              scroll={false}
+              className="relative flex min-h-0 flex-col overflow-hidden"
+            >
+              <div className="flex min-h-0 flex-1 flex-col">
+                {resolvedSessionId ? (
+                  <div className="shrink-0 px-2">
+                    <LaunchWarning sessionId={resolvedSessionId} />
+                  </div>
+                ) : null}
+                {leadChat && <div ref={setLeadBarSlot} className="shrink-0" />}
+                <div className="min-h-0 flex-1">
+                  <TaskMarkdownFileLinkProvider
+                    taskId={taskId}
                     sessionId={resolvedSessionId}
-                    detailActive={detailActive}
-                    messagesLoading={messagesLoading}
-                    historyRefreshPending={historyRefreshPending}
-                    cachedHistoryRefreshPending={cachedHistoryRefreshPending}
-                    historyStatus={historyStatus}
-                    historyError={historyError}
-                    onRetryHistory={retryHistory}
-                    isWorking={isWorking}
-                    sessionState={session?.state}
                     worktreePath={getSessionWorkspacePath(session)}
+                    detailActive={detailActive}
                     onOpenFile={onOpenFile}
-                    onOpenHistoricalDiff={onOpenHistoricalDiff}
-                    dividerBeforeItemKey={dividerBeforeItemKey}
-                    lastPromptMessageId={lastPromptMessageId}
-                    lastPromptMessage={lastPromptMessage}
-                    lastPromptUnloaded={unloadedLastPrompt}
-                    onLastPromptEdgeChange={setLastPromptEdge}
-                    onLatestVisibilityChange={onLatestVisibilityChange}
-                    firstMessageId={firstMessageId}
-                    onFirstMessageHiddenChange={setIsFirstMessageHidden}
-                    anchoredBarHeight={showAnchoredBar && canMountBar ? anchoredBarHeight : 0}
-                    isVisible={transcriptIsVisible}
-                    launchErrorOwned={launchErrorOwned}
-                    launchErrorStamp={launchErrorOwned ? taskLaunchError?.stamp : undefined}
-                    launchErrorOccurredAt={
-                      launchErrorOwned ? taskLaunchError?.occurred_at : undefined
-                    }
-                    stickyPromptBar={
-                      showAnchoredBar && canMountBar && lastPromptMessage ? (
-                        <AnchoredLastPromptBar
-                          promptText={lastPromptMessage.content}
-                          isVisible={anchoredBarVisible}
-                          onScrollUp={scrollToLastPrompt}
-                          showScrollToLastPrompt={showScrollToLastPrompt}
-                          onHeightChange={setAnchoredBarHeight}
-                        />
-                      ) : undefined
-                    }
-                  />
-                </TaskMarkdownFileLinkProvider>
+                  >
+                    <MessageList
+                      ref={messageListRef}
+                      items={groupedItems}
+                      messages={allMessages}
+                      footerActionMessages={footerActionMessages}
+                      permissionsByToolCallId={permissionsByToolCallId}
+                      childrenByParentToolCallId={childrenByParentToolCallId}
+                      taskId={taskId ?? undefined}
+                      sessionId={resolvedSessionId}
+                      detailActive={detailActive}
+                      messagesLoading={messagesLoading}
+                      historyRefreshPending={historyRefreshPending}
+                      cachedHistoryRefreshPending={cachedHistoryRefreshPending}
+                      historyStatus={historyStatus}
+                      historyError={historyError}
+                      onRetryHistory={retryHistory}
+                      isWorking={isWorking}
+                      sessionState={session?.state}
+                      worktreePath={getSessionWorkspacePath(session)}
+                      onOpenFile={onOpenFile}
+                      onOpenHistoricalDiff={onOpenHistoricalDiff}
+                      dividerBeforeItemKey={
+                        leadChat ? leadPanel.newSinceItemKey : dividerBeforeItemKey
+                      }
+                      lastPromptMessageId={lastPromptMessageId}
+                      lastPromptMessage={lastPromptMessage}
+                      lastPromptUnloaded={unloadedLastPrompt}
+                      onLastPromptEdgeChange={setLastPromptEdge}
+                      onLatestVisibilityChange={onLatestVisibilityChange}
+                      firstMessageId={firstMessageId}
+                      onFirstMessageHiddenChange={setIsFirstMessageHidden}
+                      anchoredBarHeight={showAnchoredBar && canMountBar ? anchoredBarHeight : 0}
+                      isVisible={transcriptIsVisible}
+                      launchErrorOwned={launchErrorOwned}
+                      launchErrorStamp={launchErrorOwned ? taskLaunchError?.stamp : undefined}
+                      launchErrorOccurredAt={
+                        launchErrorOwned ? taskLaunchError?.occurred_at : undefined
+                      }
+                      header={leadHeader}
+                      hiddenItemKey={foldedFirstMessage?.id ?? null}
+                      stickyPromptBar={
+                        showAnchoredBar && canMountBar && lastPromptMessage ? (
+                          <AnchoredLastPromptBar
+                            promptText={lastPromptMessage.content}
+                            isVisible={anchoredBarVisible}
+                            onScrollUp={scrollToLastPrompt}
+                            showScrollToLastPrompt={showScrollToLastPrompt}
+                            onHeightChange={setAnchoredBarHeight}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  </TaskMarkdownFileLinkProvider>
+                </div>
               </div>
-            </div>
-            {isJumpLoading && (
-              <div
-                data-testid="transcript-jump-loading"
-                role="status"
-                aria-live="polite"
-                className="absolute right-3 top-3 rounded-md bg-background px-2 py-1 text-xs text-muted-foreground shadow"
-              >
-                {t("task:loading")}
+              {isJumpLoading && (
+                <div
+                  data-testid="transcript-jump-loading"
+                  role="status"
+                  aria-live="polite"
+                  className="absolute right-3 top-3 rounded-md bg-background px-2 py-1 text-xs text-muted-foreground shadow"
+                >
+                  {t("task:loading")}
+                </div>
+              )}
+              <SessionSearchOverlay search={search} agentLabel={agentLabel} agentName={agentName} />
+            </PanelBody>
+            <ComposerFooterAllocation>
+              {!isArchived && (
+                <ClarificationPanelSection
+                  pending={Boolean(pendingClarification)}
+                  messages={pendingClarificationGroup}
+                  agentDisconnected={session?.pending_action === null}
+                  onResolved={handleClarificationResolved}
+                  onLateAnswer={lateAnswer.send}
+                  lateAnswerState={lateAnswer.state}
+                  shortcutScopeRef={panelRef}
+                  initialMaxHeightVh={50}
+                  allocationRef={panelRef}
+                  anchorRef={panelRef}
+                  reservedSiblingRefs={clarificationReservations}
+                  reservedHeightPx={80}
+                />
+              )}
+              <div ref={chatFooterRef} className="shrink-0">
+                <ChatFooter
+                  isArchived={isArchived}
+                  chatInputRef={chatInputRef}
+                  clarificationKey={clarificationKey}
+                  onClarificationResolved={handleClarificationResolved}
+                  handleSubmit={handleSubmit}
+                  handleCancelTurn={handleCancelTurn}
+                  showRequestChangesTooltip={showRequestChangesTooltip}
+                  onRequestChangesTooltipDismiss={onRequestChangesTooltipDismiss}
+                  panelState={panelState}
+                  isSending={isSending}
+                  hideSessionsDropdown={hideSessionsDropdown}
+                  hidePlanMode={embedded}
+                  showScrollToLastPrompt={showScrollButton}
+                  onScrollToLastPrompt={scrollToLastPrompt}
+                  lastPromptScrollDirection={scrollDirection}
+                  showJumpToLatest={showJumpToLatest}
+                  onJumpToLatest={jumpToLatest}
+                  showScrollToStart={showScrollToStartButton}
+                  onScrollToStart={scrollToStart}
+                  statusTaskId={statusTaskId ?? taskIdHint}
+                  showAgentStartHint={showAgentStartHint}
+                  launchErrorOwned={launchErrorOwned}
+                  subscriptionUsage={subscriptionUsage}
+                  leadFooter={leadPanel.footer}
+                />
               </div>
-            )}
-            <SessionSearchOverlay search={search} agentLabel={agentLabel} agentName={agentName} />
-          </PanelBody>
-          <ComposerFooterAllocation>
-            {!isArchived && (
-              <ClarificationPanelSection
-                pending={Boolean(pendingClarification)}
-                messages={pendingClarificationGroup}
-                agentDisconnected={session?.pending_action === null}
-                onResolved={handleClarificationResolved}
-                onLateAnswer={lateAnswer.send}
-                lateAnswerState={lateAnswer.state}
-                shortcutScopeRef={panelRef}
-                initialMaxHeightVh={50}
-                allocationRef={panelRef}
-                anchorRef={panelRef}
-                reservedSiblingRefs={clarificationReservations}
-                reservedHeightPx={80}
-              />
-            )}
-            <div ref={chatFooterRef} className="shrink-0">
-              <ChatFooter
-                isArchived={isArchived}
-                chatInputRef={chatInputRef}
-                clarificationKey={clarificationKey}
-                onClarificationResolved={handleClarificationResolved}
-                handleSubmit={handleSubmit}
-                handleCancelTurn={handleCancelTurn}
-                showRequestChangesTooltip={showRequestChangesTooltip}
-                onRequestChangesTooltipDismiss={onRequestChangesTooltipDismiss}
-                panelState={panelState}
-                isSending={isSending}
-                hideSessionsDropdown={hideSessionsDropdown}
-                hidePlanMode={embedded}
-                showScrollToLastPrompt={showScrollButton}
-                onScrollToLastPrompt={scrollToLastPrompt}
-                lastPromptScrollDirection={scrollDirection}
-                showJumpToLatest={showJumpToLatest}
-                onJumpToLatest={jumpToLatest}
-                showScrollToStart={showScrollToStartButton}
-                onScrollToStart={scrollToStart}
-                statusTaskId={statusTaskId ?? taskIdHint}
-                showAgentStartHint={showAgentStartHint}
-                launchErrorOwned={launchErrorOwned}
-                subscriptionUsage={subscriptionUsage}
-              />
-            </div>
-          </ComposerFooterAllocation>
-        </PanelRoot>
+            </ComposerFooterAllocation>
+          </PanelRoot>
+        </LeadChatContext.Provider>
       </SelectionActionSlotProvider>
     </SessionRecoveryProvider>
   );
@@ -1758,6 +1818,8 @@ type ChatFooterProps = {
   launchErrorOwned: boolean;
   /** Antigravity personal sessions show the subscription cost guidance. */
   subscriptionUsage: boolean;
+  /** Lead/autopilot composer chrome (useLeadChatPanel); null for other tasks. */
+  leadFooter?: ReturnType<typeof useLeadChatPanel>["footer"];
 };
 
 /**
@@ -1789,6 +1851,7 @@ function ChatFooter({
   showAgentStartHint,
   launchErrorOwned,
   subscriptionUsage,
+  leadFooter = null,
 }: ChatFooterProps) {
   const { t } = useTranslation();
   if (isArchived) {
@@ -1833,6 +1896,10 @@ function ChatFooter({
       statusTaskId={statusTaskId}
       showAgentStartHint={showAgentStartHint}
       launchErrorOwned={launchErrorOwned}
+      placeholderOverride={leadFooter?.placeholder}
+      surfaceClassName={leadFooter?.surfaceClassName}
+      composerTools={leadFooter?.tools}
+      composerLive={leadFooter?.live}
     />
   );
 }

@@ -87,6 +87,8 @@
   "projects": "プロジェクト",
   "queuedPromptCount_one": "保留中プロンプト {{count}} 件",
   "queuedPromptCount_other": "保留中プロンプト {{count}} 件",
+  "queuedPromptCountShort_one": "{{count}} 件保留中",
+  "queuedPromptCountShort_other": "{{count}} 件保留中",
   "wipQueuePosition": "{{step}} キューの {{total}} 件中 {{position}} 番目",
   "quickChat": "クイックチャット",
   "quickChatUnseen": "クイックチャット、新しい返信",

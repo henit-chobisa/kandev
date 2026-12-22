@@ -129,13 +129,20 @@ type RepositoryBranchPolicyDTO struct {
 }
 
 type RepositoryScriptDTO struct {
-	ID           string    `json:"id"`
-	RepositoryID string    `json:"repository_id"`
-	Name         string    `json:"name"`
-	Command      string    `json:"command"`
-	Position     int       `json:"position"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID              string    `json:"id"`
+	RepositoryID    string    `json:"repository_id"`
+	Name            string    `json:"name"`
+	Command         string    `json:"command"`
+	Position        int       `json:"position"`
+	Path            string    `json:"path"`
+	WhenToUse       string    `json:"when_to_use"`
+	CheckCommand    string    `json:"check_command"`
+	Status          string    `json:"status"`
+	CreatedByTaskID string    `json:"created_by_task_id,omitempty"`
+	FailCount       int       `json:"fail_count"`
+	Stale           bool      `json:"stale"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // ShellOutputSnapshotResponse is the on-demand full output for one shell message.
@@ -1036,13 +1043,20 @@ func FromRepositoryBranchPolicy(policy *models.RepositoryBranchPolicy) Repositor
 
 func FromRepositoryScript(script *models.RepositoryScript) RepositoryScriptDTO {
 	return RepositoryScriptDTO{
-		ID:           script.ID,
-		RepositoryID: script.RepositoryID,
-		Name:         script.Name,
-		Command:      script.Command,
-		Position:     script.Position,
-		CreatedAt:    script.CreatedAt,
-		UpdatedAt:    script.UpdatedAt,
+		ID:              script.ID,
+		RepositoryID:    script.RepositoryID,
+		Name:            script.Name,
+		Command:         script.Command,
+		Position:        script.Position,
+		Path:            script.Path,
+		WhenToUse:       script.WhenToUse,
+		CheckCommand:    script.CheckCommand,
+		Status:          script.Status,
+		CreatedByTaskID: script.CreatedByTaskID,
+		FailCount:       script.FailCount,
+		Stale:           script.Stale,
+		CreatedAt:       script.CreatedAt,
+		UpdatedAt:       script.UpdatedAt,
 	}
 }
 

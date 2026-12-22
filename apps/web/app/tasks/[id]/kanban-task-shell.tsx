@@ -22,6 +22,7 @@ import { TaskBody, resolveTaskBodyMode } from "@/components/task/TaskBody";
 import { TaskHeader } from "@/components/task/TaskHeader";
 import { useTaskPendingInput } from "@/hooks/use-task-pending-input";
 import { TaskStateActions } from "@/components/task/task-state-actions";
+import { AttentionSheet } from "@/components/task/attention-sheet";
 import { useFeature } from "@/hooks/domains/features/use-feature";
 import { isFromOffice } from "@/lib/types/http";
 import type { Repository, RepositoryScript, Task } from "@/lib/types/http";
@@ -92,11 +93,12 @@ export function KanbanTaskShell({
     </div>
   );
 
-  if (mode === "advanced") {
-    return <TaskBody mode={mode} simpleSlot={simpleSlot} advancedSlot={advancedSlot} />;
-  }
-
-  return <TaskBody mode={mode} simpleSlot={simpleSlot} advancedSlot={advancedSlot} />;
+  return (
+    <>
+      <TaskBody mode={mode} simpleSlot={simpleSlot} advancedSlot={advancedSlot} />
+      <AttentionSheet task={task} taskId={taskId} sessionId={sessionId} />
+    </>
+  );
 }
 
 // Open-task header row for the kanban simple view: a task-level status icon plus

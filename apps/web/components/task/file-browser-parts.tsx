@@ -51,6 +51,23 @@ function treeNodePaddingLeft(depth: number, isDir: boolean): string {
   return `${depth * 12 + 8 + (isDir ? 0 : 20)}px`;
 }
 
+/** Indent guides: one 1px line per ancestor level, 12px apart, under each ancestor's chevron. */
+const TREE_INDENT_GUIDES =
+  "repeating-linear-gradient(to right, transparent 0 5.5px, var(--border) 5.5px 6.5px, transparent 6.5px 12px)";
+
+function treeNodeRowStyle(depth: number, isDir: boolean): React.CSSProperties {
+  const style: React.CSSProperties = { paddingLeft: treeNodePaddingLeft(depth, isDir) };
+  if (depth === 0) return style;
+  return {
+    ...style,
+    backgroundImage: TREE_INDENT_GUIDES,
+    backgroundSize: `${depth * 12}px 100%`,
+    backgroundPosition: "9px 0",
+    backgroundOrigin: "border-box",
+    backgroundRepeat: "no-repeat",
+  };
+}
+
 function handleTreeNodeClick(
   node: FileTreeNode,
   onToggleExpand: (node: FileTreeNode) => void,
@@ -82,9 +99,9 @@ function TreeNodeExpandChevron({
   isExpanded: boolean;
 }) {
   if (isLoading)
-    return <IconRefresh className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />;
-  if (isExpanded) return <IconChevronDown className="h-3 w-3 text-muted-foreground/60" />;
-  return <IconChevronRight className="h-3 w-3 text-muted-foreground/60" />;
+    return <IconRefresh className="size-[12px] animate-spin text-muted-foreground shrink-0" />;
+  if (isExpanded) return <IconChevronDown className="size-[12px] text-muted-foreground/60" />;
+  return <IconChevronRight className="size-[12px] text-muted-foreground/60" />;
 }
 
 /** Directory or file icon for a tree node. */
@@ -100,9 +117,9 @@ function TreeNodeFileIcon({
   if (node.is_symlink) return <SymlinkIndicator isSymlink />;
   if (node.is_dir) {
     return isExpanded ? (
-      <IconFolderOpen className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+      <IconFolderOpen className="size-[14px] flex-shrink-0 text-muted-foreground/70" />
     ) : (
-      <IconFolder className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+      <IconFolder className="size-[14px] flex-shrink-0 text-muted-foreground/70" />
     );
   }
   return (
@@ -110,7 +127,7 @@ function TreeNodeFileIcon({
       fileName={node.name}
       filePath={node.path}
       className="flex-shrink-0"
-      style={{ width: "14px", height: "14px", opacity: isActive ? 1 : 0.7 }}
+      style={{ width: "14px", height: "14px", opacity: isActive ? 0.8 : 0.55 }}
     />
   );
 }
@@ -123,7 +140,7 @@ function getTreeNodeRowClass(
   isDropTarget: boolean,
 ) {
   return cn(
-    "group flex w-full items-center gap-1 border border-transparent px-2 py-0.5 text-left text-sm cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+    "group mx-1 flex h-[26px] w-[calc(100%-8px)] items-center gap-1.5 rounded-[4px] border border-transparent px-2 text-left text-[13px] tracking-[-0.005em] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
     isSelected ? "border-primary/50 bg-card text-foreground hover:bg-muted/70" : "hover:bg-muted",
     isActive && !isSelected && "bg-muted",
     isActiveFolder && !isSelected && "bg-muted/50",
@@ -238,7 +255,7 @@ export const TreeNodeItem = React.memo(function TreeNodeItem(props: TreeNodeRowP
         showTouchActions &&
           "relative min-h-11 pr-11 has-[[data-testid=file-delete-inline-confirmation]]:flex-wrap has-[[data-testid=file-delete-inline-confirmation]]:pr-2",
       )}
-      style={{ paddingLeft: treeNodePaddingLeft(row.depth, node.is_dir) }}
+      style={treeNodeRowStyle(row.depth, node.is_dir)}
       onClick={handleClick}
       draggable={!!props.onDragStart}
       onDragStart={(e) => props.onDragStart?.(node.path, e)}
@@ -527,7 +544,7 @@ function VirtualizedFileTreeView(props: FileBrowserContentAreaProps) {
     estimateSize: (index) => {
       const row = virtualRows[index];
       if (row?.type === "create") return 44;
-      return props.showTouchActions ? 48 : 28;
+      return props.showTouchActions ? 48 : 26;
     },
     getItemKey: (index) => {
       const row = virtualRows[index];

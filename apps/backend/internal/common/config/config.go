@@ -64,6 +64,9 @@ type NotificationsConfig struct {
 	WebPushSubject              string `mapstructure:"webPushSubject"`
 	WebPushAllowedHosts         string `mapstructure:"webPushAllowedHosts"`
 	WebhookAllowPrivateNetworks bool   `mapstructure:"webhookAllowPrivateNetworks"`
+	// StalledAfter is how long a session at work may sit idle, with nothing
+	// running and nothing asked, before session.stalled is raised.
+	StalledAfter time.Duration `mapstructure:"stalledAfter"`
 }
 
 // TasksConfig contains task lifecycle startup limits.
@@ -775,7 +778,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("server.writeTimeout", 30)
 	v.SetDefault("server.webInternalUrl", "")
 	v.SetDefault("server.webTitlePrefix", "")
-	v.SetDefault("notifications.webPushSubject", "mailto:admin@localhost.invalid")
+	v.SetDefault("notifications.webPushSubject", "https://github.com/kdlbs/kandev")
 	v.SetDefault("notifications.webPushAllowedHosts", "")
 	v.SetDefault("notifications.webhookAllowPrivateNetworks", false)
 

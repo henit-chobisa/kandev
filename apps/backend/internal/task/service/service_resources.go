@@ -1911,6 +1911,12 @@ func (s *Service) UpdateRepositoryScript(ctx context.Context, id string, req *Up
 	if req.Position != nil {
 		script.Position = *req.Position
 	}
+	if req.Status != nil {
+		if *req.Status != models.RepositoryScriptStatusPublished && *req.Status != models.RepositoryScriptStatusDraft {
+			return nil, fmt.Errorf("%w: status must be published or draft", ErrCommandValidation)
+		}
+		script.Status = *req.Status
+	}
 	script.UpdatedAt = time.Now().UTC()
 
 	if err := s.repoEntities.UpdateRepositoryScript(ctx, script); err != nil {

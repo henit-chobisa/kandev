@@ -15,8 +15,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono:
-    "Monaspace Neon", "Geist Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace,
-    SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    "JetBrains Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, monospace;
   --font-mono-size: 12px;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -77,8 +77,8 @@
     "Geist", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
     -apple-system, "Segoe UI", sans-serif;
   --font-sans:
-    "Figtree", "Geist", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
-    -apple-system, "Segoe UI", sans-serif;
+    "Inter", "Figtree", "Geist", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif,
+    system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-geist-mono:
     "Geist Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace, "SFMono-Regular",
     Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -128,9 +128,9 @@
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --scrollbar-thumb: oklch(0.78 0 0);
-  --scrollbar-thumb-hover: oklch(0.66 0 0);
-  --scrollbar-track: var(--background);
+  --scrollbar-thumb: rgba(60, 50, 40, 0.18);
+  --scrollbar-thumb-hover: rgba(60, 50, 40, 0.32);
+  --scrollbar-track: transparent;
   --sidebar-ring: var(--ring);
 
   --git-addition: 63 185 80;
@@ -187,9 +187,9 @@
   --sidebar-accent: #2a2a2a;
   --sidebar-accent-foreground: #d4d4d4;
   --sidebar-border: #262626;
-  --scrollbar-thumb: rgba(100, 100, 100, 0.5);
-  --scrollbar-thumb-hover: rgba(130, 130, 130, 0.6);
-  --scrollbar-track: var(--background);
+  --scrollbar-thumb: rgba(200, 200, 200, 0.22);
+  --scrollbar-thumb-hover: rgba(200, 200, 200, 0.38);
+  --scrollbar-track: transparent;
   --sidebar-ring: var(--ring);
 
   --git-addition: 63 185 80;
@@ -199,8 +199,8 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
+    /* No scrollbar-width/scrollbar-color here: Chromium drops every ::-webkit-scrollbar
+       rule on an element that sets either, and those rules draw the one app rail. */
   }
   /* App shell: lock the document to the viewport; each route owns its scroll container. */
   html,
@@ -510,19 +510,20 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   }
 }
 
+/* One scroll rail everywhere: 8px, no track, a soft rounded thumb (2px inset). */
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
-*::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
   background: var(--scrollbar-track);
-  border-radius: 8px;
 }
 
 *::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 8px;
+  border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -534,26 +535,10 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 
 .kanban-scroll-region {
   scrollbar-gutter: stable;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 120ms ease;
 }
 
 .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
   scrollbar-gutter: auto;
-  scrollbar-width: thin;
-}
-
-:root:not(.dark) .kanban-scroll-region[data-kanban-scroll-axis="horizontal"] {
-  --scrollbar-thumb: #d0d0ca;
-}
-
-.kanban-scroll-region[data-kanban-scroll-axis="horizontal"]::-webkit-scrollbar {
-  height: 6px;
-}
-
-.kanban-scroll-region[data-kanban-scroll-axis="horizontal"]::-webkit-scrollbar-thumb {
-  border: 0;
-  border-radius: 3px;
 }
 
 .kanban-scroll-region::-webkit-scrollbar-track {
@@ -563,11 +548,6 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 .kanban-scroll-region::-webkit-scrollbar-thumb {
   background: transparent;
   background-clip: padding-box;
-}
-
-.kanban-scroll-region:is(:hover, :focus-within),
-.kanban-scroll-region[data-kanban-scroll-active="true"] {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .kanban-scroll-region:is(:hover, :focus-within)::-webkit-scrollbar-thumb,
@@ -636,10 +616,6 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 }
 
 @media (any-pointer: coarse) {
-  .kanban-scroll-region {
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
   .kanban-scroll-region::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     background-clip: padding-box;
@@ -762,26 +738,9 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   }
 
   /* Thin scrollbar for menus */
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 8px;
-  }
-
+  /* Menus: the app rail (see *::-webkit-scrollbar) already is thin. */
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent !important;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 4px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
   }
 
   /* Safe area padding for iPhone notch and home indicator */
@@ -1185,9 +1144,7 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   line-height: 1.625;
   color: var(--foreground);
   overflow-wrap: anywhere;
-  font-family:
-    -apple-system, "system-ui", "Segoe UI", "Noto Sans", Helvetica, Arial, "NerdFontLocalGlyphs",
-    "NerdFontBundledGlyphs", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  font-family: var(--font-sans), "Apple Color Emoji", "Segoe UI Emoji";
 }
 
 .markdown-body h1,
@@ -1385,7 +1342,9 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   padding: 0.25rem 0.5rem;
   font-size: 13px;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: "anywhere" lets column sizing break between any two letters,
+     so short columns collapsed to one letter wide ("St/at/e"). */
+  overflow-wrap: break-word;
   white-space: normal;
 }
 
@@ -1402,7 +1361,7 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 
 .markdown-body td:not(:first-child) code {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .markdown-body thead {
@@ -2228,7 +2187,7 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
 }
 
 .shiki-code-block pre.shiki code {
-  font-family: var(--font-geist-mono, ui-monospace, monospace);
+  font-family: var(--font-mono, ui-monospace, monospace);
 }
 
 .debug {
@@ -2643,76 +2602,480 @@ html.dark:not(#home-board)
 /* ===== Sidebar task rows (the approved D3 design). Same id lift as the Home board: a theme
    plugin's !important rules for the old flat rows never outrank these. ===== */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] {
-  margin: 1px 8px !important;
-  width: calc(100% - 16px) !important;
-  border-radius: 8px !important;
-  padding-top: 8px !important;
+  margin: 2px 14px 2px 8px !important;
+  width: calc(100% - 22px) !important;
+  border-radius: 9px !important;
+  padding-top: 9px !important;
   padding-right: 10px !important;
-  padding-bottom: 8px !important;
-  gap: 9px !important;
+  padding-bottom: 9px !important;
+  gap: 8px !important;
 }
-/* Nested rows keep their inline indent. */
+/* Nested rows keep their inline indent. A theme's !important padding would otherwise flatten a
+   subtask under its parent and put the ↳ connector on top of the status ring. */
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"]:not([style*="padding-left"]) {
   padding-left: 10px !important;
 }
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"][style*="padding-left: 32px"] {
+  padding-left: 32px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"][style*="padding-left: 52px"] {
+  padding-left: 52px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"][style*="padding-left: 72px"] {
+  padding-left: 72px !important;
+}
+/* The subtask count sits on the step-track line, clear of the row's ••• menu. */
+html:not(#sidebar-rows) [data-testid="sidebar-subtask-toggle"] {
+  align-self: flex-end !important;
+}
 html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-item"].bg-card {
   background: #fff !important;
-  border-color: #dcd9d3 !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  border-color: #d9d7d2 !important;
+  box-shadow: 0 1px 2px rgba(40, 35, 25, 0.06) !important;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid="task-item-title"] {
   font-size: 13px !important;
-  font-weight: 400 !important;
+  font-weight: 450 !important;
+  letter-spacing: -0.005em;
 }
 html:not(#sidebar-rows) [data-testid="sidebar-task-meta"],
-html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"] {
-  font-size: 11.5px !important;
+html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-time"],
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-line"] {
+  font-size: 12px !important;
 }
-html:not(#sidebar-rows):not(.dark) [data-testid="sidebar-task-meta"] > span:not(.sidebar-pr-pill) {
-  color: #6f6c64 !important;
+/* Diff counts line up digit for digit from row to row. */
+html:not(#sidebar-rows) [data-testid="sidebar-task-meta"] [data-testid="sidebar-task-diff-stats"] {
+  font-variant-numeric: tabular-nums !important;
 }
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-line"] {
+  margin-top: 3px;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-track"] > span:first-child > span {
+  width: 19px !important;
+  height: 3.5px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-step-label"] {
+  font-size: 12px !important;
+}
+html:not(#sidebar-rows) [data-testid="sidebar-task-item"] [data-testid^="task-state-"] {
+  width: 12px !important;
+  height: 12px !important;
+}
+/* The PR state keeps its own tone (red, muted or green) and the diff counts their colours. */
 html:not(#sidebar-rows):not(.dark)
   [data-testid="sidebar-task-meta"]
-  [data-testid="sidebar-task-diff-stats"] {
-  color: inherit !important;
+  > span:not([data-testid="sidebar-task-pr-state"], [data-testid="sidebar-task-diff-stats"]) {
+  color: #5f5a55 !important;
 }
-/* The PR pill: "PR", blue; red when the change needs attention, purple once merged. The status
-   glyph stays inside, invisible, so its tooltip still opens on the whole pill. */
-.sidebar-pr-pill {
-  position: relative;
-  padding: 0 5px;
-  border-radius: 4px;
-  font-size: 10px;
+/* ===== One typeface: Inter, bundled in /fonts/inter, and one monospace: JetBrains Mono, bundled
+   in /fonts/jetbrains-mono. The id lift outranks a theme plugin's --font-sans and --font-mono
+   (koala sets Geist and Geist Mono). ===== */
+html:root:not(#app-font) {
+  --font-sans:
+    "Inter", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", "NerdFontLocalGlyphs", "NerdFontBundledGlyphs", ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, monospace;
+}
+html:root:not(#app-font) {
+  font-feature-settings: "cv11", "ss01";
+}
+html:root:not(#app-font) body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+/* Inter's alternates (single-storey a, open digits) are for Inter only: code keeps its own glyphs. */
+html:root:not(#app-font) :is(code, pre, kbd, samp, .font-mono, .monaco-editor, .xterm) {
+  font-feature-settings: normal;
+}
+
+/* Panel tabs (Files, Changes, sessions): 12.5px, the active tab 500, the rest 400 and muted. */
+html:root:not(#app-font) .dockview-theme-kandev .dv-tab {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+html:root:not(#app-font) .dockview-theme-kandev .dv-tab.dv-active-tab {
   font-weight: 500;
-  line-height: 15px;
-  color: #3d63c9;
-  background: #e6ecfa;
+  color: var(--foreground);
 }
-.sidebar-pr-pill::before {
-  content: "PR";
+
+/* ===== One type scale: 11 / 12 / 13 / 15 / 20px. Tailwind's text-* steps are rem, so a theme's
+   15px root (koala) scaled them to 11.25, 13.125, 16.875 and 22.5px; they are pinned in px here.
+   Arbitrary sizes snap to the nearest step, and nothing readable sits below 11px. ===== */
+html:root:not(#app-font) {
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 15px;
+  --text-xl: 20px;
+  --text-2xl: 20px;
 }
-.sidebar-pr-pill > * {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
+html:root:not(#app-font)
+  :is(
+    .text-\[9px\],
+    .text-\[10px\],
+    .text-\[10\.5px\],
+    .text-\[0\.65rem\],
+    .text-\[0\.7rem\],
+    .text-\[0\.72rem\]
+  ) {
+  font-size: 11px;
 }
-.sidebar-pr-pill:has(.text-red-500) {
-  color: #b4352c;
-  background: #f8e3e1;
+html:root:not(#app-font) :is(.text-\[11\.5px\], .text-\[0\.75rem\], .text-\[0\.8rem\]) {
+  font-size: 12px;
 }
-.sidebar-pr-pill:has(.text-purple-500) {
-  color: #7a4fc2;
-  background: #eee6fa;
+html:root:not(#app-font)
+  :is(.text-\[12\.5px\], .text-\[13\.5px\], .text-\[14px\], .text-\[0\.875rem\]) {
+  font-size: 13px;
 }
-html.dark .sidebar-pr-pill {
-  color: #9db4f0;
-  background: rgba(61, 99, 201, 0.22);
+
+/* Radix scroll areas wear the same rail as native scrollbars (see *::-webkit-scrollbar). */
+[data-slot="scroll-area-scrollbar"] {
+  padding: 2px;
+  border: 0 !important;
+  background: transparent;
 }
-html.dark .sidebar-pr-pill:has(.text-red-500) {
-  color: #f0a39c;
-  background: rgba(180, 53, 44, 0.25);
+[data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+  width: 8px;
 }
-html.dark .sidebar-pr-pill:has(.text-purple-500) {
-  color: #c7aef2;
-  background: rgba(122, 79, 194, 0.25);
+[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] {
+  height: 8px;
+}
+[data-slot="scroll-area-thumb"] {
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+}
+[data-slot="scroll-area-thumb"]:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* ===== Lead and autopilot chats (data-lead-chat on the session panel) read like the approved
+   prototype: 13px/1.6 Inter text, JetBrains Mono inline code, bordered tables, warm task chips,
+   and a composer in the same 1272px column. The id lift outranks a theme plugin's chat rules;
+   every other task's chat is untouched. ===== */
+/* The chat column: 1272px with 28px sides (1216px of content), the composer's column too. --lead-col-pad is the
+   side padding the slim bar matches; a phone gets 14px sides so the text has room. */
+[data-lead-chat] {
+  --lead-col-pad: 28px;
+}
+html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
+  padding: 24px var(--lead-col-pad) 12px !important;
+  max-width: 1272px !important;
+}
+/* The whole transcript in the app's typeface (the header, owner cards, tool rows), so the
+   header at the top and the expanded bar above the chat render alike. */
+html:not(#lead-chat) [data-lead-chat] .chat-message-list {
+  font-family: var(--font-sans) !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body {
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  letter-spacing: 0 !important;
+  color: var(--foreground);
+}
+html:not(#lead-chat)
+  [data-lead-chat]
+  [data-agent-message-body]
+  .markdown-body
+  > :is(p, ul, ol, blockquote, table, pre, div) {
+  margin: 0 0 8px !important;
+  max-width: none !important;
+}
+/* Running text stays near 80 characters a line in the wide column, so lines stay easy to
+   track; tables and code blocks use the full width. */
+html:not(#lead-chat)
+  [data-lead-chat]
+  [data-agent-message-body]
+  .markdown-body
+  > :is(p, ul, ol, blockquote, h1, h2, h3, h4) {
+  max-width: 80ch !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-agent-message-body] .markdown-body > :last-child {
+  margin-bottom: 0 !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body :is(h1, h2, h3, h4) {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  margin: 12px 0 4px !important;
+  color: var(--foreground) !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body :not(pre) > code {
+  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 12px !important;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
+  border: 0 !important;
+  background-color: #f1efeb !important;
+  color: var(--foreground) !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] .markdown-body :not(pre) > code {
+  background-color: var(--muted) !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body table {
+  width: 100% !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+  border-collapse: separate !important;
+  border-spacing: 0;
+  overflow: hidden;
+  background: #fff;
+  font-size: 12px !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body :is(th, td) {
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+  line-height: 1.5;
+  border: 0 !important;
+  text-align: left;
+  vertical-align: top;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body th {
+  background: #f3f2ef !important;
+  font-weight: 500 !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] .markdown-body th {
+  background: var(--muted) !important;
+}
+html:not(#lead-chat) [data-lead-chat] .markdown-body tr + tr td,
+html:not(#lead-chat) [data-lead-chat] .markdown-body tbody tr:first-child td {
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent) !important;
+}
+/* A card named in the chat is an inline mention (Linear style): a 6px state dot, then the
+   title in the text colour, underlined in the border colour; it wraps like text. */
+html:not(#lead-chat) [data-lead-chat] a[data-lead-mention] {
+  display: inline !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  font: inherit !important;
+  font-weight: 400 !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--border) !important;
+  text-decoration-thickness: 1px !important;
+  text-underline-offset: 3px !important;
+  overflow-wrap: anywhere;
+}
+html:not(#lead-chat) [data-lead-chat] a[data-lead-mention]:hover {
+  text-decoration-color: var(--foreground) !important;
+}
+html:not(#lead-chat) [data-lead-chat] a[data-lead-mention] [data-lead-mention-dot] {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 5px 0 1px;
+  border-radius: 999px;
+  vertical-align: 0.1em;
+}
+/* The transcript's scroll box keeps an 8px scrollbar gutter on both edges, so the composer
+   column is 16px wider and 8px more padded to line up with it at every panel width. */
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
+  background: transparent !important;
+  max-width: 1288px !important;
+  padding: 8px 36px 16px !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] > * {
+  max-width: none !important;
+}
+/* A phone: narrow sides for the column and the composer, and the box at full width. */
+@media (max-width: 640px) {
+  [data-lead-chat] {
+    --lead-col-pad: 14px;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-chat-content] {
+    padding-top: 16px !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-area"] {
+    padding: 6px 12px 10px !important;
+  }
+  /* The tool row is one calm 40px line: 36px borderless tap areas, the mode as plain text,
+     the model as its icon alone, and send as a filled 32px dark circle. */
+  html:not(#lead-chat) [data-lead-chat] [data-testid="mobile-chat-input-toolbar"] {
+    min-height: 40px;
+    padding: 2px 4px 2px 2px !important;
+    border-top-color: #efede9 !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-testid="mobile-chat-input-toolbar"] button {
+    height: 36px !important;
+    min-height: 36px !important;
+    min-width: 36px !important;
+    padding: 0 8px !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  html:not(#lead-chat)
+    [data-lead-chat]
+    [data-testid="model-config-trigger"]
+    > :not([data-testid="model-provider-icon"]) {
+    display: none !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-testid="model-provider-icon"] {
+    opacity: 1 !important;
+  }
+  html:not(#lead-chat)
+    [data-lead-chat]
+    [data-testid="mobile-chat-input-toolbar"]
+    button[data-testid="submit-message-button"] {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    background: var(--foreground) !important;
+    color: var(--background) !important;
+  }
+  /* The next-step button: 32px, no heavy border, on the composer's right edge. */
+  html:not(#lead-chat) [data-lead-chat] [data-testid="proceed-next-step"] {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 10px !important;
+    border-color: transparent !important;
+    background: color-mix(in oklab, var(--muted) 60%, transparent) !important;
+    box-shadow: none !important;
+  }
+  /* Each message's action row shows only once the message is tapped. */
+  html:not(#lead-chat) [data-lead-chat] [data-message-actions] {
+    display: none !important;
+  }
+  html:not(#lead-chat) [data-lead-chat] [data-message-tapped] [data-message-actions] {
+    display: flex !important;
+    opacity: 1 !important;
+  }
+  /* The "…" menus hold full-size controls. */
+  html:not(#lead-chat) [data-lead-chat] [data-lead-mobile-more] button {
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+}
+/* The slim bar covers the top 36px of the transcript; the "Updating conversation" notice and
+   the history notice sit below it instead of over it. */
+html:not(#lead-chat)
+  [data-lead-chat]
+  .session-panel-content-wrapper:has([data-testid="lead-chat-header-bar"])
+  > :is([data-conversation-refresh], .conversation-refresh-feedback) {
+  top: 44px !important;
+}
+html:not(#lead-chat) [data-lead-chat] div:has(> [data-testid="chat-input-editor-shell"]) {
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+}
+html.dark:not(#lead-chat)
+  [data-lead-chat]
+  :is(.markdown-body table, div:has(> [data-testid="chat-input-editor-shell"])) {
+  background: var(--card) !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-editor"] {
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  padding: 12px 14px 8px !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="chat-input-toolbar"] {
+  border-top: 0 !important;
+  padding: 0 8px 6px !important;
+}
+/* The owner's message is a white card on the right (prototype style Q). A theme plugin paints
+   user bubbles grey and full width with !important; the id lift keeps the card. */
+html:not(#lead-chat)
+  [data-lead-chat]
+  .justify-end:has(> .group > [data-testid="user-message-bubble"]) {
+  justify-content: flex-end !important;
+}
+html:not(#lead-chat) [data-lead-chat] .group:has(> [data-testid="user-message-bubble"]) {
+  max-width: 70% !important;
+  width: auto !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-testid="user-message-bubble"] {
+  max-width: 100% !important;
+  padding: 9px 13px !important;
+  border: 1px solid #e4e2dd !important;
+  border-radius: 12px 12px 4px 12px !important;
+  background: #fff !important;
+  box-shadow: 0 1px 2px rgba(40, 35, 25, 0.05) !important;
+  color: var(--foreground) !important;
+  font-size: 13px !important;
+}
+html.dark:not(#lead-chat) [data-lead-chat] [data-testid="user-message-bubble"] {
+  border-color: var(--border) !important;
+  background: var(--card) !important;
+}
+/* The composer's bottom strip: its chips (Autopilot, blocks, background work, queue) read as
+   quiet text, not pills. */
+html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"] {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--muted-foreground) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"]:hover {
+  color: var(--foreground) !important;
+}
+html:not(#lead-chat) [data-lead-chat] [data-lead-strip-chips] [data-testid$="-chip"] svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* iOS zooms the page into any text field under 16px. On touch screens every field is 16px, so typing never zooms. */
+@media (hover: none) and (pointer: coarse) {
+  html:not(#no-zoom) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  html:not(#no-zoom) textarea,
+  html:not(#no-zoom) select,
+  html:not(#no-zoom) [contenteditable="true"],
+  html:not(#lead-chat):not(#no-zoom) [data-lead-chat] [data-testid="chat-input-editor"] {
+    font-size: 16px !important;
+  }
+}
+
+/* iPhone, Threads view: the composer keeps its side margin and sits low, and its bottom corners
+   follow the screen's own curve (screen radius ~55px minus the 12px margin), like the owner drew.
+   The status strip moves to the top of the box, so the curved bottom holds only the tool row. */
+@media (hover: none) and (pointer: coarse) {
+  html:not(#hug) [data-testid="threads-board"] [data-testid="chat-input-area"] {
+    padding: 6px 12px 10px 12px !important;
+  }
+  html:not(#hug)
+    [data-testid="threads-board"]
+    [data-testid="chat-input-area"]
+    :has(> [data-testid="lead-chat-composer-strip"]) {
+    border-radius: 16px 16px 42px 42px !important;
+  }
+  html:not(#hug) [data-testid="threads-board"] [data-testid="lead-chat-composer-strip"] {
+    order: -1;
+    border-top-width: 0 !important;
+    border-bottom: 1px solid var(--border) !important;
+    background: transparent !important;
+    padding: 6px 16px !important;
+  }
+  html:not(#hug)
+    [data-testid="threads-board"]
+    [data-testid="chat-input-area"]
+    [data-testid="mobile-chat-input-toolbar"] {
+    padding: 2px 14px 8px 14px !important;
+  }
+}
+
+/* Phone lead composer: the placeholder reads smaller (14px). Typed text stays 16px, which is what
+   keeps iOS from zooming into the field. */
+@media (hover: none) and (pointer: coarse) {
+  html:not(#ph)
+    [data-lead-chat]
+    [data-testid="chat-input-editor"]
+    p.is-editor-empty:first-child::before {
+    font-size: 14px !important;
+  }
 }

@@ -115,6 +115,7 @@ the network at the deployment layer. See [Security and trust](security.md).
 | YAML key | Environment variable | Default | Current behavior |
 | --- | --- | --- | --- |
 | `notifications.webhookAllowPrivateNetworks` | `KANDEV_WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `false` | Allows webhook providers to send to private or local destinations. This setting applies to the backend process. Keep it disabled unless the destination needs it. Restart the backend after a change. |
+| `notifications.stalledAfter` | `KANDEV_NOTIFICATIONS_STALLED_AFTER` | `10m` | How long a session at work may sit idle, with no turn, no question or permission request, and no live background process, before Kandev raises the **Session stalled** notification. Kandev sends it once per idle period. `0` in the config file turns detection off; an environment value of zero or less falls back to the default. Restart the backend after a change. |
 
 ### Database
 
@@ -417,7 +418,7 @@ backend.
 
 | YAML key | Environment variable | Default | Current behavior |
 | --- | --- | --- | --- |
-| `notifications.webPushSubject` | `KANDEV_WEBPUSH_SUBJECT` | `mailto:admin@localhost.invalid` | Contact address sent to the push service. Use a `mailto:` or `https:` URL. A plain email address becomes a `mailto:` URL. |
+| `notifications.webPushSubject` | `KANDEV_WEBPUSH_SUBJECT` | `https://github.com/kdlbs/kandev` | Contact address sent to the push service. Use a `mailto:` or `https:` URL. A plain email address becomes a `mailto:` URL. |
 | `notifications.webPushAllowedHosts` | `KANDEV_WEBPUSH_ALLOWED_HOSTS` | empty | Comma-separated DNS suffixes for a self-hosted push service. Kandev also allows the standard Google, Mozilla, Apple, and Windows push hosts. |
 
 Only add a host suffix for a push service that you operate and trust. Users

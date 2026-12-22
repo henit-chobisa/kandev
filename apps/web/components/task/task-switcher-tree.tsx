@@ -4,6 +4,7 @@ import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef } from "reac
 import { countGroupTasks, type SidebarGroup } from "@/lib/sidebar/apply-view";
 import type { GroupKey } from "@/lib/state/slices/ui/sidebar-view-types";
 import { sidebarTaskOccurrenceKey } from "@/lib/sidebar/visible-task-order";
+import { leadWaitingOnCards } from "@/lib/tasks/lead-waiting";
 import {
   SortableTaskLevel,
   SortableTaskNode,
@@ -22,6 +23,7 @@ export type TaskRowBaseProps = Omit<
   | "getNestCandidateTasks"
   | "getNestHierarchyTasks"
   | "subtaskToggle"
+  | "waitingOnCards"
   | "isPinned"
   | "isSubTask"
   | "depth"
@@ -145,6 +147,8 @@ const TaskTreeNode = memo(function TaskTreeNode({
         : undefined,
     [handleToggleSubtasks, hasSubs, ctx.onToggleSubtasks, subsHidden, subtaskCount],
   );
+  // A lead waiting on its live child cards says so instead of "Needs you".
+  const waitingOnCards = leadWaitingOnCards(task, subs);
   const isRoot = depth === 0;
   const isNestTarget = ctx.nestTargetIds.has(task.id);
   const handle = (
@@ -161,6 +165,7 @@ const TaskTreeNode = memo(function TaskTreeNode({
         depth={depth}
         isSubTask={!isRoot}
         subtaskToggle={toggleInfo}
+        waitingOnCards={waitingOnCards}
         isPinned={isRoot && ctx.pinnedSet.has(task.id)}
         {...ctx.rowProps}
         getNestCandidateTasks={ctx.getNestCandidateTasks}

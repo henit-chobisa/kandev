@@ -306,6 +306,40 @@ it("returns focus to the surviving owner section when the focused row is removed
   expect(document.activeElement).not.toBe(screen.getByTestId("section-b"));
 });
 
+it.each([
+  ["the same rows", false],
+  ["equal rows in a new array (a git status update)", true],
+])("reads no layout when it re-renders with %s", async (_, newArray) => {
+  const makeRows = () =>
+    Array.from({ length: 200 }, (_, index) => ({ key: `row-${index}`, index }));
+  const rows = makeRows();
+  const { rerender } = render(<TestViewport rows={rows} />);
+  const scrollViewport = screen.getByTestId(SCROLL_VIEWPORT_TEST_ID);
+  act(() => resizeObservers.forEach((observer) => observer.emit()));
+  await waitFor(() => expect(screen.getByTestId("timeline-row-0")).toBeTruthy());
+  const reads = vi.fn();
+  for (const name of ["scrollTop", "scrollHeight"] as const) {
+    const native = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
+    Object.defineProperty(scrollViewport, name, {
+      configurable: true,
+      get() {
+        reads(name);
+        return native.get!.call(this);
+      },
+      set(value: number) {
+        native.set?.call(this, value);
+      },
+    });
+  }
+
+  // A store update from a WebSocket message re-renders the panel; it must not force a layout.
+  for (let tick = 0; tick < 5; tick++) {
+    rerender(<TestViewport rows={newArray ? makeRows() : rows} />);
+  }
+
+  expect(reads).not.toHaveBeenCalled();
+});
+
 it("remeasures rows when width, locale, font, or pointer mode changes and preserves the scroll anchor", async () => {
   const pointerMode = new EventTarget() as MediaQueryList;
   let coarsePointer = false;

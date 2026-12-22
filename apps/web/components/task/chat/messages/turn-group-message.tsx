@@ -12,6 +12,8 @@ import { MessageRenderer } from "@/components/task/chat/message-renderer";
 import { isSubagentEffectivelyActive } from "@/components/task/chat/messages/tool-subagent-message";
 import { isContextCompactionEffectivelyActive } from "@/components/task/chat/messages/context-compaction-message";
 import { useRetainedState } from "../retained-row-state";
+import { groupSpanSeconds, useLeadChat } from "../lead-chat/lead-chat-context";
+import { useFormatLeadDuration } from "../lead-chat/lead-chat-parts";
 
 type TurnGroupMessageProps = {
   group: TurnGroup;
@@ -97,6 +99,8 @@ type TurnGroupHeaderProps = {
   description: string;
   isGroupRunning: boolean;
   onToggle: () => void;
+  /** Lead/autopilot chats: plain "› Worked 6 min · 9 steps", no count badge. */
+  plain?: boolean;
 };
 
 function TurnGroupHeader({
@@ -105,7 +109,26 @@ function TurnGroupHeader({
   description,
   isGroupRunning,
   onToggle,
+  plain = false,
 }: TurnGroupHeaderProps) {
+  if (plain) {
+    return (
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        onClick={onToggle}
+        className="inline-flex max-w-full cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-xs text-muted-foreground hover:text-foreground"
+      >
+        {isExpanded ? (
+          <IconChevronDown className="h-3 w-3 flex-shrink-0" />
+        ) : (
+          <IconChevronRight className="h-3 w-3 flex-shrink-0" />
+        )}
+        <span className="truncate">{description}</span>
+        {isGroupRunning && <GridSpinner className="text-muted-foreground shrink-0" />}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -359,7 +382,13 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
   onScrollToMessage,
 }: TurnGroupMessageProps) {
   const { t } = useTranslation("chat");
-  const isGroupRunning = hasRunningTool(group.messages, isTurnActive);
+  const lead = useLeadChat();
+  const formatDuration = useFormatLeadDuration();
+  // A lead/autopilot chat calls a group running only while it is the live end
+  // of the running turn; an earlier group whose tool never reported a final
+  // status has still finished.
+  const isGroupRunning =
+    hasRunningTool(group.messages, isTurnActive) && (!lead || (isTurnActive && isLastGroup));
   const hasPending = hasPendingPermission(group.messages, permissionsByToolCallId);
 
   const [manualExpandState, setManualExpandState] = useRetainedState<boolean | null>(
@@ -368,8 +397,12 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
     group.id,
   );
 
-  // Auto behavior: expand if running, has pending, or is the last group while turn is active
-  const autoExpanded = isGroupRunning || hasPending || (isTurnActive && isLastGroup);
+  // Auto behavior: expand if running, has pending, or is the last group while
+  // turn is active. A lead/autopilot chat keeps every group folded to its
+  // "Worked … · n steps" line unless a permission waits on it.
+  const autoExpanded = lead
+    ? hasPending
+    : isGroupRunning || hasPending || (isTurnActive && isLastGroup);
   const isExpanded = manualExpandState ?? autoExpanded;
 
   const handleToggle = useCallback(() => {
@@ -380,9 +413,19 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
   // has to agree with that same number. Subagents are hoisted out of turn
   // groups (`isSubagentMessage` in use-processed-messages), so a group is tool
   // calls and nothing else.
-  const rawDescription = isGroupRunning
-    ? getActiveGroupDescription(group.messages)
-    : t("chat:turnGroupToolCalls", { count: group.messages.length });
+  const span = lead ? groupSpanSeconds(group.messages) : null;
+  let rawDescription: string;
+  if (isGroupRunning && lead) rawDescription = t("chat:leadChatWorking");
+  else if (isGroupRunning) rawDescription = getActiveGroupDescription(group.messages);
+  else if (lead)
+    rawDescription =
+      span !== null
+        ? t("chat:leadChatWorked", {
+            duration: formatDuration(span),
+            count: group.messages.length,
+          })
+        : t("chat:leadChatSteps", { count: group.messages.length });
+  else rawDescription = t("chat:turnGroupToolCalls", { count: group.messages.length });
   const description = transformPathsInText(rawDescription, worktreePath);
   const count = group.messages.length;
 
@@ -394,6 +437,7 @@ export const TurnGroupMessage = memo(function TurnGroupMessage({
         description={description}
         isGroupRunning={isGroupRunning}
         onToggle={handleToggle}
+        plain={lead !== null}
       />
       {isExpanded && (
         <TurnGroupContent

@@ -204,6 +204,7 @@ const (
 	ActionSessionUnfocus           = "session.unfocus"
 	ActionUserSubscribe            = "user.subscribe"
 	ActionUserUnsubscribe          = "user.unsubscribe"
+	ActionUserPresenceHeartbeat    = "user.presence.heartbeat" // a focused, recently used window
 	ActionRunSubscribe             = "run.subscribe"
 	ActionRunUnsubscribe           = "run.unsubscribe"
 	ActionSystemMetricsSubscribe   = "system.metrics.subscribe"
@@ -503,9 +504,13 @@ const (
 	ActionMCPUpdateTaskChangeRequestAutomation     = "mcp.update_task_change_request_automation"
 	ActionMCPAddTaskDependency                     = "mcp.add_task_dependency"
 	ActionMCPRemoveTaskDependency                  = "mcp.remove_task_dependency"
+	ActionMCPSetTaskBlockers                       = "mcp.set_task_blockers"
 	ActionMCPAddBranchToTask                       = "mcp.add_branch_to_task"
 	ActionMCPAddWorkspaceSources                   = "mcp.add_workspace_sources"
 	ActionMCPUpdateRepositoryBaseBranch            = "mcp.update_repository_base_branch"
+	ActionMCPListCommands                          = "mcp.list_commands"
+	ActionMCPSaveCommand                           = "mcp.save_command"
+	ActionMCPReportCommand                         = "mcp.report_command"
 	ActionMCPStepComplete                          = "mcp.step_complete" // ADR 0015: agent-emitted explicit completion signal
 	ActionMCPAskUserQuestion                       = "mcp.ask_user_question"
 	ActionMCPAskParentQuestion                     = "mcp.ask_parent_question"

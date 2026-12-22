@@ -30,7 +30,7 @@ func TestDarwinInhibitorStartsCaffeinateWithSystemSleepFlags(t *testing.T) {
 	if name != "/usr/bin/caffeinate" {
 		t.Fatalf("command = %q", name)
 	}
-	wantArgs := []string{"-i", "-w", strconv.Itoa(os.Getpid())}
+	wantArgs := []string{"-i", "-s", "-w", strconv.Itoa(os.Getpid())}
 	if !reflect.DeepEqual(args, wantArgs) {
 		t.Fatalf("args = %#v, want %#v", args, wantArgs)
 	}

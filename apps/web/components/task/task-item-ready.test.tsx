@@ -30,11 +30,11 @@ describe("TaskItem ready status icon", () => {
       screen.getByTestId(RUNNING_ICON_TEST_ID).classList.contains("text-muted-foreground/40"),
     ).toBe(true);
   });
-  it("shows the green ready check when the session is idle", () => {
+  it("shows the green done ring when the session is idle", () => {
     renderTaskItem({ state: "IN_PROGRESS", sessionState: "IDLE" });
 
     const icon = screen.getByTestId(READY_ICON_TEST_ID);
-    expect(icon.classList.contains("text-green-500")).toBe(true);
+    expect(icon.classList.contains("text-[#3e9b5b]")).toBe(true);
     expect(screen.queryByTestId(RUNNING_ICON_TEST_ID)).toBeNull();
     expect(screen.queryByTestId("task-state-backlog")).toBeNull();
   });

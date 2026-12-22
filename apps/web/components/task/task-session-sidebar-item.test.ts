@@ -190,6 +190,22 @@ describe("buildSidebarItem task status summary", () => {
     expect(running.hasRunningSession).toBe(true);
     expect(settled.hasRunningSession).toBe(false);
   });
+
+  it("diff counts: a pull request's own counts win over the worktree diff", () => {
+    const item = buildSidebarItem(
+      task({
+        statusSummary: {
+          revision: 1,
+          updated_at: UPDATED_AT,
+          git: { additions: 45000, deletions: 900 },
+          pull_request: { number: 182, state: "open", additions: 11254, deletions: 300 },
+        },
+      }),
+      emptyContext(),
+    );
+
+    expect(item.diffStats).toEqual({ additions: 11254, deletions: 300 });
+  });
 });
 
 describe("buildSidebarItem Office identity", () => {

@@ -10,8 +10,10 @@ import {
   NOTIFICATION_EVENT_SESSION_CLARIFICATION_REQUESTED,
   NOTIFICATION_EVENT_SESSION_FAILED,
   NOTIFICATION_EVENT_SESSION_PERMISSION_REQUESTED,
+  NOTIFICATION_EVENT_SESSION_STALLED,
   NOTIFICATION_EVENT_SESSION_TURN_FINISHED,
   NOTIFICATION_EVENT_SYSTEM_UPDATE_AVAILABLE,
+  NOTIFICATION_EVENT_TASK_DONE,
 } from "@/lib/notifications/events";
 import type { NotificationProvider } from "@/lib/types/http";
 
@@ -48,6 +50,14 @@ const EVENT_MESSAGE_KEYS: Record<string, { title: string; description: string }>
   [NOTIFICATION_EVENT_SESSION_FAILED]: {
     title: "settings:notificationEventSessionFailed",
     description: "settings:notificationEventSessionFailedDescription",
+  },
+  [NOTIFICATION_EVENT_SESSION_STALLED]: {
+    title: "settings:notificationEventSessionStalled",
+    description: "settings:notificationEventSessionStalledDescription",
+  },
+  [NOTIFICATION_EVENT_TASK_DONE]: {
+    title: "settings:notificationEventTaskDone",
+    description: "settings:notificationEventTaskDoneDescription",
   },
   [NOTIFICATION_EVENT_SYSTEM_UPDATE_AVAILABLE]: {
     title: "settings:notificationEventUpdateAvailable",

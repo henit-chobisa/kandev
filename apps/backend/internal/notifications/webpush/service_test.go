@@ -329,6 +329,27 @@ func TestTaskURL(t *testing.T) {
 	}
 }
 
+func TestAttentionURL(t *testing.T) {
+	cases := []struct {
+		name, event, task, session, occurrence, want string
+	}{
+		{"permission", "session.permission_requested", "t1", "s1", "p&1", "/t/t1?attention=permission&pending=p%261&sessionId=s1"},
+		{"permission without id", "session.permission_requested", "t1", "s1", "", "/t/t1?sessionId=s1"},
+		{"question", "session.clarification_requested", "t1", "s1", "q1", "/t/t1?attention=question&q=q1&sessionId=s1"},
+		{"question without id", "session.clarification_requested", "t1", "", "", "/t/t1"},
+		{"stalled", "session.stalled", "t1", "s1", "s1:turn", "/t/t1?attention=stalled&sessionId=s1"},
+		{"failed", "session.failed", "t1", "s1", "f1", "/t/t1?attention=failed&sessionId=s1"},
+		{"done", "task.done", "t 1", "", "d1", "/t/t%201?attention=done"},
+		{"turn finished", "session.turn_finished", "t1", "s1", "turn1", "/t/t1?sessionId=s1"},
+		{"no task", "task.done", "", "", "d1", "/"},
+	}
+	for _, tc := range cases {
+		if got := AttentionURL(tc.event, tc.task, tc.session, tc.occurrence); got != tc.want {
+			t.Errorf("%s: AttentionURL = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestSubscriptionTimestampsAreRecorded(t *testing.T) {
 	svc, _ := newTestService(t, &fakeSender{})
 	ctx := context.Background()

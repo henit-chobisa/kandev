@@ -76,3 +76,54 @@ func TestEnsureWebPushProviderCreatesOneProviderWithAttentionEvents(t *testing.T
 		}
 	}
 }
+
+func TestLoopEventsAreOfferedOnceToPushAndSystemProviders(t *testing.T) {
+	repo := &notificationTestRepository{
+		providers: []*models.Provider{
+			{ID: "local", UserID: "u1", Type: models.ProviderTypeLocal, Enabled: true},
+			{ID: "system", UserID: "u1", Type: models.ProviderTypeSystem, Enabled: true},
+			{ID: "push", UserID: "u1", Type: models.ProviderTypeWebPush, Enabled: true},
+		},
+		subscriptions: map[string][]*models.Subscription{
+			"system": {{ProviderID: "system", EventType: EventTaskSessionClarificationAsked, Enabled: true}},
+		},
+	}
+	t.Setenv(desktopNativeNotificationsEnv, "true")
+	log, err := logger.NewFromZap(zap.NewNop())
+	if err != nil {
+		t.Fatalf("create logger: %v", err)
+	}
+	svc := NewService(repo, nil, nil, log, nil, false)
+	svc.RegisterProvider(models.ProviderTypeSystem, &captureProvider{})
+	svc.RegisterProvider(models.ProviderTypeWebPush, &captureProvider{})
+	ctx := context.Background()
+	if _, _, err := svc.ListProviders(ctx, "u1"); err != nil {
+		t.Fatalf("list providers: %v", err)
+	}
+	cases := []struct {
+		provider string
+		want     bool
+	}{{"local", false}, {"system", true}, {"push", true}}
+	for _, tc := range cases {
+		events := subscriptionEventTypes(repo.subscriptions[tc.provider])
+		for _, event := range loopEvents {
+			if containsEvent(events, event) != tc.want {
+				t.Errorf("%s: %s subscribed = %v, want %v", tc.provider, event, !tc.want, tc.want)
+			}
+		}
+	}
+	if !containsEvent(subscriptionEventTypes(repo.subscriptions["system"]), EventTaskSessionClarificationAsked) {
+		t.Error("system provider lost its existing subscription")
+	}
+
+	// The user turns them off; the next read must not switch them back on.
+	if err := repo.ReplaceSubscriptions(ctx, "system", "u1", []string{EventTaskSessionClarificationAsked}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.ListProviders(ctx, "u1"); err != nil {
+		t.Fatalf("list providers: %v", err)
+	}
+	if containsEvent(subscriptionEventTypes(repo.subscriptions["system"]), EventTaskSessionStalled) {
+		t.Error("loop events were offered twice")
+	}
+}

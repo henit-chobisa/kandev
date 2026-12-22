@@ -14,10 +14,10 @@ export const SETTINGS_TYPOGRAPHY = {
   sectionDescription: "mt-1 text-sm text-muted-foreground",
   cardTitle: "text-base font-semibold leading-5",
   cardDescription: "text-sm/relaxed text-muted-foreground",
-  fieldLabel: "text-xs/relaxed font-medium text-foreground",
-  fieldDescription: "text-xs/relaxed text-muted-foreground",
+  fieldLabel: "text-[13px]/relaxed font-medium text-foreground",
+  fieldDescription: "text-[13px]/relaxed text-muted-foreground",
   error: "text-sm/relaxed text-destructive",
-  meta: "text-[10px]/relaxed text-muted-foreground",
+  meta: "text-[11px]/relaxed text-muted-foreground",
   control: "text-sm md:text-xs",
   mobileAction: "text-sm md:text-xs",
 } as const;

@@ -783,7 +783,7 @@ func loadTaskGitObservations(
 	}
 	observations := make([]statussummary.GitObservation, 0, len(snapshots))
 	for _, snapshot := range snapshots {
-		observation, ok := taskGitObservation(nil, snapshot)
+		observation, ok := taskGitObservation(snapshot)
 		if ok {
 			observations = append(observations, observation)
 		}
@@ -792,19 +792,13 @@ func loadTaskGitObservations(
 }
 
 func taskGitObservation(
-	session *models.TaskSession,
 	snapshot *models.GitSnapshot,
 ) (statussummary.GitObservation, bool) {
 	if snapshot == nil {
 		return statussummary.GitObservation{}, false
 	}
-	repository := statussummary.RootRepositoryKey
-	if session != nil {
-		repository = session.ID
-	}
-	if name, ok := snapshot.Metadata["repository_name"].(string); ok && name != "" {
-		repository = name
-	}
+	name, _ := snapshot.Metadata["repository_name"].(string)
+	repository := statussummary.GitObservationKey(name)
 	comparisonStatus, _ := snapshot.Metadata["comparison_status"].(string)
 	return statussummary.GitObservation{
 		Repository: repository,

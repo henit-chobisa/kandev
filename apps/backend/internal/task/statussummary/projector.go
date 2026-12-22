@@ -277,6 +277,8 @@ type pullRequestObservation struct {
 	workflowAttentionState    string
 	workflowAttentionHeadSHA  string
 	workflowAttentionStale    bool
+	additions                 int
+	deletions                 int
 }
 
 func NewProjector(cfg ProjectorConfig) *Projector {

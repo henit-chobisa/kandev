@@ -27,6 +27,7 @@ import { WorkspaceScopeProvider } from "@/components/workspace-scope-provider";
 import { IntegratedControlProvider } from "@/components/integrated-control/integrated-control-provider";
 import { WebSocketConnector } from "@/components/ws-connector";
 import { NeedsYouInboxBridge } from "@/components/needs-you-inbox/needs-you-inbox-bridge";
+import { AskToastStack } from "@/components/ask-toasts/ask-toast-stack";
 import { useWindowControlsOverlay } from "@/hooks/use-window-controls-overlay";
 import { useTaskColorMigration } from "@/hooks/use-task-color-migration";
 import { CommandRegistryProvider } from "@/lib/commands/command-registry";
@@ -87,6 +88,7 @@ export function AppShell({ children }: AppShellProps) {
                 <DesktopCommandHost />
                 <WebSocketConnector />
                 <NeedsYouInboxBridge />
+                <AskToastStack />
                 <GlobalCommands />
                 <CommandPanel />
                 <RecentTaskSwitcher />

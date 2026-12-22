@@ -59,9 +59,9 @@ function isValidTimestamp(value: string | null | undefined): value is string {
 }
 
 const BAR_CLASS: Record<StepTrackState, string> = {
-  done: "bg-[#c9c6bf]",
-  current: "bg-[#a8641c] step-track-current",
-  later: "bg-[#e6e4e0]",
+  done: "bg-[#c9c5bd]",
+  current: "bg-[#e6bfa2]",
+  later: "bg-[#e2e0dc]",
 };
 
 function StepTrackTime({ at }: { at: string }) {
@@ -80,10 +80,13 @@ export function TaskItemStepTrack({
   steps,
   currentStepId,
   primarySessionId,
+  live = false,
 }: {
   steps?: readonly StepTrackStep[];
   currentStepId?: string | null;
   primarySessionId?: string | null;
+  /** True while the agent runs: the current bar pulses. */
+  live?: boolean;
 }) {
   const sessionStartedAt = useAppStore((s) =>
     primarySessionId ? (s.taskSessions.items[primarySessionId]?.started_at ?? null) : null,
@@ -95,20 +98,28 @@ export function TaskItemStepTrack({
 
   return (
     <span data-testid="sidebar-task-step-track" className="flex min-w-0 items-center gap-1.5">
-      <span className="flex max-w-[140px] shrink items-center gap-[3px]" aria-hidden="true">
+      {/* The bars give way first (down to 4px each); the step name ellipsizes only past the line. */}
+      <span
+        className="flex min-w-0 max-w-[140px] shrink-[100] items-center gap-[3px] overflow-hidden"
+        aria-hidden="true"
+      >
         {bars.map((bar) => (
           <span
             key={bar.id}
             title={bar.title}
             data-step-state={bar.state}
-            className={cn("h-1 w-[22px] min-w-[10px] shrink rounded-[2px]", BAR_CLASS[bar.state])}
+            className={cn(
+              "h-1 w-[22px] min-w-[4px] shrink rounded-[2px]",
+              BAR_CLASS[bar.state],
+              live && bar.state === "current" && "step-track-current",
+            )}
           />
         ))}
       </span>
       <span
         data-testid="sidebar-task-step-label"
         data-time-source={time?.source ?? "none"}
-        className="min-w-0 truncate whitespace-nowrap text-[11.5px] text-muted-foreground"
+        className="min-w-0 max-w-full shrink-0 truncate whitespace-nowrap text-[12px] text-muted-foreground"
       >
         {current.title}
         {time && <StepTrackTime at={time.at} />}

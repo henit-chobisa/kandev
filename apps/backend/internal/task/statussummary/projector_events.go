@@ -695,10 +695,7 @@ func (p *Projector) restoreGitObservations(ctx context.Context, taskID string, s
 		return fmt.Errorf("load Git observations for task status summary %q: %w", taskID, err)
 	}
 	for _, observation := range observations {
-		if strings.TrimSpace(observation.Repository) == "" {
-			continue
-		}
-		state.git[observation.Repository] = observation.Summary
+		state.git[GitObservationKey(observation.Repository)] = observation.Summary
 	}
 	state.gitObserved = true
 	return nil
@@ -930,13 +927,7 @@ func (p *Projector) applyGitEventLocked(state *projectionState, data map[string]
 	if status == nil {
 		return false
 	}
-	repository := firstString(status, "repository_name", "repository")
-	if repository == "" {
-		repository = stringField(data, "session_id")
-	}
-	if repository == "" {
-		return false
-	}
+	repository := GitObservationKey(firstString(status, "repository_name", "repository"))
 	if !state.gitObserved {
 		state.git = make(map[string]GitSummary)
 		state.gitBaseline = nil
@@ -991,6 +982,8 @@ func (p *Projector) applyPREventLocked(state *projectionState, data map[string]i
 		workflowAttentionState:    boundedWorkflowValue(stringField(attention, "state")),
 		workflowAttentionHeadSHA:  boundedWorkflowValue(stringField(attention, "head_sha")),
 		workflowAttentionStale:    attentionStale,
+		additions:                 maxInt(intValueOrZero(data["additions"]), 0),
+		deletions:                 maxInt(intValueOrZero(data["deletions"]), 0),
 	}
 	// PR refresh events do not carry the per-PR automation switches. Preserve
 	// the last authoritative values from the CI-options projection instead of

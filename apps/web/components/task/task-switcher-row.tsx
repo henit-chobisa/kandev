@@ -26,6 +26,8 @@ export type TaskRowProps = {
   isSubTask?: boolean;
   depth?: number;
   subtaskToggle?: SubtaskToggleInfo;
+  /** Live child cards a lead waits on (lib/tasks/lead-waiting), or null. */
+  waitingOnCards?: number | null;
   workflows?: TaskMoveWorkflow[];
   stepsByWorkflowId?: Record<string, StepDef[]>;
   activeTaskId: string | null;
@@ -119,6 +121,7 @@ type TaskRowItemProps = Pick<
   | "isSubTask"
   | "depth"
   | "subtaskToggle"
+  | "waitingOnCards"
   | "isSelected"
   | "showActivityTime"
   | "showRepository"
@@ -169,6 +172,7 @@ function TaskRowItem({
   isSubTask,
   depth,
   subtaskToggle,
+  waitingOnCards,
   isSelected,
   showActivityTime,
   showRepository,
@@ -236,6 +240,7 @@ function TaskRowItem({
       primarySessionId={task.primarySessionId ?? null}
       hasPendingClarification={task.hasPendingClarification}
       hasPendingPermission={task.hasPendingPermission}
+      waitingOnCards={waitingOnCards}
       updatedAt={task.updatedAt}
       lastActivityAt={task.lastActivityAt}
       showActivityTime={showActivityTime}

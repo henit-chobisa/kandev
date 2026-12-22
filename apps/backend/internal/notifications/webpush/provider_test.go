@@ -39,12 +39,12 @@ func TestProviderBuildsDeepLinkTagAndUrgency(t *testing.T) {
 	n := &recordingNotifier{}
 	err := NewProvider(n).Send(context.Background(), providers.Message{
 		EventType: "session.permission_requested", UserID: "u1", Title: "T", Body: "B",
-		TaskID: "task-1", TaskSessionID: "sess-1",
+		TaskID: "task-1", TaskSessionID: "sess-1", OccurrenceID: "pend-1",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.userID != "u1" || n.payload.URL != "/t/task-1?sessionId=sess-1" {
+	if n.userID != "u1" || n.payload.URL != "/t/task-1?attention=permission&pending=pend-1&sessionId=sess-1" {
 		t.Errorf("recipient/url = %q %q", n.userID, n.payload.URL)
 	}
 	if n.payload.Tag != "kandev-session.permission_requested-sess-1" {

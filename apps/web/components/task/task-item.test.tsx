@@ -26,6 +26,7 @@ const PREPARING_SPINNER_CLASS = "text-muted-foreground/40";
 const TASK_ACTIONS_LABEL = "Task actions";
 const PR_ICON_TEST_ID = "pr-task-icon-t1";
 const MR_ICON_TEST_ID = "mr-task-icon-t1";
+const PR_STATE_TEST_ID = "sidebar-task-pr-state";
 const RUNNING_ICON_ATTR = "data-running-icon";
 
 afterEach(() => cleanup());
@@ -547,12 +548,14 @@ describe("TaskItem background-running lifecycle", () => {
 describe("TaskItem queued prompt count badge", () => {
   const QUEUED_BADGE_TEST_ID = "sidebar-task-queued-count";
 
-  it("shows a mail badge with the count when prompts are queued", () => {
+  it("says the count in words on the step line when prompts are queued", () => {
     renderTaskItem({ queuedCount: 3 });
 
     const badge = screen.getByTestId(QUEUED_BADGE_TEST_ID);
-    expect(badge.textContent).toBe("3");
-    expect(badge.querySelector("svg")).not.toBeNull();
+    expect(badge.textContent).toBe("3 queued");
+    expect(badge.querySelector("svg")).toBeNull();
+    expect(badge.closest('[data-testid="sidebar-task-step-line"]')).toBeTruthy();
+    expect(badge.closest('[data-testid="sidebar-task-meta"]')).toBeNull();
   });
 
   it("hides the badge when nothing is queued", () => {
@@ -563,11 +566,11 @@ describe("TaskItem queued prompt count badge", () => {
     expect(screen.queryByTestId(QUEUED_BADGE_TEST_ID)).toBeNull();
   });
 
-  it("renders the metadata line for a row whose only metadata is the queued count", () => {
+  it("renders the step line for a row whose only metadata is the queued count", () => {
     renderTaskItem({ queuedCount: 2, updatedAt: undefined });
 
     const badge = screen.getByTestId(QUEUED_BADGE_TEST_ID);
-    expect(badge.textContent).toBe("2");
+    expect(badge.textContent).toBe("2 queued");
   });
 
   it("localizes the accessible label with the count", () => {
@@ -644,14 +647,12 @@ describe("TaskItem contribution badges", () => {
       },
     );
 
-    const prIcon = screen.getByTestId(PR_ICON_TEST_ID);
+    // Row details on: the PR state rides the meta line in words; no "PR" pill or icon.
+    const prState = screen.getByTestId(PR_STATE_TEST_ID);
     const mrIcon = screen.getByTestId(MR_ICON_TEST_ID);
-    expect(prIcon.getAttribute("role")).toBe("img");
-    // Row details on: the PR status rides the meta line as the "PR" pill, not the title.
-    expect(
-      prIcon.closest(".sidebar-pr-pill")?.closest('[data-testid="sidebar-task-meta"]'),
-    ).toBeTruthy();
-    expect(prIcon.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(prState.closest('[data-testid="sidebar-task-meta"]')).toBeTruthy();
+    expect(screen.queryByTestId(PR_ICON_TEST_ID)).toBeNull();
+    expect(prState.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("renders the MR badge alone when the task has an MR and no PR (AC3)", () => {
@@ -676,9 +677,9 @@ describe("TaskItem contribution badges", () => {
       },
     );
 
-    const prIcon = screen.getByTestId(PR_ICON_TEST_ID);
+    const prState = screen.getByTestId(PR_STATE_TEST_ID);
     const mrIcon = screen.getByTestId(MR_ICON_TEST_ID);
-    expect(prIcon.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(prState.compareDocumentPosition(mrIcon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("renders no MR badge when the task has no MRs (AC6)", () => {
@@ -690,7 +691,7 @@ describe("TaskItem contribution badges", () => {
       },
     );
 
-    expect(screen.getByTestId(PR_ICON_TEST_ID)).not.toBeNull();
+    expect(screen.getByTestId(PR_STATE_TEST_ID)).not.toBeNull();
     expect(screen.queryByTestId(MR_ICON_TEST_ID)).toBeNull();
   });
 
@@ -734,4 +735,56 @@ describe("TaskItem contribution badges", () => {
 
     expect(screen.queryByTestId(MR_ICON_TEST_ID)).toBeNull();
   });
+});
+
+describe("TaskItem PR state in words", () => {
+  it.each([
+    {
+      name: "checks failing",
+      pr: { checks_state: "failure" },
+      label: "Checks failed",
+      tone: "danger",
+    },
+    {
+      name: "checks running",
+      pr: { checks_state: "pending" },
+      label: "Checks running",
+      tone: "muted",
+    },
+    {
+      name: "changes requested",
+      pr: { review_state: "changes_requested" },
+      label: "Changes requested",
+      tone: "danger",
+    },
+    {
+      name: "approved",
+      pr: { review_state: "approved", mergeable_state: "blocked" },
+      label: "Approved",
+      tone: "success",
+    },
+    {
+      name: "ready to merge",
+      pr: { review_state: "approved", checks_state: "success", mergeable_state: "clean" },
+      label: "Ready to merge",
+      tone: "success",
+    },
+    { name: "merged", pr: { state: "merged" }, label: "Merged", tone: "success" },
+    { name: "draft", pr: { mergeable_state: "draft" }, label: "Draft", tone: "muted" },
+  ] satisfies { name: string; pr: Partial<TaskPR>; label: string; tone: string }[])(
+    "$name",
+    ({ pr, label, tone }) => {
+      renderTaskItem(
+        { taskId: "t1", prInfo: { number: 182, state: "Open" } },
+        {
+          taskPRs: { byTaskId: { t1: [makePR({ pr_number: 182, ...pr })] } },
+          workspaces: { items: [], activeId: "ws1" },
+        },
+      );
+
+      const prState = screen.getByTestId(PR_STATE_TEST_ID);
+      expect(prState.textContent).toBe(`·${label}`);
+      expect(prState.getAttribute("data-tone")).toBe(tone);
+    },
+  );
 });

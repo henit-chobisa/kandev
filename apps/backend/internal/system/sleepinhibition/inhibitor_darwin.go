@@ -37,7 +37,11 @@ func (i *darwinInhibitor) Platform() Platform { return PlatformDarwin }
 func (i *darwinInhibitor) Supported() bool    { return true }
 
 func (i *darwinInhibitor) Acquire(_ context.Context) (Lease, error) {
-	process := i.newProcess("/usr/bin/caffeinate", "-i", "-w", strconv.Itoa(os.Getpid()))
+	// -i holds PreventUserIdleSystemSleep; -s adds PreventSystemSleep, which
+	// macOS honours only on AC power. Neither keeps a closed MacBook lid
+	// awake: Apple's IOPMLib says the system "may still sleep for lid
+	// close". -w ties the assertion to Kandev's life.
+	process := i.newProcess("/usr/bin/caffeinate", "-i", "-s", "-w", strconv.Itoa(os.Getpid()))
 	if err := process.Start(); err != nil {
 		return nil, NewIssueError(IssueRequestFailed, err)
 	}

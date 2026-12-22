@@ -594,6 +594,10 @@ func (m *mockRepository) UpdateRepositoryScript(ctx context.Context, script *mod
 func (m *mockRepository) DeleteRepositoryScript(ctx context.Context, id string) error {
 	return nil
 }
+func (m *mockRepository) RecordRepositoryScriptRun(context.Context, string, bool) error {
+	return nil
+}
+
 func (m *mockRepository) ListRepositoryScripts(ctx context.Context, repositoryID string) ([]*models.RepositoryScript, error) {
 	if m.scriptsByRepo == nil {
 		return nil, nil

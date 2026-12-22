@@ -17,8 +17,10 @@ import { useSettingsSaveContributor } from "./settings-save-provider";
 import { useSleepInhibitionSettings } from "@/hooks/domains/settings/use-sleep-inhibition-settings";
 import type { SleepInhibitionResponse } from "@/lib/types/system";
 import { settingsActionClassName } from "./settings-control";
+import { SleepInhibitionHoldControls, SleepInhibitionHoldLine } from "./sleep-inhibition-hold";
+import type { SleepInhibitionPatch } from "@/lib/types/system";
 
-const MACOS_COMMAND = "/usr/bin/caffeinate -i -w <kandev-pid>";
+const MACOS_COMMAND = "/usr/bin/caffeinate -i -s -w <kandev-pid>";
 // i18n-exempt: Win32 API signature shown verbatim as code.
 const WINDOWS_API = "SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)";
 // i18n-exempt: D-Bus method call shown verbatim as code; its arguments are
@@ -50,6 +52,7 @@ type SleepInhibitionState = {
   canEdit: boolean;
   saved: boolean | undefined;
   reload: () => Promise<void>;
+  patch: (change: SleepInhibitionPatch) => Promise<SleepInhibitionResponse>;
 };
 
 function useSleepInhibitionState(): SleepInhibitionState {
@@ -119,6 +122,7 @@ function useSleepInhibitionState(): SleepInhibitionState {
     canEdit,
     saved,
     reload: () => remote.refresh(),
+    patch: (change) => remote.patch(change),
   };
 }
 
@@ -261,7 +265,14 @@ function SleepInhibitionCard({
         <p data-testid="sleep-inhibition-status">
           {t("settings:sleepInhibitionStatusLabel")}: {t(statusMessageKey(snapshot))}
         </p>
+        <SleepInhibitionHoldLine snapshot={snapshot} />
       </div>
+
+      <SleepInhibitionHoldControls
+        snapshot={snapshot}
+        canEdit={state.canEdit}
+        patch={state.patch}
+      />
 
       {!state.isAdmin && (
         <p className="text-sm text-muted-foreground">{t("settings:sleepInhibitionAdminOnly")}</p>

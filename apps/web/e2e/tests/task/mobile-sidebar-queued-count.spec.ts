@@ -2,7 +2,7 @@
  * Mobile parity for the sidebar queued prompt count badge.
  *
  * The mobile task-switcher sheet renders through the same TaskItem rows as
- * the desktop sidebar, so the mail badge must appear there too, without any
+ * the desktop sidebar, so the queued count must appear there too, without any
  * hover dependency. Lives in `mobile-*.spec.ts` so the `mobile-chrome`
  * Playwright project applies the mobile device automatically.
  */
@@ -40,7 +40,7 @@ test.describe("Mobile sidebar — queued prompt count", () => {
       .locator(`[data-testid='sortable-task-block'][data-task-id='${task.id}']`)
       .getByTestId("sidebar-task-queued-count");
     await expect(badge).toBeVisible({ timeout: 10_000 });
-    await expect(badge).toHaveText("1");
+    await expect(badge).toHaveText("1 queued");
 
     await testPage.screenshot({
       path: "e2e/test-results/screenshots/sidebar-queued-count-mobile.png",

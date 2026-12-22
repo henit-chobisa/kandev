@@ -21,6 +21,7 @@ import { useOpenFileAtLine } from "@/hooks/use-file-editors";
 import { workspaceRelativeFilePath } from "@/lib/workspace-file-path";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { shortToolTitle } from "./tool-row-label";
 
 type ModifyFilePayload = {
   file_path?: string;
@@ -207,7 +208,9 @@ export const ToolEditMessage = memo(function ToolEditMessage({
       header={
         <div className="flex items-center gap-2 text-xs min-w-0">
           <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <span className="font-mono text-xs text-muted-foreground">{summary}</span>
+            <span className="font-sans text-[13px] text-muted-foreground" title={summary}>
+              {shortToolTitle(summary)}
+            </span>
             {!isSuccess && <EditStatusIcon status={status} />}
           </span>
           {filePath && (

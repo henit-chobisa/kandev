@@ -1588,13 +1588,13 @@ func (s *Server) registerDiagnosticBundleTool() {
 func (s *Server) registerTaskExecutionTools() {
 	s.registerCreateTaskTool()
 	s.registerUpdateTaskTool()
-	messageDescription := `Send a prompt to a Kandev task session. The primary session is used by default. If terminal, try the newest eligible session or use spawn_session_kandev. delivery_mode="queued" waits for turn end. Only a direct parent can use delivery_mode="interrupt": it cuts the current turn and delivers the prompt as the next turn, or returns an error; it never leaves the prompt queued. Use stop_task_kandev to halt a child. Pass reply_to_question_id to answer an autopilot child.`
-	messageDeliveryModes := []string{"queued", "interrupt"}
+	messageDescription := `Send a prompt to a Kandev task session. The primary session is used by default. If terminal, try the newest eligible session or use spawn_session_kandev. delivery_mode="queued" waits for turn end. Only a direct parent can use delivery_mode="interrupt": it cuts the current turn and delivers the prompt as the next turn, or returns an error; it never leaves the prompt queued. delivery_mode="steer" (direct parent only) joins the child's running turn at its next tool call if supported, else queues. Use stop_task_kandev to halt a child. Pass reply_to_question_id to answer an autopilot child.`
+	messageDeliveryModes := []string{"queued", "interrupt", "steer"}
 	if s.profile.HasCapability(mcpprofile.CapabilityWorkspaceCollaborationReport) {
-		messageDescription += ` Use delivery_mode="report" with session_id to append a status report without waking or queueing the target. Reporting requires workspace collaboration, native task-write scope, and the report grant. Answer pending questions with a message. Returns "queued", "sent", "started", or "reported".`
+		messageDescription += ` Use delivery_mode="report" with session_id to append a status report without waking or queueing the target. Reporting requires workspace collaboration, native task-write scope, and the report grant. Answer pending questions with a message. Returns "queued", "sent", "started", "steered", or "reported".`
 		messageDeliveryModes = append(messageDeliveryModes, "report")
 	} else {
-		messageDescription += ` Returns "queued", "sent", or "started".`
+		messageDescription += ` Returns "queued", "sent", "started", or "steered".`
 	}
 	s.mcpServer.AddTool(
 		mcp.NewTool("message_task_kandev",
@@ -1825,6 +1825,27 @@ Removing the last edge unblocks the task but does NOT start it: an automatic sta
 			mcp.WithString("depends_on_task_id", mcp.Required(), mcp.Description("The predecessor task to unlink.")),
 		),
 		s.wrapHandler("remove_task_dependency_kandev", s.removeTaskDependencyHandler()),
+	)
+}
+
+// registerSetTaskBlockersTool registers set_task_blockers_kandev, task mode
+// only: a lead replaces the full list of tasks one direct child waits for.
+func (s *Server) registerSetTaskBlockersTool() {
+	s.mcpServer.AddTool(
+		mcp.NewTool("set_task_blockers_kandev",
+			mcp.WithDescription(`Replace the full list of tasks a direct child task waits for. Only the child's direct parent may call this. blocked_by is the complete new list: pass [] to clear every blocker, or the ids that should remain. Ids must be tasks in the same workspace; self-blocks and cycles are rejected. When the new list leaves nothing unfinished and the child was created to start when unblocked, it starts now, as if its last blocker had finished. Returns the child's resulting depends_on list.`),
+			mcp.WithReadOnlyHintAnnotation(false),
+			mcp.WithDestructiveHintAnnotation(false),
+			mcp.WithIdempotentHintAnnotation(true),
+			mcp.WithOpenWorldHintAnnotation(false),
+			mcp.WithString(mcpKeyTaskID, mcp.Required(), mcp.Description("The direct child task's full UUID.")),
+			mcp.WithArray("blocked_by",
+				mcp.Required(),
+				mcp.Description("The complete list of task ids the child waits for. [] clears all blockers."),
+				mcp.Items(map[string]any{"type": "string"}),
+			),
+		),
+		s.wrapHandler("set_task_blockers_kandev", s.setTaskBlockersHandler()),
 	)
 }
 

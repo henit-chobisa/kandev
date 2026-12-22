@@ -35,6 +35,7 @@ import { useAppStore, useAppStoreApi } from "@/components/state-provider";
 import { hasTaskRouteFocus, consumeTaskRouteFocus } from "@/lib/state/task-navigation-focus";
 import { useNormalizedTaskReviewsState } from "../review-panel-provider";
 import type {
+  PluginOpenFileResult,
   PluginOpenMessageResult,
   PluginSessionKind,
   ReviewItemSummary,
@@ -450,6 +451,7 @@ export function MobilePanelArea({
       <MobilePluginPanel
         currentMobilePanel={currentMobilePanel}
         onOpenMessage={onNavigateToPrompt}
+        onOpenFile={handleOpenFileFromChat}
       />
     </div>
   );
@@ -505,10 +507,19 @@ function MobileBackgroundWorkArea({
 function MobilePluginPanel({
   currentMobilePanel,
   onOpenMessage,
+  onOpenFile,
 }: {
   currentMobilePanel: MobileSessionPanel;
   onOpenMessage: (messageId: string) => PluginOpenMessageResult;
+  onOpenFile: (path: string, repo?: string) => void;
 }) {
+  const openFile = useCallback(
+    (req: { path: string; repo?: string }): PluginOpenFileResult => {
+      onOpenFile(req.path, req.repo);
+      return { status: "opened" };
+    },
+    [onOpenFile],
+  );
   const parsed = parsePluginPanelId(currentMobilePanel);
   if (!parsed) return null;
   return (
@@ -519,6 +530,7 @@ function MobilePluginPanel({
         panelId={currentMobilePanel}
         presentation="mobile"
         onOpenMessage={onOpenMessage}
+        onOpenFile={openFile}
       />
     </div>
   );

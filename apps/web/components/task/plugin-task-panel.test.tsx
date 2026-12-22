@@ -14,21 +14,34 @@ let mockTaskOverview: Record<string, { workspaceId?: string }> = {
   task_1: { workspaceId: WORKSPACE_A },
 };
 
-vi.mock("@/components/state-provider", () => ({
-  useAppStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({
-      tasks: { activeTaskId: mockActiveTaskId, activeSessionId: mockActiveSessionId },
-      workspaces: { activeId: GLOBAL_WORKSPACE },
-      taskOverview: { byId: mockTaskOverview },
-      taskSessions: {
-        items: {
-          session_1: { id: "session_1", is_passthrough: false, name: "Session" },
-        },
+function mockState(): Record<string, unknown> {
+  return {
+    tasks: { activeTaskId: mockActiveTaskId, activeSessionId: mockActiveSessionId },
+    workspaces: { activeId: GLOBAL_WORKSPACE },
+    taskOverview: { byId: mockTaskOverview },
+    taskSessions: {
+      items: {
+        session_1: { id: "session_1", is_passthrough: false, name: "Session" },
       },
-    }),
+    },
+  };
+}
+
+vi.mock("@/components/state-provider", () => ({
+  useAppStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mockState()),
+  useOptionalAppStoreApi: () => ({ getState: mockState }),
 }));
 
+vi.mock("@/hooks/file-editor-cursor", () => ({
+  setPendingCursorPosition: vi.fn(),
+  scrollEditorIfMounted: vi.fn(),
+}));
+
+import { setPendingCursorPosition } from "@/hooks/file-editor-cursor";
 import { pluginRegistry } from "@/lib/plugins/registry";
+import type { PluginOpenFileRequest, PluginOpenFileResult } from "@/lib/plugins/types";
+import { makeApi } from "@/lib/state/dockview-panel-actions.test-utils";
+import { useDockviewStore } from "@/lib/state/dockview-store";
 import type { PluginTaskPanelContext } from "@/lib/plugins/types";
 import { PluginTaskPanel } from "./plugin-task-panel";
 import { TaskPanelLayoutProvider } from "./task-panel-context";
@@ -531,5 +544,89 @@ describe("PluginTaskPanel lease", () => {
     expect(screen.getByText(UNAVAILABLE_TEXT)).not.toBeNull();
     expect(initialOpenMessage?.("message-2").status).toBe("unavailable");
     expect(onOpenMessage).toHaveBeenCalledTimes(1);
+  });
+
+  describe("openFile", () => {
+    type OpenFile = (request: PluginOpenFileRequest) => PluginOpenFileResult;
+    const DOCS_PANEL_ID = "plugin:plugin-a:docs";
+    const SRC_PATH = "src/app.ts";
+
+    function renderDocs(presentation: "desktop" | "mobile", onOpenFile?: OpenFile) {
+      let openFile: OpenFile | undefined;
+      function Docs(props: { openFile: OpenFile }) {
+        openFile = props.openFile;
+        return null;
+      }
+      pluginRegistry
+        .forPlugin(PLUGIN_ID)
+        .registerTaskPanel({ id: "docs", title: "Docs", Component: Docs, mobileEnabled: true });
+      const view = render(
+        <PluginTaskPanel
+          pluginId={PLUGIN_ID}
+          panelKey="docs"
+          panelId={DOCS_PANEL_ID}
+          presentation={presentation}
+          onOpenFile={onOpenFile}
+        />,
+      );
+      return { open: (req: PluginOpenFileRequest) => openFile!(req), view };
+    }
+
+    function mountDock() {
+      const addFileEditorPanel = vi.fn();
+      useDockviewStore.setState({ api: makeApi(), addFileEditorPanel });
+      return addFileEditorPanel;
+    }
+
+    it.each([
+      [{ path: SRC_PATH, line: 12 }, "opened"],
+      [{ path: "../secrets.txt" }, "invalid"],
+      [{ path: "src/../../etc/passwd" }, "invalid"],
+      [{ path: "/etc/passwd" }, "invalid"],
+      [{ path: "C:\\Windows\\win.ini" }, "invalid"],
+      [{ path: " " }, "invalid"],
+      [{ path: SRC_PATH, line: 0 }, "invalid"],
+      [{ path: SRC_PATH, line: 1.5 }, "invalid"],
+    ] as const)("desktop %j -> %s", (req, status) => {
+      vi.mocked(setPendingCursorPosition).mockClear();
+      const addFileEditorPanel = mountDock();
+      const { open } = renderDocs("desktop");
+      expect(open(req as PluginOpenFileRequest)).toEqual({ status });
+      if (status === "opened") {
+        expect(addFileEditorPanel).toHaveBeenCalledWith(SRC_PATH, "app.ts", {
+          repo: undefined,
+          pin: true,
+        });
+        expect(setPendingCursorPosition).toHaveBeenCalledWith(SRC_PATH, 12, 1, undefined, {
+          sessionId: "session_1",
+          flashLine: true,
+        });
+      } else {
+        expect(addFileEditorPanel).not.toHaveBeenCalled();
+      }
+    });
+
+    it("is unavailable once the panel's lease ends", () => {
+      const addFileEditorPanel = mountDock();
+      const { open, view } = renderDocs("desktop");
+      view.unmount();
+      expect(open({ path: SRC_PATH })).toEqual({ status: "unavailable" });
+      expect(addFileEditorPanel).not.toHaveBeenCalled();
+    });
+
+    it("mobile hands a validated request to the host viewer, else unavailable", () => {
+      const addFileEditorPanel = mountDock();
+      const onOpenFile = vi.fn(() => ({ status: "opened" as const }));
+      const { open } = renderDocs("mobile", onOpenFile);
+      expect(open({ path: SRC_PATH, line: 3, repo: "web" })).toEqual({ status: "opened" });
+      expect(onOpenFile).toHaveBeenCalledWith({ path: SRC_PATH, line: 3, repo: "web" });
+      expect(open({ path: "../x" })).toEqual({ status: "invalid" });
+      expect(onOpenFile).toHaveBeenCalledTimes(1);
+      expect(addFileEditorPanel).not.toHaveBeenCalled();
+    });
+
+    it("mobile without a host viewer is unavailable", () => {
+      expect(renderDocs("mobile").open({ path: SRC_PATH })).toEqual({ status: "unavailable" });
+    });
   });
 });

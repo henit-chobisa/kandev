@@ -1,6 +1,5 @@
 import type { StoreApi } from "zustand";
 import { registrationIsVisible } from "@/components/task/plugin-task-panel";
-import { scrollEditorIfMounted, setPendingCursorPosition } from "@/hooks/file-editor-cursor";
 import { pluginRegistry } from "@/lib/plugins/registry";
 import type { PluginSessionKind } from "@/lib/plugins/types";
 import {
@@ -12,29 +11,11 @@ import { useDockviewStore } from "@/lib/state/dockview-store";
 import { pluginPanelId, resolveTaskPanelTitle } from "@/lib/state/layout-manager/plugin-panels";
 import type { AppState } from "@/lib/state/store";
 import type { PanelOpenRequest } from "@/lib/types/panel-open";
-import { getFileName } from "@/lib/utils/file-path";
 import { generateUUID } from "@/lib/uuid";
+import { openTaskFile } from "./open-file";
 import { usePluginOpenRequests } from "./plugin-open-requests";
 
 type Req<K extends PanelOpenRequest["kind"]> = Extract<PanelOpenRequest, { kind: K }>;
-
-function openFile(state: AppState, req: Req<"file">): void {
-  const sessionId = state.tasks.activeSessionId;
-  if (!sessionId) return;
-  const dock = useDockviewStore.getState();
-  if (!dock.api) return;
-  const repo = req.repo || undefined;
-  if (req.line) {
-    setPendingCursorPosition(req.path, req.line, 1, repo, { sessionId, flashLine: true });
-  }
-  const itemId = buildRepoScopedItemId(req.path, repo);
-  if (!focusPreviewShowingItem(dock.api, "file-editor", itemId)) {
-    dock.addFileEditorPanel(req.path, getFileName(req.path), { repo, pin: true });
-  }
-  if (!req.line) return;
-  const worktreePath = state.taskSessions.items[sessionId]?.worktree_path ?? null;
-  scrollEditorIfMounted(req.path, worktreePath, req.line, 1, { repo, sessionId, flashLine: true });
-}
 
 function openDiff(req: Req<"diff">): void {
   const dock = useDockviewStore.getState();
@@ -86,7 +67,7 @@ export function openPanelFromAgent(store: StoreApi<AppState>, req: PanelOpenRequ
   if (state.tasks.activeTaskId !== req.task_id) return;
   switch (req.kind) {
     case "file":
-      openFile(state, req);
+      openTaskFile(state, req);
       return;
     case "diff":
       openDiff(req);

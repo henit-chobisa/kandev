@@ -34,24 +34,43 @@ export function MobileThreadColumnHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <header className="min-w-0 shrink-0 border-b px-3 py-2">
-      <div className="flex min-w-0 items-center gap-1">
+    // One row: status, title, then the thread's controls. The status keeps its word as the
+    // icon's label, so the header takes one line instead of two.
+    <header className="min-w-0 shrink-0 border-b px-2 py-1">
+      <div className="flex min-w-0 items-center gap-0.5">
+        <span
+          className="flex shrink-0 items-center pl-1.5"
+          title={t(status.labelKey)}
+          data-testid="thread-mobile-status"
+        >
+          <ThreadSessionStatusIcon
+            status={status}
+            label={t(status.labelKey)}
+            testId={`thread-status-${status.kind}`}
+            ownerVisible={isMotionVisible}
+          />
+        </span>
         <Button
           variant="ghost"
-          className="h-auto min-h-11 min-w-0 flex-1 cursor-pointer justify-start gap-2 py-2 pl-1 pr-3.5 text-left"
+          className="h-11 min-w-0 flex-1 cursor-pointer justify-start gap-1.5 px-2 text-left"
           onClick={navigation.onChoose}
           aria-label={t("threads:chooseThreadLabel", { title: thread.title })}
           aria-haspopup="dialog"
           data-testid="thread-picker-trigger"
         >
           <span
-            className="line-clamp-2 min-w-0 flex-1 whitespace-normal break-words text-balance text-base font-semibold leading-snug"
+            className="min-w-0 truncate text-[15px] font-medium leading-snug"
             data-testid="thread-mobile-title"
           >
             {thread.title}
           </span>
           <IconChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </Button>
+        <ThreadSessionSwitcher
+          sessions={sessions}
+          selectedSessionId={selectedSessionId}
+          onSelect={onSelectSession}
+        />
         <Button
           variant="ghost"
           size="icon"
@@ -62,24 +81,6 @@ export function MobileThreadColumnHeader({
           <IconArrowsMaximize className="h-4 w-4" />
         </Button>
         <ThreadTaskMenuButton taskId={thread.taskId} />
-      </div>
-      <div className="flex min-h-8 min-w-0 items-center justify-between gap-2 px-1">
-        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <span aria-hidden="true">
-            <ThreadSessionStatusIcon
-              status={status}
-              label={t(status.labelKey)}
-              testId={`thread-status-${status.kind}`}
-              ownerVisible={isMotionVisible}
-            />
-          </span>
-          <span className="truncate">{t(status.labelKey)}</span>
-        </span>
-        <ThreadSessionSwitcher
-          sessions={sessions}
-          selectedSessionId={selectedSessionId}
-          onSelect={onSelectSession}
-        />
       </div>
     </header>
   );

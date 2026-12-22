@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
 import {
-  IconCircleCheck,
   IconCircleDashed,
+  IconHourglass,
   IconMessageQuestion,
-  IconProgressCheck,
   IconShieldQuestion,
 } from "@tabler/icons-react";
 import { RunningIcon } from "@/components/running-icon";
+import {
+  RING_DONE_CLASS,
+  RING_HALF_CLASS,
+  RingDoneIcon,
+  RingHalfIcon,
+} from "@/lib/ui/ring-status-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import type { ForegroundActivity, TaskSessionState, TaskState } from "@/lib/types/http";
@@ -32,6 +37,11 @@ export type TaskStateIconProps = {
   foregroundActivity?: ForegroundActivity | null;
   hasPendingClarification?: boolean;
   hasPendingPermission?: boolean;
+  /**
+   * Live child cards a lead waits on (lib/tasks/lead-waiting), or null. Shown
+   * as "Waiting on N cards" in place of the waiting-for-input question icon.
+   */
+  waitingOnCards?: number | null;
   isOnLastWorkflowStep?: boolean;
   interrupted?: boolean;
   /**
@@ -103,6 +113,30 @@ function BackgroundWorkTaskIcon({ showTooltip = true }: { showTooltip?: boolean 
   );
 }
 
+/** A lead waiting on its child cards: a neutral hourglass, not "needs you". */
+function WaitingOnCardsTaskIcon({ count }: { count: number }) {
+  const { t } = useTranslation();
+  const label = t("kanban:homeBoard.waitingOnCards", { count });
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          aria-label={label}
+          tabIndex={0}
+          className="mt-[1px] flex shrink-0 rounded-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+        >
+          <IconHourglass
+            aria-hidden="true"
+            data-testid="task-state-waiting-on-cards"
+            className="h-3.5 w-3.5 shrink-0"
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function TaskRunningIcon({
   phase,
   className,
@@ -119,19 +153,19 @@ function TaskReviewIcon({
 }: Pick<TaskStateIconProps, "isOnLastWorkflowStep" | "accessibleLabel">) {
   if (isOnLastWorkflowStep) {
     return withAccessibleLabel(
-      <IconCircleCheck
+      <RingDoneIcon
         aria-hidden="true"
         data-testid="task-state-workflow-complete"
-        className="mt-[1px] h-3.5 w-3.5 shrink-0 text-green-500"
+        className={`mt-[1px] h-3.5 w-3.5 shrink-0 ${RING_DONE_CLASS}`}
       />,
       accessibleLabel,
     );
   }
   return withAccessibleLabel(
-    <IconProgressCheck
+    <RingHalfIcon
       aria-hidden="true"
       data-testid="task-state-turn-finished"
-      className="mt-[1px] h-3.5 w-3.5 shrink-0 text-green-500"
+      className={`mt-[1px] h-3.5 w-3.5 shrink-0 ${RING_HALF_CLASS}`}
     />,
     accessibleLabel,
   );
@@ -139,10 +173,10 @@ function TaskReviewIcon({
 
 function TaskReadyIcon({ accessibleLabel }: Pick<TaskStateIconProps, "accessibleLabel">) {
   return withAccessibleLabel(
-    <IconCircleCheck
+    <RingDoneIcon
       aria-hidden="true"
       data-testid="task-state-ready"
-      className="mt-[1px] h-3.5 w-3.5 shrink-0 text-green-500"
+      className={`mt-[1px] h-3.5 w-3.5 shrink-0 ${RING_DONE_CLASS}`}
     />,
     accessibleLabel,
   );
@@ -179,6 +213,7 @@ function resolveActiveTaskIcon({
   foregroundActivity,
   hasPendingClarification,
   hasPendingPermission,
+  waitingOnCards,
   parkedOnBackgroundWork,
   state,
   interrupted,
@@ -208,6 +243,8 @@ function resolveActiveTaskIcon({
       accessibleLabel,
     );
   }
+  // leadWaitingOnCards already returns null for a pending ask or a running turn.
+  if (waitingOnCards != null) return <WaitingOnCardsTaskIcon count={waitingOnCards} />;
   if (foregroundActivity === "generating") {
     return withAccessibleLabel(
       <TaskRunningIcon phase="running" className="mt-[1px] h-3.5 w-3.5 shrink-0 text-yellow-500" />,
@@ -255,6 +292,7 @@ function TaskStateIconContent({
   foregroundActivity,
   hasPendingClarification,
   hasPendingPermission,
+  waitingOnCards,
   isOnLastWorkflowStep,
   interrupted,
   parkedOnBackgroundWork,
@@ -268,6 +306,7 @@ function TaskStateIconContent({
     foregroundActivity,
     hasPendingClarification,
     hasPendingPermission,
+    waitingOnCards,
     parkedOnBackgroundWork,
     state,
     // A visible wait reason outranks preparing/in-progress and the

@@ -2044,4 +2044,7 @@ export const i18nGuardFiles = [
   "lib/ws/handlers/notifications.ts",
   "lib/ws/handlers/quick-chat.ts",
   "lib/ws/use-websocket.tsx",
+  "components/task/attention-sheet.tsx",
+  "components/task/attention-sheet-asks.tsx",
+  "components/task/attention-sheet-parts.tsx",
 ];

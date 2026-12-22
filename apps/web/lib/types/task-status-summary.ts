@@ -148,5 +148,8 @@ export type TaskStatusSummary = {
     state?: string;
     number?: number;
     url?: string;
+    /** The pull request's own line counts as the provider reports them. */
+    additions?: number;
+    deletions?: number;
   } | null;
 };

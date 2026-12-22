@@ -34,6 +34,9 @@ func TestRegisterRoutes_InboxGatedByFlag(t *testing.T) {
 		if !paths["/api/v1/clarification/request"] {
 			t.Error("/api/v1/clarification/request missing: the original route must stay unconditional")
 		}
+		if !paths["/api/v1/clarification-pending"] {
+			t.Error("/api/v1/clarification-pending missing: the question toasts read it with the flag off")
+		}
 		for _, path := range []string{
 			"/api/v1/clarification-inbox",
 			"/api/v1/clarification-inbox/hidden",

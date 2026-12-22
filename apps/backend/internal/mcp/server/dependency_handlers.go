@@ -91,3 +91,41 @@ func (s *Server) dispatchDependencyMutation(
 	data, _ := json.MarshalIndent(result, "", "  ")
 	return mcp.NewToolResultText(string(data)), nil
 }
+
+// setTaskBlockersHandler backs set_task_blockers_kandev. The caller is always
+// the server's own task; the backend checks it is the target's direct parent.
+// An absent blocked_by is rejected rather than read as [], so a malformed call
+// can never clear a child's blockers by accident.
+func (s *Server) setTaskBlockersHandler() server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		taskID, err := req.RequireString(mcpKeyTaskID)
+		if err != nil {
+			return mcp.NewToolResultError("task_id is required"), nil
+		}
+		if s.taskID == "" {
+			return mcp.NewToolResultError("set_task_blockers_kandev needs a current task: only a parent task can change its child's blockers"), nil
+		}
+		raw, ok := req.GetArguments()["blocked_by"]
+		if !ok || raw == nil {
+			return mcp.NewToolResultError("blocked_by is required: the full list of tasks to wait for, or [] to clear"), nil
+		}
+		blockedBy := stringArrayArg(req, "blocked_by")
+		if blockedBy == nil {
+			if _, isList := raw.([]interface{}); !isList {
+				return mcp.NewToolResultError("blocked_by must be a list of task ids"), nil
+			}
+			blockedBy = []string{}
+		}
+		payload := map[string]interface{}{
+			mcpKeyTaskID:     taskID,
+			"sender_task_id": s.taskID,
+			"blocked_by":     blockedBy,
+		}
+		var result map[string]interface{}
+		if err := s.backend.RequestPayload(ctx, ws.ActionMCPSetTaskBlockers, payload, &result); err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		data, _ := json.MarshalIndent(result, "", "  ")
+		return mcp.NewToolResultText(string(data)), nil
+	}
+}

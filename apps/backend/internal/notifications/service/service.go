@@ -25,6 +25,8 @@ const (
 	EventTaskSessionClarificationAsked = "session.clarification_requested"
 	EventTaskSessionPermissionAsked    = "session.permission_requested"
 	EventTaskSessionFailed             = "session.failed"
+	EventTaskSessionStalled            = "session.stalled"
+	EventTaskDone                      = "task.done"
 	EventOfficeInboxItem               = "office.inbox_item"
 	EventSystemUpdateAvailable         = "system.update_available"
 	desktopNativeNotificationsEnv      = "KANDEV_DESKTOP_NATIVE_NOTIFICATIONS"
@@ -59,6 +61,7 @@ type Service struct {
 	providers          map[models.ProviderType]providers.Provider
 	authEnforced       AuthEnforced
 	webPush            *webpush.Service
+	presence           *Presence
 	formatterMu        sync.RWMutex
 	formatterRuntime   FormatterRuntime
 	formatterConfig    formatterConfigurationGate
@@ -93,8 +96,13 @@ func NewService(
 		logger:       log.WithFields(zap.String("component", "notifications-service")),
 		providers:    providerMap,
 		authEnforced: authEnforced,
+		presence:     NewPresence(),
 	}
 }
+
+// Presence is the in-memory activity tracker fed by the web client's
+// heartbeats.
+func (s *Service) Presence() *Presence { return s.presence }
 
 func (s *Service) AppriseAvailable() bool {
 	provider := s.providers[models.ProviderTypeApprise]
@@ -110,6 +118,8 @@ func (s *Service) AvailableEvents() []string {
 		EventTaskSessionClarificationAsked,
 		EventTaskSessionPermissionAsked,
 		EventTaskSessionFailed,
+		EventTaskSessionStalled,
+		EventTaskDone,
 		EventOfficeInboxItem,
 		EventSystemUpdateAvailable,
 	}
@@ -268,6 +278,27 @@ func (s *Service) HandleSessionFailed(ctx context.Context, taskID, sessionID, oc
 	s.handleSemanticOccurrence(ctx, taskID, sessionID, occurrenceID, EventTaskSessionFailed, nil)
 }
 
+// HandleSessionStalled notifies that a session at work has sat idle with
+// nothing running and nothing asked. occurrenceID names the session and the
+// turn whose end started the idle period, so one stall notifies once.
+func (s *Service) HandleSessionStalled(ctx context.Context, taskID, sessionID, occurrenceID string, idleMinutes int) {
+	s.handleSemanticOccurrence(ctx, taskID, sessionID, occurrenceID, EventTaskSessionStalled, map[string]string{
+		"idle_minutes": fmt.Sprintf("%d", idleMinutes),
+	})
+}
+
+// HandleTaskDone notifies that a card reached a finished step, or that every
+// child of a lead did. occurrenceID names the transition, so one transition
+// notifies once. step names where the card landed; prs lists a lead's pull
+// requests as "#12 Title" lines, empty when none are known.
+func (s *Service) HandleTaskDone(ctx context.Context, taskID, occurrenceID, step string, lead bool, prs []string) {
+	payload := map[string]string{"step": step, "prs": strings.Join(prs, "\n")}
+	if lead {
+		payload["lead"] = "true"
+	}
+	s.handleSemanticOccurrence(ctx, taskID, "", occurrenceID, EventTaskDone, payload)
+}
+
 // RegisterProvider installs an adapter for a provider type that is wired after
 // construction (for example Web Push, which needs the database). It must be
 // called before the service handles requests.
@@ -283,6 +314,22 @@ var webPushDefaultEvents = []string{
 	EventTaskSessionPermissionAsked,
 	EventTaskSessionFailed,
 	EventTaskSessionTurnFinished,
+	EventTaskSessionStalled,
+	EventTaskDone,
+}
+
+// loopEvents are the walk-away events: a card that stalled, a feature that
+// is done. They start on for the providers that reach a person away from the
+// screen (Web Push and macOS system notifications) and off for the rest.
+var loopEvents = []string{EventTaskSessionStalled, EventTaskDone}
+
+// loopEventsOfferedKey marks, in a provider's config, that loopEvents were
+// switched on for it once. A provider created before these events existed
+// gets them once; after that the user's choice stands.
+const loopEventsOfferedKey = "loop_events_offered"
+
+func loopEventsDefaultOn(providerType models.ProviderType) bool {
+	return providerType == models.ProviderTypeWebPush || providerType == models.ProviderTypeSystem
 }
 
 // EnsureWebPushProvider creates the user's Web Push provider on first use. An
@@ -308,7 +355,7 @@ func (s *Service) EnsureWebPushProvider(ctx context.Context, userID string) erro
 		UserID:  userID,
 		Name:    "Web Push",
 		Type:    models.ProviderTypeWebPush,
-		Config:  map[string]interface{}{},
+		Config:  map[string]interface{}{loopEventsOfferedKey: true},
 		Enabled: true,
 	}, webPushDefaultEvents)
 }
@@ -543,6 +590,11 @@ type notificationPayload struct {
 // resolved recipient rather than a constant: the local provider broadcasts it
 // over that user's WebSocket connections.
 func (s *Service) dispatchProvider(ctx context.Context, userID string, provider *models.Provider, payload notificationPayload) error {
+	if s.presence != nil && suppressedWhileActive(s.presence.Active(userID), provider.Type, payload.EventType) {
+		s.logger.Debug("notification skipped: user is active in Kandev",
+			zap.String("provider_id", provider.ID), zap.String("event_type", payload.EventType))
+		return nil
+	}
 	payload = s.formatNotification(ctx, userID, payload)
 	if payload.formatter != nil || formattedFanout(ctx) {
 		if err := s.revalidateFormattedDelivery(ctx, userID, provider, payload.EventType); err != nil {
@@ -574,18 +626,53 @@ func (s *Service) buildSemanticMessage(ctx context.Context, taskID, eventType st
 		}
 		return semanticMessageCopy(eventType, payload["version"])
 	}
-	title, body := semanticMessageCopy(eventType, "")
-	if taskID == "" || s.taskRepo == nil {
-		return title, body
+	taskTitle := ""
+	if taskID != "" && s.taskRepo != nil {
+		if task, err := s.taskRepo.GetTask(ctx, taskID); err == nil && task != nil {
+			taskTitle = task.Title
+		}
 	}
-	task, err := s.taskRepo.GetTask(ctx, taskID)
-	if err != nil || task == nil {
-		return title, body
+	if eventType == EventTaskSessionStalled {
+		return stalledMessageCopy(taskTitle, payload["idle_minutes"])
 	}
-	if task.Title != "" {
-		_, body = semanticMessageCopy(eventType, task.Title)
+	if eventType == EventTaskDone {
+		return doneMessageCopy(taskTitle, payload)
 	}
-	return title, body
+	return semanticMessageCopy(eventType, taskTitle)
+}
+
+func doneMessageCopy(taskTitle string, payload map[string]string) (string, string) {
+	name := "A card"
+	if taskTitle != "" {
+		name = fmt.Sprintf("\"%s\"", taskTitle)
+	}
+	var body string
+	switch {
+	case payload["lead"] == "true" && payload["step"] == "":
+		body = name + ": every card is done."
+	case payload["step"] != "":
+		body = fmt.Sprintf("%s reached %s.", name, payload["step"])
+	default:
+		body = name + " is done."
+	}
+	if prs := payload["prs"]; prs != "" {
+		body += "\nPRs:\n" + prs
+	}
+	if payload["lead"] == "true" {
+		return "Feature done", body
+	}
+	return "Card done", body
+}
+
+func stalledMessageCopy(taskTitle, idleMinutes string) (string, string) {
+	idle := "a while"
+	if idleMinutes != "" && idleMinutes != "0" {
+		idle = idleMinutes + " minutes"
+	}
+	if taskTitle == "" {
+		return "Agent looks stuck", fmt.Sprintf("A card has been idle for %s with nothing running and nothing asked.", idle)
+	}
+	return "Agent looks stuck", fmt.Sprintf("\"%s\" has been idle for %s with nothing running and nothing asked.", taskTitle, idle)
 }
 
 func semanticMessageCopy(eventType, taskTitle string) (string, string) {
@@ -656,7 +743,7 @@ func (s *Service) ensureDefaultProviders(ctx context.Context, userID string) err
 			return err
 		}
 	}
-	return nil
+	return s.offerLoopEvents(ctx, providers)
 }
 
 // ensureSystemProvider creates the system notification provider if the adapter is available.
@@ -671,15 +758,55 @@ func (s *Service) ensureSystemProvider(ctx context.Context, userID string) error
 		Name:   "System Notifications",
 		Type:   models.ProviderTypeSystem,
 		Config: map[string]interface{}{
-			"sound_enabled": false,
+			"sound_enabled":      false,
+			loopEventsOfferedKey: true,
 		},
 		Enabled: true,
 	}
-	return s.repo.CreateProviderWithSubscriptions(ctx, provider, []string{
+	return s.repo.CreateProviderWithSubscriptions(ctx, provider, append([]string{
 		EventTaskSessionClarificationAsked,
 		EventOfficeInboxItem,
 		EventSystemUpdateAvailable,
-	})
+	}, loopEvents...))
+}
+
+// offerLoopEvents switches loopEvents on, once, for an existing Web Push or
+// system provider created before they existed. Callers hold
+// defaultProvidersMu.
+func (s *Service) offerLoopEvents(ctx context.Context, providers []*models.Provider) error {
+	for _, provider := range providers {
+		if !loopEventsDefaultOn(provider.Type) {
+			continue
+		}
+		if offered, _ := provider.Config[loopEventsOfferedKey].(bool); offered {
+			continue
+		}
+		subs, err := s.repo.ListSubscriptionsByProvider(ctx, provider.ID)
+		if err != nil {
+			return err
+		}
+		events := make([]string, 0, len(subs)+len(loopEvents))
+		for _, sub := range subs {
+			if sub.Enabled && !containsEvent(events, sub.EventType) {
+				events = append(events, sub.EventType)
+			}
+		}
+		for _, event := range loopEvents {
+			if !containsEvent(events, event) {
+				events = append(events, event)
+			}
+		}
+		config := make(map[string]interface{}, len(provider.Config)+1)
+		for key, value := range provider.Config {
+			config[key] = value
+		}
+		config[loopEventsOfferedKey] = true
+		provider.Config = config
+		if err := s.repo.UpdateProviderWithSubscriptions(ctx, provider, &events); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // TestProvider fires a test notification through a provider the caller owns.
@@ -718,6 +845,8 @@ func (s *Service) validateEvents(events []string) error {
 		EventTaskSessionClarificationAsked: {},
 		EventTaskSessionPermissionAsked:    {},
 		EventTaskSessionFailed:             {},
+		EventTaskSessionStalled:            {},
+		EventTaskDone:                      {},
 		EventOfficeInboxItem:               {},
 		EventSystemUpdateAvailable:         {},
 	}

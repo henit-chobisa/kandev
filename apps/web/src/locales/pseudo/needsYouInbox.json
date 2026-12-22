@@ -67,5 +67,17 @@
   "pr.health.rate_limited": "ĜĩţĤũƀ ĩś ŕàţē ĺĩḿĩţēď. Ƥŕēvĩōũśĺŷ ōƀśēŕvēď śţàţũś ḿàŷ ƀē śĥōŵń.",
   "pr.health.unavailable": "Ƥũĺĺ ŕēqũēśţ śţàţũś ćōũĺď ńōţ ƀē ćĥēćķēď. Ƥŕēvĩōũśĺŷ ōƀśēŕvēď śţàţũś ḿàŷ ƀē śĥōŵń.",
   "pr.health.invalid_query": "ĜĩţĤũƀ ćōũĺď ńōţ ćĥēćķ ţĥēśē ƥũĺĺ ŕēqũēśţś. Ŕēţŕŷ ōŕ ćĥēćķ ŵōŕķśƥàćē śēţţĩńĝś.",
-  "pr.health.incomplete": "Śōḿē ƥũĺĺ ŕēqũēśţ śţàţũś ĩś śţĩĺĺ ũńķńōŵń. Ĺōàď ḿōŕē ŵĥēń àvàĩĺàƀĺē, ōŕ ŕēţŕŷ."
+  "pr.health.incomplete": "Śōḿē ƥũĺĺ ŕēqũēśţ śţàţũś ĩś śţĩĺĺ ũńķńōŵń. Ĺōàď ḿōŕē ŵĥēń àvàĩĺàƀĺē, ōŕ ŕēţŕŷ.",
+  "askToastRegion": "Qũēśţĩōńś ŵàĩţĩńĝ ƒōŕ ŷōũ",
+  "askToastHide": "Ĥĩďē ƒōŕ ńōŵ",
+  "askToastMoreWaiting_one": "+{{count}} ḿōŕē ŵàĩţĩńĝ",
+  "askToastMoreWaiting_other": "+{{count}} ḿōŕē ŵàĩţĩńĝ",
+  "askToastShowFewer": "Śĥōŵ ƒēŵēŕ",
+  "askToastSend": "Śēńď",
+  "askToastOpenCard": "Ōƥēń ćàŕď",
+  "askToastOpenCardAll_one": "Ōƥēń ćàŕď ƒōŕ àĺĺ {{count}}",
+  "askToastOpenCardAll_other": "Ōƥēń ćàŕď ƒōŕ àĺĺ {{count}}",
+  "askToastSent": "✓ Śēńţ ţō <ƀōĺď>{{task}}</ƀōĺď>: “{{answer}}”",
+  "askToastUndo": "Ũńďō",
+  "askToastSendFailed": "Ćōũĺď ńōţ śēńď ŷōũŕ àńśŵēŕ ţō {{task}}. Ţŕŷ àĝàĩń."
 }

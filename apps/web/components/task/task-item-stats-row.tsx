@@ -1,6 +1,6 @@
 "use client";
 
-import { IconClockHour4, IconMail } from "@tabler/icons-react";
+import { IconClockHour4 } from "@tabler/icons-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kandev/ui/tooltip";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -88,7 +88,8 @@ function buildDetailNodes({
   };
 }
 
-function QueuedPromptCount({ count }: { count?: number }) {
+/** Queued prompts in words ("2 queued"); the full label stays on hover and for readers. */
+export function QueuedPromptCount({ count }: { count?: number }) {
   const { t } = useTranslation();
   if (!count) return null;
   const label = t("sidebar:queuedPromptCount", { count });
@@ -97,10 +98,9 @@ function QueuedPromptCount({ count }: { count?: number }) {
       data-testid="sidebar-task-queued-count"
       aria-label={label}
       title={label}
-      className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground/60"
+      className="ml-auto shrink-0 whitespace-nowrap pl-3 text-muted-foreground"
     >
-      <IconMail className="h-3 w-3" aria-hidden="true" />
-      {count}
+      <span aria-hidden="true">{t("sidebar:queuedPromptCountShort", { count })}</span>
     </span>
   );
 }
@@ -188,7 +188,6 @@ function hasStatsToRender({
   hasRepository,
   hasPullRequestNumber,
   pollMode,
-  queuedCount,
   wipQueue,
   launchQueue,
   diffStats,
@@ -197,7 +196,6 @@ function hasStatsToRender({
   hasRepository: boolean;
   hasPullRequestNumber: boolean;
   pollMode: SessionPollMode | null;
-  queuedCount?: number;
   wipQueue?: WipQueueStatus;
   launchQueue?: TaskStatusSummaryLaunchQueue | null;
   diffStats?: DiffStats;
@@ -207,7 +205,6 @@ function hasStatsToRender({
     hasRepository ||
     hasPullRequestNumber ||
     pollMode ||
-    queuedCount ||
     wipQueue ||
     launchQueue ||
     hasDiffStats(diffStats),
@@ -216,15 +213,14 @@ function hasStatsToRender({
 
 /**
  * The sidebar row's metadata line: relative last-update time, repository, PR number,
- * queued-prompt mail badge, WIP queue icon, (debug UI only) the session
- * poll-mode letter, and the git diff counts pushed to the right edge.
+ * the PR state in words, WIP queue icon, (debug UI only) the session poll-mode
+ * letter, and the git diff counts pushed to the right edge.
  */
 export function TaskItemStatsRow({
   updatedAt,
   repositoryLabel,
   prInfo,
   primarySessionId,
-  queuedCount,
   wipQueue,
   launchQueue,
   detailOrder = [...SIDEBAR_TASK_ROW_DETAIL_KEYS],
@@ -240,7 +236,6 @@ export function TaskItemStatsRow({
   repositoryLabel?: string;
   prInfo?: { number: number; state: string; aggregateState?: string };
   primarySessionId?: string | null;
-  queuedCount?: number;
   wipQueue?: WipQueueStatus;
   launchQueue?: TaskStatusSummaryLaunchQueue | null;
   detailOrder?: SidebarTaskRowDetail[];
@@ -249,7 +244,7 @@ export function TaskItemStatsRow({
   showPullRequestNumber?: boolean;
   /** Git diff counts; set only when the row's trailing setting is git changes. */
   diffStats?: DiffStats;
-  /** The PR/MR status pill; on the meta line when the row shows details. */
+  /** The PR state in words, or the change-request icon when there is no PR. */
   changeRequest?: ReactNode;
   menuOpen?: boolean;
 }) {
@@ -268,7 +263,6 @@ export function TaskItemStatsRow({
       hasRepository,
       hasPullRequestNumber: hasPullRequestNumber || Boolean(changeRequest),
       pollMode,
-      queuedCount,
       wipQueue,
       launchQueue,
       diffStats,
@@ -289,13 +283,12 @@ export function TaskItemStatsRow({
   return (
     <span
       data-testid="sidebar-task-meta"
-      className="flex min-w-0 items-center gap-[6px] text-[12.5px]"
+      className="flex min-w-0 items-center gap-[6px] text-[12px]"
     >
       {detailOrder.map((detail) =>
         detailNodes[detail] ? <Fragment key={detail}>{detailNodes[detail]}</Fragment> : null,
       )}
       {changeRequest}
-      <QueuedPromptCount count={queuedCount} />
       <WipQueueIndicator wipQueue={wipQueue} />
       <LaunchQueueIndicator launchQueue={launchQueue} />
       <PollModeIndicator

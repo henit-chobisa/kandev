@@ -87,6 +87,8 @@
   "projects": "Ƥŕōĵēćţś",
   "queuedPromptCount_one": "{{count}} qũēũēď ƥŕōḿƥţ",
   "queuedPromptCount_other": "{{count}} qũēũēď ƥŕōḿƥţś",
+  "queuedPromptCountShort_one": "{{count}} qũēũēď",
+  "queuedPromptCountShort_other": "{{count}} qũēũēď",
   "wipQueuePosition": "Ƥōśĩţĩōń {{position}} ōƒ {{total}} ĩń {{step}} qũēũē",
   "quickChat": "Qũĩćķ Ćĥàţ",
   "quickChatUnseen": "Qũĩćķ Ćĥàţ, ńēŵ ŕēśƥōńśē",

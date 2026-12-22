@@ -408,6 +408,15 @@ export type RepositoryScript = {
   name: string;
   command: string;
   position: number;
+  /** Repo-relative folder an agent command belongs to; "" is the root. */
+  path?: string;
+  when_to_use?: string;
+  check_command?: string;
+  status?: "published" | "draft";
+  created_by_task_id?: string;
+  fail_count?: number;
+  /** Set when an agent reported the command failing. */
+  stale?: boolean;
   created_at: string;
   updated_at: string;
 };

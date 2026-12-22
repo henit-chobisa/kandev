@@ -208,6 +208,10 @@ func Provide(cfg *config.Config, log *logger.Logger, pool *db.Pool, eventBus bus
 				sleepinhibition.NewPlatformInhibitor(),
 				eventBus,
 				log,
+				sleepinhibition.WithLidAwake(
+					sleepinhibition.PlatformLidRunner(),
+					filepath.Join(dataDir, "lid-awake.marker"),
+				),
 			)
 		}
 		updatesOpts = append(updatesOpts, updates.WithSettingsStore(settingsStore))

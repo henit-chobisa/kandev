@@ -3,8 +3,8 @@ import { isValidElement, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { TooltipProvider } from "@kandev/ui/tooltip";
 import { RunningIcon } from "@/components/running-icon";
+import { RingDoneIcon } from "@/lib/ui/ring-status-icons";
 import {
-  IconCheck,
   IconCircleCheck,
   IconCircleFilled,
   IconMessageQuestion,
@@ -35,8 +35,8 @@ describe("getTaskStateIcon — parked on background work", () => {
   });
 
   it("defaults to false: omitting the option does not render the parked affordance", () => {
-    expect(iconType(getTaskStateIcon("COMPLETED", undefined))).toBe(IconCheck);
-    expect(iconType(getTaskStateIcon("COMPLETED", undefined, {}))).toBe(IconCheck);
+    expect(iconType(getTaskStateIcon("COMPLETED", undefined))).toBe(RingDoneIcon);
+    expect(iconType(getTaskStateIcon("COMPLETED", undefined, {}))).toBe(RingDoneIcon);
   });
 
   // AC-34: pending-input and any live foregroundActivity outrank parked.

@@ -20,6 +20,8 @@ import {
   PickerConfigurationStatus,
 } from "./configuration-feedback-status";
 import { CopilotInterruptionMessage } from "./copilot-interruption-message";
+import { useLeadChat } from "../lead-chat/lead-chat-context";
+import { LeadEventWithTime } from "../lead-chat/lead-chat-parts";
 import { CopilotManagedPluginsWarningMessage } from "./copilot-managed-plugins-warning-message";
 
 const UNKNOWN_TASK_KEY = "task:unknown";
@@ -579,6 +581,7 @@ function StatusMessageBody({
 
 export const StatusMessage = memo(function StatusMessage({ comment }: { comment: Message }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const lead = useLeadChat();
   const { metadata, progress, statusLine, message, isError, isWarning } =
     parseStatusMetadata(comment);
   const specialStatus = renderSpecialStatusMessage({
@@ -592,6 +595,10 @@ export const StatusMessage = memo(function StatusMessage({ comment }: { comment:
   });
   if (specialStatus) return specialStatus;
   const { hasExpandableContent, errorDetails } = computeExpandableContent(isError, metadata);
+  // A plain status event reads as one centred line in a lead or autopilot chat.
+  if (lead && !isError && !isWarning && !hasExpandableContent && progress === null && message) {
+    return <LeadEventWithTime text={message} createdAt={comment.created_at} />;
+  }
 
   const { Icon, iconClass, textClass } = getStatusStyle(isError, isWarning);
 

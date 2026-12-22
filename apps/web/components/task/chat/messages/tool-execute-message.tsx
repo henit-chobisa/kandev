@@ -11,6 +11,7 @@ import { ShellOutputDisclosure } from "./shell-output-disclosure";
 import { normalizeToolCallStatus } from "./tool-status";
 import { hasProjectedShellOutput, type ToolCallMetadata } from "../types";
 import { useTranslation } from "react-i18next";
+import { shortCommandLabel } from "./tool-row-label";
 
 type ToolExecuteMessageProps = {
   comment: Message;
@@ -75,12 +76,13 @@ export const ToolExecuteMessage = memo(function ToolExecuteMessage({
       <IconTerminal className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex min-w-0 items-start gap-2">
-          <pre
-            className="min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left font-mono text-xs text-muted-foreground"
+          <span
+            className="min-w-0 flex-1 truncate text-left font-sans text-[13px] text-muted-foreground"
             data-testid="tool-execute-command"
+            title={displayCommand}
           >
-            {displayCommand}
-          </pre>
+            {shortCommandLabel(displayCommand)}
+          </span>
           <ExecuteStatusIcon status={status} exitCode={shellExec?.output?.exit_code} />
         </div>
         {displayWorkDir && (

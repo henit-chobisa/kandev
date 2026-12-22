@@ -824,6 +824,21 @@ export interface PluginWorkspaceTaskUsageProps extends PluginWorkspaceTaskSurfac
 
 export type PluginOpenMessageResult = { status: "accepted" | "unavailable" };
 
+/** A file of the task's repository, for `PluginTaskPanelProps.openFile`. */
+export interface PluginOpenFileRequest {
+  /** Path relative to the repository root. No `..` segment, never absolute. */
+  path: string;
+  /** Optional 1-based line for the cursor. */
+  line?: number;
+  /** Repository name, for a task with more than one repository. */
+  repo?: string;
+}
+
+export type PluginOpenFileResult =
+  | { status: "opened" }
+  | { status: "unavailable" }
+  | { status: "invalid" };
+
 export interface PluginTaskPanelConversationCapability {
   openMessage(messageId: string): PluginOpenMessageResult;
   history: PluginConversationApi;
@@ -856,6 +871,12 @@ export interface PluginTaskPanelProps extends PluginTaskPanelContext {
    * replays a request after a reload.
    */
   openRequest?: PluginTaskPanelOpenRequest;
+  /**
+   * Opens the file in Kandev's own file tab for this panel's task. `invalid`
+   * for a bad path or line; `unavailable` once the panel is gone or replaced,
+   * or when no session or file view can show it.
+   */
+  openFile(request: PluginOpenFileRequest): PluginOpenFileResult;
 }
 
 export interface TaskPanelRegistration {

@@ -83,7 +83,8 @@ export function mergeSavedRepositoryDraft(
     const unchanged =
       currentScript.name === submittedScript.name &&
       currentScript.command === submittedScript.command &&
-      currentScript.position === submittedScript.position;
+      currentScript.position === submittedScript.position &&
+      currentScript.status === submittedScript.status;
     return unchanged
       ? savedScript
       : { ...savedScript, ...currentScript, id: savedScript.id, repository_id: saved.id };
@@ -126,7 +127,8 @@ export function areRepositoryScriptsDirty(
       !savedScript ||
       script.name !== savedScript.name ||
       script.command !== savedScript.command ||
-      script.position !== savedScript.position
+      script.position !== savedScript.position ||
+      script.status !== savedScript.status
     )
       return true;
   }

@@ -3161,16 +3161,35 @@ type RepositorySecretBinding struct {
 	UpdatedAt    time.Time `json:"updated_at,omitempty"`
 }
 
-// RepositoryScript represents a custom script for a repository
+// RepositoryScript represents a custom script for a repository. Agents read
+// and save them as repo commands (list/save/report_command_kandev); an agent
+// save is published at once.
 type RepositoryScript struct {
-	ID           string    `json:"id"`
-	RepositoryID string    `json:"repository_id"`
-	Name         string    `json:"name"`
-	Command      string    `json:"command"`
-	Position     int       `json:"position"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID           string `json:"id"`
+	RepositoryID string `json:"repository_id"`
+	Name         string `json:"name"`
+	Command      string `json:"command"`
+	Position     int    `json:"position"`
+	// Path is the repo-relative folder the command belongs to; "" is the root.
+	Path string `json:"path"`
+	// WhenToUse tells an agent when the command applies.
+	WhenToUse string `json:"when_to_use"`
+	// CheckCommand, when set, exits 0 if the command's work is already done.
+	CheckCommand    string    `json:"check_command"`
+	Status          string    `json:"status"`
+	CreatedByTaskID string    `json:"created_by_task_id,omitempty"`
+	FailCount       int       `json:"fail_count"`
+	Stale           bool      `json:"stale"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
+
+// Repository script statuses. Every save is published; draft is kept only
+// for rows a person returns to draft through the update route.
+const (
+	RepositoryScriptStatusPublished = "published"
+	RepositoryScriptStatusDraft     = "draft"
+)
 
 // ExecutorType represents the executor runtime type.
 type ExecutorType string

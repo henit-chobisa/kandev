@@ -1815,10 +1815,22 @@ interface PluginTaskPanelOpenRequest {
   readonly params: Readonly<Record<string, string>>; // agent input, untrusted: validate before use
 }
 
+interface PluginOpenFileRequest {
+  path: string; // relative to the repository root; no ".." segment, never absolute
+  line?: number; // optional 1-based line for the cursor
+  repo?: string; // repository name, for a task with more than one
+}
+type PluginOpenFileResult = { status: "opened" } | { status: "unavailable" } | { status: "invalid" };
+
 interface PluginTaskPanelProps extends PluginTaskPanelContext {
   panelId: string; // this registration's panel id, so one Component can back multiple panels
   conversation: PluginTaskPanelConversationCapability;
   openRequest?: PluginTaskPanelOpenRequest; // latest open_panel_kandev request; act once per new id; never replayed after reload
+  // Opens the file in Kandev's file tab for this panel's task, the same path as
+  // open_panel_kandev {kind:"file"}. invalid: bad path or line. unavailable: the
+  // panel's lease ended (unmounted, task/session/generation changed) or no
+  // session or dock can show it. On mobile the host's file viewer opens it.
+  openFile(request: PluginOpenFileRequest): PluginOpenFileResult;
 }
 
 interface TaskPanelRegistration {

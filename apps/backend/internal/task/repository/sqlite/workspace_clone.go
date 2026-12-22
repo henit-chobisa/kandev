@@ -96,8 +96,8 @@ func (r *Repository) copyCloneRepositoryChildren(ctx context.Context, tx *sqlx.T
 	}
 	for _, id := range scriptIDs {
 		_, err := tx.ExecContext(ctx, tx.Rebind(`
-			INSERT INTO repository_scripts (id, repository_id, name, command, position, created_at, updated_at)
-			SELECT ?, ?, name, command, position, ?, ? FROM repository_scripts WHERE id = ?`), uuid.NewString(), targetID, now, now, id)
+			INSERT INTO repository_scripts (id, repository_id, name, command, position, path, when_to_use, check_command, status, created_at, updated_at)
+			SELECT ?, ?, name, command, position, path, when_to_use, check_command, status, ?, ? FROM repository_scripts WHERE id = ?`), uuid.NewString(), targetID, now, now, id)
 		if err != nil {
 			return err
 		}

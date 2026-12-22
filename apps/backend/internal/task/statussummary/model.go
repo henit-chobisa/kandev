@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -200,6 +201,11 @@ type PullRequestSummary struct {
 	State          string `json:"state,omitempty"`
 	Number         int    `json:"number,omitempty"`
 	URL            string `json:"url,omitempty"`
+	// Additions and Deletions are the representative pull request's own line
+	// counts as the provider reports them. The task row shows these in place
+	// of the worktree diff, which can carry other merged work.
+	Additions int `json:"additions,omitempty"`
+	Deletions int `json:"deletions,omitempty"`
 }
 
 // StoredTaskStatusSummary is the persistence boundary for one task. The
@@ -546,4 +552,16 @@ func TurnErrorSummaryFromMetadata(metadata map[string]interface{}) *TurnErrorSum
 		OccurredAt: value.OccurredAt,
 		Preview:    truncateString(value.Message, MaxActiveErrorPreviewBytes),
 	}
+}
+
+// GitObservationKey names the one worktree a Git observation describes. Every
+// session of a task reports the same worktree, so the key is the repository
+// alone: keying by session would add one worktree's diff once per session.
+// The live event path, the restart loader and the rebuild all use this key,
+// so a rehydrated observation and a later live one replace each other.
+func GitObservationKey(repositoryName string) string {
+	if name := strings.TrimSpace(repositoryName); name != "" {
+		return name
+	}
+	return RootRepositoryKey
 }

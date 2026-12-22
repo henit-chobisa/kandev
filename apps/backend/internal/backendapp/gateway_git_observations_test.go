@@ -12,7 +12,6 @@ import (
 )
 
 func TestTaskGitObservationConvertsSnapshotFields(t *testing.T) {
-	session := &models.TaskSession{ID: "session-1"}
 	snapshot := &models.GitSnapshot{
 		SessionID: "session-1",
 		Files:     map[string]interface{}{"one.go": true, "two.go": true},
@@ -25,7 +24,7 @@ func TestTaskGitObservationConvertsSnapshotFields(t *testing.T) {
 		},
 	}
 
-	observation, ok := taskGitObservation(session, snapshot)
+	observation, ok := taskGitObservation(snapshot)
 	if !ok {
 		t.Fatal("taskGitObservation returned ok=false")
 	}
@@ -42,17 +41,18 @@ func TestTaskGitObservationConvertsSnapshotFields(t *testing.T) {
 		t.Fatalf("changed files = %d, want 2", observation.Summary.ChangedFiles)
 	}
 
-	fallback, ok := taskGitObservation(session, &models.GitSnapshot{})
-	if !ok || fallback.Repository != session.ID {
+	// Keying by session would count one worktree once per session.
+	fallback, ok := taskGitObservation(&models.GitSnapshot{SessionID: "session-1"})
+	if !ok || fallback.Repository != statussummary.RootRepositoryKey {
 		t.Fatalf("missing repository metadata fallback = %+v, ok=%v", fallback, ok)
 	}
-	if _, ok := taskGitObservation(session, nil); ok {
+	if _, ok := taskGitObservation(nil); ok {
 		t.Fatal("nil snapshot should be skipped")
 	}
 }
 
 func TestTaskGitObservationUsesStableRootKeyWithoutRepositoryMetadata(t *testing.T) {
-	observation, ok := taskGitObservation(nil, &models.GitSnapshot{
+	observation, ok := taskGitObservation(&models.GitSnapshot{
 		TaskEnvironmentID: "environment-root",
 	})
 	if !ok {

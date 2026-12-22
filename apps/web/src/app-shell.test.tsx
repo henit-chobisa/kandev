@@ -29,6 +29,7 @@ vi.mock("@/components/log-buffer-bridge", () => ({ LogBufferBridge: () => null }
 vi.mock("@/components/needs-you-inbox/needs-you-inbox-bridge", () => ({
   NeedsYouInboxBridge: () => null,
 }));
+vi.mock("@/components/ask-toasts/ask-toast-stack", () => ({ AskToastStack: () => null }));
 vi.mock("@/components/quick-chat/quick-chat-provider", () => ({
   QuickChatProvider: mocks.passthrough,
 }));

@@ -67,5 +67,17 @@
   "pr.health.rate_limited": "已达到 GitHub 请求速率限制。可能显示之前的状态。",
   "pr.health.unavailable": "无法检查拉取请求状态。可能显示之前的状态。",
   "pr.health.invalid_query": "GitHub 无法检查这些拉取请求。请重试或检查工作区设置。",
-  "pr.health.incomplete": "部分拉取请求状态仍未知。请加载更多或重试。"
+  "pr.health.incomplete": "部分拉取请求状态仍未知。请加载更多或重试。",
+  "askToastRegion": "等待你回答的问题",
+  "askToastHide": "暂时隐藏",
+  "askToastMoreWaiting_one": "另有 {{count}} 个在等待",
+  "askToastMoreWaiting_other": "另有 {{count}} 个在等待",
+  "askToastShowFewer": "收起",
+  "askToastSend": "发送",
+  "askToastOpenCard": "打开卡片",
+  "askToastOpenCardAll_one": "打开卡片回答全部 {{count}} 个",
+  "askToastOpenCardAll_other": "打开卡片回答全部 {{count}} 个",
+  "askToastSent": "✓ 已发送到 <bold>{{task}}</bold>：“{{answer}}”",
+  "askToastUndo": "撤销",
+  "askToastSendFailed": "无法将你的回答发送到 {{task}}。请重试。"
 }

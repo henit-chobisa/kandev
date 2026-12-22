@@ -138,7 +138,7 @@ func TestMessageTaskTool_ReportModeRequiresCollaborationCapability(t *testing.T)
 	modes, description := messageTaskDeliveryModes(t, disabled)
 	require.NotContains(t, modes, "report")
 	require.NotContains(t, description, `delivery_mode="report"`)
-	require.Contains(t, description, `Returns "queued", "sent", or "started".`)
+	require.Contains(t, description, `Returns "queued", "sent", "started", or "steered".`)
 
 	enabled := NewWithProfile(
 		&testBackend{}, "session-1", "task-1", 10005, newTestLogger(t), "", false,

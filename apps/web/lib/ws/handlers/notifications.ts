@@ -4,8 +4,10 @@ import {
   NOTIFICATION_EVENT_SESSION_CLARIFICATION_REQUESTED,
   NOTIFICATION_EVENT_SESSION_FAILED,
   NOTIFICATION_EVENT_SESSION_PERMISSION_REQUESTED,
+  NOTIFICATION_EVENT_SESSION_STALLED,
   NOTIFICATION_EVENT_SESSION_TURN_FINISHED,
   NOTIFICATION_EVENT_SYSTEM_UPDATE_AVAILABLE,
+  NOTIFICATION_EVENT_TASK_DONE,
 } from "@/lib/notifications/events";
 import { playWaitingForInputSound } from "@/lib/notifications/sound";
 // Module-level `t`, resolved at call time: these handlers are plain callbacks
@@ -44,7 +46,9 @@ function isSemanticSessionNotification(eventType: string): boolean {
     eventType === NOTIFICATION_EVENT_SESSION_TURN_FINISHED ||
     eventType === NOTIFICATION_EVENT_SESSION_CLARIFICATION_REQUESTED ||
     eventType === NOTIFICATION_EVENT_SESSION_PERMISSION_REQUESTED ||
-    eventType === NOTIFICATION_EVENT_SESSION_FAILED
+    eventType === NOTIFICATION_EVENT_SESSION_FAILED ||
+    eventType === NOTIFICATION_EVENT_SESSION_STALLED ||
+    eventType === NOTIFICATION_EVENT_TASK_DONE
   );
 }
 
@@ -156,6 +160,22 @@ export function registerNotificationsHandlers(store: StoreApi<AppState>): WsHand
       {
         titleKey: "common:notificationSessionFailedTitle",
         bodyKey: "common:notificationSessionFailedBody",
+      },
+    ),
+    [NOTIFICATION_EVENT_SESSION_STALLED]: registerNotificationHandler(
+      store,
+      NOTIFICATION_EVENT_SESSION_STALLED,
+      {
+        titleKey: "common:notificationSessionStalledTitle",
+        bodyKey: "common:notificationSessionStalledBody",
+      },
+    ),
+    [NOTIFICATION_EVENT_TASK_DONE]: registerNotificationHandler(
+      store,
+      NOTIFICATION_EVENT_TASK_DONE,
+      {
+        titleKey: "common:notificationTaskDoneTitle",
+        bodyKey: "common:notificationTaskDoneBody",
       },
     ),
     [NOTIFICATION_EVENT_OFFICE_INBOX_ITEM]: registerNotificationHandler(

@@ -1517,6 +1517,12 @@ func (s *Service) publishRepositoryScriptEvent(ctx context.Context, eventType st
 		"name":          script.Name,
 		"command":       script.Command,
 		"position":      script.Position,
+		"path":          script.Path,
+		"when_to_use":   script.WhenToUse,
+		"check_command": script.CheckCommand,
+		"status":        script.Status,
+		"fail_count":    script.FailCount,
+		"stale":         script.Stale,
 		"created_at":    script.CreatedAt.Format(time.RFC3339),
 		"updated_at":    script.UpdatedAt.Format(time.RFC3339),
 	}

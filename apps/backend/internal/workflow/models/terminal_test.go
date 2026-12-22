@@ -79,3 +79,65 @@ func nextStepWithHigherPosition(steps []WorkflowStep, step *WorkflowStep) *Workf
 	}
 	return next
 }
+
+func TestIsFinishedStep(t *testing.T) {
+	build := &WorkflowStep{ID: "build", Name: "Build", Position: 3}
+	wfm := &WorkflowStep{ID: "wfm", Name: "Waiting for Merge", Position: 5}
+	done := &WorkflowStep{ID: "done", Name: "Done", Position: 6}
+	active := &WorkflowStep{ID: "active", Name: "Active", Position: 0}
+	retired := &WorkflowStep{ID: "retired", Name: "Retired", Position: 1}
+	devLoop := []*WorkflowStep{build, wfm, done}
+	lead := []*WorkflowStep{active, retired}
+	cases := []struct {
+		name  string
+		steps []*WorkflowStep
+		step  *WorkflowStep
+		want  bool
+	}{
+		{"working step", devLoop, build, false},
+		{"waiting for merge", devLoop, wfm, true},
+		{"final step", devLoop, done, true},
+		{"lead active", lead, active, false},
+		{"lead retired", lead, retired, true},
+		{"nil step", devLoop, nil, false},
+	}
+	for _, tc := range cases {
+		if got := IsFinishedStep(tc.step, NextStepByPosition(tc.steps, tc.step)); got != tc.want {
+			t.Errorf("%s: IsFinishedStep = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestIsAgentWorkStep(t *testing.T) {
+	autoStart := StepEvents{OnEnter: []OnEnterAction{{Type: OnEnterAutoStartAgent}}}
+	review := &WorkflowStep{ID: "review", Name: "Review", Position: 4, Events: autoStart}
+	humanReview := &WorkflowStep{ID: "human-review", Name: "Review", Position: 4}
+	backlog := &WorkflowStep{ID: "backlog", Name: "Backlog", Position: 0}
+	wfm := &WorkflowStep{ID: "wfm", Name: "Waiting for Merge", Position: 5}
+	done := &WorkflowStep{ID: "done", Name: "Done", Position: 6, Events: autoStart}
+	leadWait := &WorkflowStep{ID: "lead-wait", Name: "Waiting", Position: 0, Events: StepEvents{
+		OnChildrenCompleted: []GenericAction{{Type: GenericActionAutoStartAgent}},
+	}}
+	retired := &WorkflowStep{ID: "retired", Name: "Retired", Position: 1}
+	cases := []struct {
+		name string
+		step *WorkflowStep
+		next *WorkflowStep
+		lead bool
+		want bool
+	}{
+		{"review that auto-starts a reviewer", review, wfm, false, true},
+		{"review waiting for a person", humanReview, wfm, false, false},
+		{"backlog", backlog, review, false, false},
+		{"waiting for merge", wfm, done, false, false},
+		{"final step with auto-start", done, nil, false, false},
+		{"lead woken when children complete", leadWait, retired, true, true},
+		{"card with only a children-completed hook", leadWait, retired, false, false},
+		{"nil step", nil, nil, false, false},
+	}
+	for _, tc := range cases {
+		if got := IsAgentWorkStep(tc.step, tc.next, tc.lead); got != tc.want {
+			t.Errorf("%s: IsAgentWorkStep = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

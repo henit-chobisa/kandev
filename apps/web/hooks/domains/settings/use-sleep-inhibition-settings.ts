@@ -8,8 +8,13 @@ import {
   fetchSleepInhibitionSettings,
   updateSleepInhibitionSettings,
 } from "@/lib/api/domains/settings-api";
+import { patchSleepInhibition } from "@/lib/api/domains/sleep-inhibition-api";
 import type { AppState } from "@/lib/state/store";
-import type { SleepInhibitionResponse, SleepInhibitionSettings } from "@/lib/types/system";
+import type {
+  SleepInhibitionPatch,
+  SleepInhibitionResponse,
+  SleepInhibitionSettings,
+} from "@/lib/types/system";
 
 const STATUS_POLL_INTERVAL_MS = 15_000;
 
@@ -19,12 +24,16 @@ type Publication = { generation: number; current: Read | null };
 type Activation = {
   refresh: () => Promise<void>;
   save: (settings: SleepInhibitionSettings) => Promise<SleepInhibitionResponse>;
+  patch: (patch: SleepInhibitionPatch) => Promise<SleepInhibitionResponse>;
   retire: () => void;
 };
 const publications = new WeakMap<StoreApi<AppState>, Publication>();
 const inactiveActions = {
   refresh: async () => {},
   save: async (): Promise<SleepInhibitionResponse> => {
+    throw new SettingsSaveCancelledError();
+  },
+  patch: async (): Promise<SleepInhibitionResponse> => {
     throw new SettingsSaveCancelledError();
   },
 };
@@ -69,9 +78,13 @@ function activate(store: StoreApi<AppState>): Activation {
     }
   };
 
-  const save = async (settings: SleepInhibitionSettings) => {
+  const save = (settings: SleepInhibitionSettings) =>
+    write(() => updateSleepInhibitionSettings(settings));
+  const patch = (change: SleepInhibitionPatch) => write(() => patchSleepInhibition(change));
+
+  const write = async (send: () => Promise<SleepInhibitionResponse>) => {
     if (!lifetime.active) throw new SettingsSaveCancelledError();
-    const next = await updateSleepInhibitionSettings(settings);
+    const next = await send();
     // An admitted write belongs to its captured store even after the view leaves.
     publication.generation += 1;
     publication.current = null;
@@ -87,7 +100,7 @@ function activate(store: StoreApi<AppState>): Activation {
       store.getState().setSleepInhibitionLoading(false);
     }
   };
-  return { refresh, save, retire };
+  return { refresh, save, patch, retire };
 }
 
 /** Loads the install-wide preference and refreshes host status while settings are open. */
@@ -134,6 +147,10 @@ export function useSleepInhibitionSettings() {
     },
     get save() {
       return binding.current?.save ?? inactiveActions.save;
+    },
+    // Grace period and away hold apply at once, outside the settings save bar.
+    get patch() {
+      return binding.current?.patch ?? inactiveActions.patch;
     },
   };
 }

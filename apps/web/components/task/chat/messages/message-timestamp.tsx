@@ -14,6 +14,8 @@ import { useAppStore } from "@/components/state-provider";
 import { useTouchDrawer } from "@/hooks/use-compact-task-chrome";
 import { formatMessageTime } from "@/lib/i18n/message-time";
 import { cn } from "@/lib/utils";
+import { timeOf, useLeadChat } from "../lead-chat/lead-chat-context";
+import { formatClock } from "../lead-chat/lead-chat-parts";
 
 export function MessageTimestamp({
   createdAt,
@@ -26,7 +28,13 @@ export function MessageTimestamp({
   const messageTimeDisplay = useAppStore((state) => state.userSettings.messageTimeDisplay);
   const usesTouchDrawer = useTouchDrawer();
   const [open, setOpen] = useState(false);
-  const formatted = formatMessageTime(createdAt, messageTimeDisplay);
+  // Lead and autopilot chats read in clock time ("11:26"), not "2m ago".
+  const clockTime = useLeadChat() ? timeOf(createdAt) : null;
+  const base = formatMessageTime(createdAt, messageTimeDisplay);
+  const formatted =
+    base && clockTime !== null
+      ? { label: formatClock(clockTime), counterpart: base.counterpart }
+      : base;
   if (!formatted) return null;
 
   const wrapClassName = wrap ? "block max-w-full break-words tabular-nums" : undefined;
@@ -38,7 +46,7 @@ export function MessageTimestamp({
         label: formatted.label,
         counterpart: formatted.counterpart,
       })}
-      className={cn("min-w-0 text-[10px] text-muted-foreground/60 font-mono", wrapClassName)}
+      className={cn("min-w-0 text-[11px] text-muted-foreground/60 font-sans tabular-nums", wrapClassName)}
     >
       {formatted.label}
     </time>

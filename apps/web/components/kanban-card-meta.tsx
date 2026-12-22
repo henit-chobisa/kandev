@@ -24,9 +24,8 @@ export function useKanbanCardPR(taskId: string): TaskPR | null {
   return pickPR(useAppStore((s) => getTaskPRsForCurrentWorkspace(s, taskId)));
 }
 
-/** The plugin's mono stack: Geist Mono first, then the app's mono fonts. */
-const MONO_FONT =
-  "[font-family:'Geist_Mono',var(--font-geist-mono,var(--font-mono,ui-monospace)),monospace]";
+/** Card meta (repo, PR number, counts) is not code: the app's Inter, with even-width digits. */
+const META_FONT = "font-sans tabular-nums";
 
 /** Repository short names, primary first, then " #<PR>" when the task has one. */
 function refText(task: Task, repositories: Repository[], pr: TaskPR | null): string {
@@ -78,7 +77,7 @@ export function KanbanCardRefRow({ task, pr }: { task: Task; pr: TaskPR | null }
       <span
         className={cn(
           "min-w-0 flex-1 truncate text-[11px] leading-[1.3] text-[#6b6b66] dark:text-muted-foreground",
-          MONO_FONT,
+          META_FONT,
         )}
       >
         {refText(task, repositories, pr)}
@@ -88,30 +87,52 @@ export function KanbanCardRefRow({ task, pr }: { task: Task; pr: TaskPR | null }
   );
 }
 
-export function KanbanCardNextRow({ task, state }: { task: Task; state: CardState }) {
+const NEXT_ROW_TONE: Record<"needs" | "working" | "waiting", { text: string; dot: string }> = {
+  needs: {
+    text: "text-[#8a4300] dark:text-amber-400",
+    dot: "bg-[#d9730d] dark:bg-amber-400",
+  },
+  working: {
+    text: "text-[#1f4fa8] dark:text-blue-400",
+    dot: "bg-[#2f5fd0] dark:bg-blue-400 motion-safe:animate-pulse",
+  },
+  // A lead waiting on its cards: the muted tone, not the "needs you" amber.
+  waiting: {
+    text: "text-[#6b6b66] dark:text-muted-foreground",
+    dot: "bg-[#6b6b66] dark:bg-muted-foreground",
+  },
+};
+
+export function KanbanCardNextRow({
+  task,
+  state,
+  waitingOnCards = null,
+}: {
+  task: Task;
+  state: CardState;
+  waitingOnCards?: number | null;
+}) {
   const { t } = useTranslation();
-  if (state !== "needs" && state !== "working") return null;
-  const needs = state === "needs";
-  const text = needs
-    ? t("kanban:homeBoard.nextNeedsYou")
-    : t("kanban:homeBoard.agentIsWorking", {
-        agent: task.primaryAgentName || t("kanban:homeBoard.agentFallback"),
-      });
+  if (state !== "needs" && state !== "working" && state !== "waiting") return null;
+  let text: string;
+  if (state === "waiting") {
+    text = t("kanban:homeBoard.waitingOnCards", { count: waitingOnCards ?? 0 });
+  } else if (state === "needs") {
+    text = t("kanban:homeBoard.nextNeedsYou");
+  } else {
+    text = t("kanban:homeBoard.agentIsWorking", {
+      agent: task.primaryAgentName || t("kanban:homeBoard.agentFallback"),
+    });
+  }
+  const tone = NEXT_ROW_TONE[state];
   return (
     <div
       data-testid="kanban-card-next-row"
-      className={cn(
-        "flex items-start gap-[6px] text-[11px] leading-[1.4]",
-        needs ? "text-[#8a4300] dark:text-amber-400" : "text-[#1f4fa8] dark:text-blue-400",
-      )}
+      className={cn("flex items-start gap-[6px] text-[11px] leading-[1.4]", tone.text)}
     >
       <span
         aria-hidden="true"
-        className={cn(
-          "mt-[4px] h-[6px] w-[6px] flex-none rounded-[3px]",
-          needs ? "bg-[#d9730d] dark:bg-amber-400" : "bg-[#2f5fd0] dark:bg-blue-400",
-          !needs && "motion-safe:animate-pulse",
-        )}
+        className={cn("mt-[4px] h-[6px] w-[6px] flex-none rounded-[3px]", tone.dot)}
       />
       <span>{text}</span>
     </div>
@@ -121,6 +142,7 @@ export function KanbanCardNextRow({ task, state }: { task: Task; state: CardStat
 const STATE_CHIP_KEYS: Record<Exclude<CardState, "">, string> = {
   needs: "kanban:homeBoard.chipNeedsYou",
   working: "kanban:homeBoard.chipAgentWorking",
+  waiting: "kanban:homeBoard.waitingOnCards",
   done: "kanban:homeBoard.chipDone",
 };
 
@@ -136,10 +158,12 @@ export function KanbanCardStatusRow({
   task,
   state,
   pr,
+  waitingOnCards = null,
 }: {
   task: Task;
   state: CardState;
   pr: TaskPR | null;
+  waitingOnCards?: number | null;
 }) {
   const { t } = useTranslation();
   const checks = checksChip(pr);
@@ -160,7 +184,9 @@ export function KanbanCardStatusRow({
           data-testid="kanban-card-state-chip"
           className={cn(CHIP_CLASS, CHECKS_TONE_CLASS.neutral)}
         >
-          {t(STATE_CHIP_KEYS[state])}
+          {state === "waiting"
+            ? t(STATE_CHIP_KEYS.waiting, { count: waitingOnCards ?? 0 })
+            : t(STATE_CHIP_KEYS[state])}
         </span>
       )}
       {checks && (
@@ -176,7 +202,7 @@ export function KanbanCardStatusRow({
         <span
           className={cn(
             "whitespace-nowrap text-[#55554f] dark:text-muted-foreground",
-            MONO_FONT,
+            META_FONT,
             nextLine,
           )}
         >

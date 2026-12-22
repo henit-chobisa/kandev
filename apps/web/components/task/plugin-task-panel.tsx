@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useAppStore } from "@/components/state-provider";
+import { useAppStore, useOptionalAppStoreApi } from "@/components/state-provider";
 import { PluginErrorBoundary } from "@/components/plugins/plugin-error-boundary";
 import {
   PluginConversationScopeProvider,
   pluginConversationApi,
 } from "@/lib/plugins/conversation-host";
+import { openFileResult, openTaskFile, validOpenFileRequest } from "@/lib/panel-open/open-file";
 import { usePluginOpenRequests } from "@/lib/panel-open/plugin-open-requests";
 import type { PluginTaskPanelRegistration } from "@/lib/plugins/registry-registration-types";
 import { pluginRegistry, usePluginRegistry } from "@/lib/plugins/registry";
 import type {
+  PluginOpenFileRequest,
+  PluginOpenFileResult,
   PluginOpenMessageResult,
   PluginPresentation,
   PluginTaskPanelContext,
@@ -27,6 +30,8 @@ export interface PluginTaskPanelContainerProps {
   panelId: string;
   presentation: PluginPresentation;
   onOpenMessage?: (messageId: string) => PluginOpenMessageResult;
+  /** Mobile only: opens a validated file in the phone's file viewer. */
+  onOpenFile?: (request: { path: string; line?: number; repo?: string }) => PluginOpenFileResult;
 }
 
 function PluginTaskPanelUnavailable() {
@@ -88,8 +93,10 @@ export function PluginTaskPanel({
   panelId,
   presentation,
   onOpenMessage,
+  onOpenFile,
 }: PluginTaskPanelContainerProps) {
   usePluginRegistry();
+  const store = useOptionalAppStoreApi();
   const { t } = useTranslation();
   const taskId = useAppStore((state) => state.tasks.activeTaskId);
   const activeSessionId = useAppStore((state) => state.tasks.activeSessionId);
@@ -147,6 +154,18 @@ export function PluginTaskPanel({
     }),
     [lease, onOpenMessage, presentation, session?.name, sessionId, t],
   );
+  const openFile = useCallback(
+    (request: PluginOpenFileRequest): PluginOpenFileResult => {
+      if (!lease.active || !sessionId || !taskId) return { status: "unavailable" };
+      const valid = validOpenFileRequest(request);
+      if (!valid) return { status: "invalid" };
+      if (presentation === "mobile") return onOpenFile?.(valid) ?? { status: "unavailable" };
+      const state = store?.getState();
+      if (!state || state.tasks.activeTaskId !== taskId) return { status: "unavailable" };
+      return openFileResult(openTaskFile(state, valid));
+    },
+    [lease, onOpenFile, presentation, sessionId, store, taskId],
+  );
 
   if (!registration || !context || !registrationVisible) {
     return <PluginTaskPanelUnavailable />;
@@ -166,6 +185,7 @@ export function PluginTaskPanel({
           panelId={panelId}
           conversation={conversation}
           openRequest={openRequest}
+          openFile={openFile}
         />
       </PluginConversationScopeProvider>
     </PluginErrorBoundary>
