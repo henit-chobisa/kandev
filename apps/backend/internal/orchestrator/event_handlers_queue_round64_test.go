@@ -209,9 +209,9 @@ func TestQueuedMessageExecutionError_RequeuesExpiredRuntimeWait(t *testing.T) {
 	}
 }
 
-// AC-TASKS-RESUME-PROMPT-QUEUE-002.3: a failure that is not retryable keeps its
-// existing disposition and does not stay at the queue head.
-func TestQueuedMessageExecutionError_DropsNonRetryableFailure(t *testing.T) {
+// AC-TASKS-RESUME-PROMPT-QUEUE-002.3: a failure that is not retryable is kept in the queue
+// (never dropped) so the owner can retry it.
+func TestQueuedMessageExecutionError_KeepsNonRetryableFailure(t *testing.T) {
 	ctx := context.Background()
 	repo := messagequeue.NewMemoryRepository()
 	queue := messagequeue.NewService(repo, messagequeue.DefaultMaxPerSession, testLogger())
@@ -226,15 +226,15 @@ func TestQueuedMessageExecutionError_DropsNonRetryableFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list queued messages: %v", err)
 	}
-	if len(entries) != 0 {
-		t.Fatalf("non-retryable failure left %d queue entries, want none", len(entries))
+	if len(entries) != 1 || entries[0].ID != queued.ID {
+		t.Fatalf("non-retryable failure left %d queue entries, want the original kept", len(entries))
 	}
 }
 
 // AC-TASKS-RESUME-PROMPT-QUEUE-002.3: a deadline raised outside the bounded
 // runtime wait (a provider or downstream RPC timeout) is not a wait expiry, so
-// it keeps its disposition instead of blocking the head of the queue.
-func TestQueuedMessageExecutionError_DropsForeignDeadline(t *testing.T) {
+// it is not a wait expiry, but the message is still kept, never dropped.
+func TestQueuedMessageExecutionError_KeepsForeignDeadline(t *testing.T) {
 	ctx := context.Background()
 	repo := messagequeue.NewMemoryRepository()
 	queue := messagequeue.NewService(repo, messagequeue.DefaultMaxPerSession, testLogger())
@@ -248,8 +248,8 @@ func TestQueuedMessageExecutionError_DropsForeignDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list queued messages: %v", err)
 	}
-	if len(entries) != 0 {
-		t.Fatalf("a foreign deadline left %d queue entries, want none", len(entries))
+	if len(entries) != 1 || entries[0].ID != queued.ID {
+		t.Fatalf("a foreign deadline left %d queue entries, want the original kept", len(entries))
 	}
 }
 
@@ -323,7 +323,7 @@ func TestReuseSessionRestoresPrimaryWhenQueueTransferFails(t *testing.T) {
 	}
 }
 
-func TestQueuedMessageExecutionErrorDropsClassifiedProviderDeadline(t *testing.T) {
+func TestQueuedMessageExecutionErrorKeepsClassifiedProviderDeadline(t *testing.T) {
 	ctx := t.Context()
 	repo := messagequeue.NewMemoryRepository()
 	queue := messagequeue.NewService(repo, messagequeue.DefaultMaxPerSession, testLogger())
@@ -338,7 +338,7 @@ func TestQueuedMessageExecutionErrorDropsClassifiedProviderDeadline(t *testing.T
 	if err != nil {
 		t.Fatalf("list queued messages: %v", err)
 	}
-	if len(entries) != 0 {
-		t.Fatalf("a classified provider deadline left %d queue entries, want none", len(entries))
+	if len(entries) != 1 || entries[0].ID != queued.ID {
+		t.Fatalf("a classified provider deadline left %d queue entries, want the original kept", len(entries))
 	}
 }

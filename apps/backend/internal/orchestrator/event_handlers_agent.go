@@ -2724,16 +2724,45 @@ func (s *Service) handleQueuedMessageExecutionError(
 		return
 	}
 
-	// TODO: Implement dead letter queue for failed queued messages
-	// Currently, failed messages are dropped. Consider:
-	// 1. Retry mechanism with exponential backoff
-	// 2. Persist failed messages to database for manual recovery
-	// 3. Notification to user about failed queue execution
-	s.logger.Warn("queued message execution failed - message dropped (no retry/dead letter queue)",
+	// Never drop an undelivered message: keep it in the queue at its original
+	// position, waiting for the owner's retry or the next turn end.
+	s.logger.Warn("queued message execution failed; keeping message in queue",
 		zap.String("session_id", callerSessionID),
 		zap.String("queue_id", queuedMsg.ID),
 		zap.Int("content_length", len(queuedMsg.Content)))
+	if userMessageRecorded {
+		markQueuedUserMessageRecorded(queuedMsg)
+	}
+	if reservation != nil && reservation.identity.SessionIncarnationID != "" {
+		s.restoreQueuedMessageForSession(ctx, reservation.identity, queuedMsg)
+	} else {
+		s.restoreQueuedMessage(ctx, queuedMsg)
+	}
+	s.postQueuedDeliveryFailedNotice(ctx, queuedMsg)
 }
+
+// postQueuedDeliveryFailedNotice tells the owner once that a queued message
+// could not be delivered and stays queued.
+func (s *Service) postQueuedDeliveryFailedNotice(ctx context.Context, queuedMsg *messagequeue.QueuedMessage) {
+	if s.messageCreator == nil || queuedMsg.TaskID == "" {
+		return
+	}
+	if err := s.messageCreator.CreateSessionMessage(
+		context.WithoutCancel(ctx),
+		queuedMsg.TaskID,
+		queuedDeliveryFailedNotice,
+		queuedMsg.SessionID,
+		string(v1.MessageTypeStatus),
+		"",
+		map[string]interface{}{"kind": "queued_delivery_failed", "queue_id": queuedMsg.ID},
+		false,
+	); err != nil {
+		s.logger.Warn("failed to post queued delivery failure notice",
+			zap.String("session_id", queuedMsg.SessionID), zap.Error(err))
+	}
+}
+
+const queuedDeliveryFailedNotice = "Couldn't deliver your queued message; it stays in the queue and will go after the current turn."
 
 // claimQueuedMessageHandoff resolves direct/test reservations and claims the
 // worker's ownership before executeQueuedMessage performs visible side effects.

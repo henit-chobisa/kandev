@@ -121,7 +121,8 @@ func (s *Service) sendQueuedNowAfterCapture(
 	guard := newSendNowGuard(s, sessionID)
 	defer guard.close()
 
-	if s.currentCancellation(sessionID) != nil || s.isQueuedDispatchAccepted(sessionID) {
+	if s.currentCancellation(sessionID) != nil || s.isQueuedDispatchAccepted(sessionID) ||
+		s.sendNowInFlightForSession(sessionID) {
 		return 0, ErrSendNowConflict
 	}
 	if err := s.restorePendingQueuedDispatchForSendNow(ctx, sessionID); err != nil {
@@ -447,12 +448,20 @@ func (s *Service) launchSendNowClaim(
 	workerCtx := s.sendNowCtx
 	workers := s.sendNowWorkers
 	workers.Add(1)
+	sessionID := claim.Dispatch.SessionID
+	s.sendNowInFlight.Store(sessionID, claim.Dispatch.ID)
 	s.sendNowMu.Unlock()
 	go func() {
 		defer workers.Done()
+		defer s.sendNowInFlight.CompareAndDelete(sessionID, claim.Dispatch.ID)
 		s.executeSendNowClaimWithContext(workerCtx, claim, reservation)
 	}()
 	return true
+}
+
+func (s *Service) sendNowInFlightForSession(sessionID string) bool {
+	_, ok := s.sendNowInFlight.Load(sessionID)
+	return ok
 }
 
 func (s *Service) resetSendNowWorkers() error {
@@ -604,7 +613,12 @@ func (s *Service) executeSendNowClaimWithContext(
 		}
 		s.logger.Warn("send-now replacement prompt failed; restoring queue claim",
 			zap.String("session_id", sessionID), zap.Error(err))
+		if errors.Is(err, ErrAgentNotReadyForPrompt) {
+			// No automatic retry: the entry goes after the current turn.
+			allowFollowupDrain = false
+		}
 		restore()
+		s.postSendNowNotDeliveredNotice(ctx, claim)
 		return
 	}
 	if err := s.acknowledgeSendNowClaimWithRetry(ctx, claim); err != nil {
@@ -807,6 +821,11 @@ func (s *Service) promptSendNowClaim(ctx context.Context, claim *messagequeue.Se
 		return true, nil
 	}
 
+	// The cut turn needs a moment to wind down. Wait for the agent to be
+	// prompt-ready instead of letting promptTask stop and relaunch it.
+	if readyErr := s.waitForSendNowAgentReady(ctx, sessionID); readyErr != nil {
+		return false, readyErr
+	}
 	_, err = s.promptTask(ctx, claim.Dispatch.TaskID, sessionID, promptContent, claim.Dispatch.Model,
 		claim.Dispatch.PlanMode, attachments, false, launchOriginManual, promptTaskOptions{
 			capacityIntent:         sendNowCapacityIntent(claim),
@@ -815,6 +834,8 @@ func (s *Service) promptSendNowClaim(ctx context.Context, claim *messagequeue.Se
 			afterDispatchAdmission: s.sendNowDeliveryBoundary(ctx, claim, durablePlanComments, &deliveryAttempted),
 			disableDispatchRetry:   durablePlanComments,
 			afterDispatch: func() error {
+				// The prompt is accepted: later presses are a new cycle on the live turn.
+				s.sendNowInFlight.CompareAndDelete(sessionID, claim.Dispatch.ID)
 				return s.markSendNowClaimAcceptedWithRetry(ctx, claim)
 			},
 			deliveryProtocol:     deliveryProtocol,
@@ -833,4 +854,38 @@ func (s *Service) promptSendNowClaim(ctx context.Context, claim *messagequeue.Se
 		}
 	}
 	return deliveryAttempted, err
+}
+
+// waitForSendNowAgentReady waits (bounded) for a tracked execution to become
+// prompt-ready after the turn was cut. A session without a tracked execution
+// returns nil so promptTask resumes it once.
+func (s *Service) waitForSendNowAgentReady(ctx context.Context, sessionID string) error {
+	if s.executor == nil {
+		return nil
+	}
+	if exec, ok := s.executor.GetExecutionBySession(sessionID); !ok || exec == nil {
+		return nil
+	}
+	return s.waitForAgentPromptReady(ctx, sessionID)
+}
+
+const sendNowNotDeliveredNotice = "Couldn't deliver now; it will go after the current turn."
+
+func (s *Service) postSendNowNotDeliveredNotice(ctx context.Context, claim *messagequeue.SendNowClaim) {
+	if s.messageCreator == nil || claim.Dispatch.TaskID == "" {
+		return
+	}
+	if err := s.messageCreator.CreateSessionMessage(
+		context.WithoutCancel(ctx),
+		claim.Dispatch.TaskID,
+		sendNowNotDeliveredNotice,
+		claim.Dispatch.SessionID,
+		string(v1.MessageTypeStatus),
+		"",
+		map[string]interface{}{"kind": "send_now_not_delivered"},
+		false,
+	); err != nil {
+		s.logger.Warn("failed to post send-now notice",
+			zap.String("session_id", claim.Dispatch.SessionID), zap.Error(err))
+	}
 }

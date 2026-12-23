@@ -1685,12 +1685,15 @@ type Service struct {
 	// sendNowWorkers owns one generation of asynchronous replacement handoffs.
 	// Stop cancels the generation and waits only for a bounded interval; a late
 	// generation keeps its own wait group while the next Start creates another.
-	sendNowMu      sync.Mutex
-	sendNowCtx     context.Context
-	sendNowCancel  context.CancelFunc
-	sendNowStopped bool
-	sendNowWorkers *sync.WaitGroup
-	sendNowDrain   chan struct{}
+	sendNowMu sync.Mutex
+	// sendNowInFlight holds the sessions that have a Send Now worker running,
+	// so a second press joins the first instead of cutting the turn again.
+	sendNowInFlight sync.Map
+	sendNowCtx      context.Context
+	sendNowCancel   context.CancelFunc
+	sendNowStopped  bool
+	sendNowWorkers  *sync.WaitGroup
+	sendNowDrain    chan struct{}
 
 	// ciAutomationWorkers owns the asynchronous per-PR automation loops. The
 	// service-owned context lets Stop cancel in-flight evaluations and prevents
