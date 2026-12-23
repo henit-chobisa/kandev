@@ -237,3 +237,32 @@ describe("computeEmptyTurnNotice presentation", () => {
     expect(computeEmptyTurnNotice(input)).toBeNull();
   });
 });
+
+describe("computeEmptyTurnNotice turns that did something", () => {
+  const agent = (type: string): Message => ({
+    ...userMessage("turn-1", ""),
+    id: `agent-${type}`,
+    author_type: "agent",
+    type: type as Message["type"],
+    content: "x",
+  });
+
+  it("shows nothing for a tool-only turn the snapshot called empty", () => {
+    const input = baseInput({ messages: [userMessage("turn-1", "go"), agent("tool_call")] });
+    expect(computeEmptyTurnNotice(input)).toBeNull();
+  });
+
+  it("shows nothing for a turn woken by another task's message", () => {
+    const wake = {
+      ...userMessage("turn-1", "AUTOPILOT CHILD QUESTION"),
+      metadata: { sender_task_id: "child-1" },
+    };
+    expect(computeEmptyTurnNotice(baseInput({ messages: [wake] }))).toBeNull();
+  });
+
+  it("still shows the notice for a truly empty turn", () => {
+    expect(
+      computeEmptyTurnNotice(baseInput({ messages: [userMessage("turn-1", "go")] })),
+    ).not.toBeNull();
+  });
+});

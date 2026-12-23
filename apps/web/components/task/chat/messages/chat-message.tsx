@@ -27,6 +27,8 @@ import { entityReferencesFromMetadata } from "@/lib/entity-references/message-re
 import { attachmentContentUrl } from "@/lib/api/domains/attachment-api";
 import { formatBytes } from "@/lib/utils/format-bytes";
 import { renderUserMessageBody } from "./user-message-body";
+import { ChildQuestionCard } from "./child-question-card";
+import { parseChildQuestion } from "@/lib/tasks/child-question";
 import { useMessageTaskOrigin } from "./message-task-origin-context";
 import { WokenByEntry, wakeTurnIdOf } from "./woken-by-entry";
 import { taskMentionReferences } from "@/lib/tasks/task-mention-references";
@@ -356,6 +358,8 @@ function UserMessageContent({
     deliveryBlocked,
     deliveryNotDelivered,
   } = parseUserMessageMetadata(comment);
+  const childQuestion =
+    comment.metadata?.parent_question === true ? parseChildQuestion(comment.content) : null;
 
   return (
     <div className="flex justify-end w-full overflow-hidden">
@@ -395,20 +399,24 @@ function UserMessageContent({
               hasContent={hasContent}
             />
           )}
-          {renderUserMessageBody({
-            hasContent,
-            showRaw,
-            hasAttachments,
-            content: comment.content,
-            attachments,
-            rawContent: comment.raw_content,
-            promptMentionComponents,
-            taskMentions,
-            taskId: comment.task_id,
-            worktreePath,
-            onOpenFile,
-            taskOrigin,
-          })}
+          {childQuestion && !showRaw ? (
+            <ChildQuestionCard question={childQuestion} />
+          ) : (
+            renderUserMessageBody({
+              hasContent,
+              showRaw,
+              hasAttachments,
+              content: comment.content,
+              attachments,
+              rawContent: comment.raw_content,
+              promptMentionComponents,
+              taskMentions,
+              taskId: comment.task_id,
+              worktreePath,
+              onOpenFile,
+              taskOrigin,
+            })
+          )}
         </div>
         {ownerCard && <ClockTime createdAt={comment.created_at} />}
         <MessageActions

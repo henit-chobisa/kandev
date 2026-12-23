@@ -54,6 +54,8 @@
   "configurationCommandUnconfirmed": "The requested configuration {{requested}} could not be confirmed.",
   "configurationCommandUnconfirmedWithObservation": "The agent reported {{effective}}. You requested {{requested}}, but the setting could not be fully confirmed.",
   "emptyTurnKnownCommand": "`/{{command}}` ran but produced no output. {{hint}}",
+  "childQuestionAsks": "{{title}} asks:",
+  "childQuestionContext": "Context",
   "emptyTurnNoOutput": "The agent finished without producing any output.",
   "emptyTurnResendHint": "Try resending your request as a normal message, without the leading slash.",
   "emptyTurnUnknownCommand": "`/{{command}}` isn't a command this agent recognizes, so it returned no output. {{hint}}",

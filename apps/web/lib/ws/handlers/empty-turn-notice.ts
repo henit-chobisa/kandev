@@ -85,6 +85,33 @@ function hasSubagentTaskMessage(messages: Message[], turnId: string): boolean {
   return false;
 }
 
+// hasAgentWorkMessage returns true when the store holds any agent tool call,
+// plan or todo for the turn. The backend's had_output snapshot is taken when
+// the turn completes; the store is the fresher view of what the turn did.
+const AGENT_WORK_TYPES = new Set([
+  "tool_call",
+  "tool_edit",
+  "tool_read",
+  "tool_search",
+  "tool_execute",
+  "agent_plan",
+  "todo",
+]);
+function hasAgentWorkMessage(messages: Message[], turnId: string): boolean {
+  return messages.some(
+    (m) => m.turn_id === turnId && m.author_type === "agent" && AGENT_WORK_TYPES.has(m.type),
+  );
+}
+
+// isWakeTurn returns true when the turn was started by another task's message
+// (a child's question or hand-off). Acting on it can be a wait, a message to
+// another task or no visible text at all; none of that is an empty turn.
+function isWakeTurn(messages: Message[], turnId: string): boolean {
+  const user = findLastUserMessage(messages, turnId);
+  const meta = user?.metadata as { sender_task_id?: unknown } | undefined;
+  return typeof meta?.sender_task_id === "string" && meta.sender_task_id !== "";
+}
+
 function shouldEmitEmptyTurnNotice(
   input: EmptyTurnNoticeInput,
   messages: Message[],
@@ -97,7 +124,9 @@ function shouldEmitEmptyTurnNotice(
     input.metadata?.error_terminated !== true &&
     !input.isEphemeralSurface &&
     !messages.some((message) => message.id === id) &&
-    !hasSubagentTaskMessage(messages, input.turnId)
+    !hasSubagentTaskMessage(messages, input.turnId) &&
+    !hasAgentWorkMessage(messages, input.turnId) &&
+    !isWakeTurn(messages, input.turnId)
   );
 }
 
