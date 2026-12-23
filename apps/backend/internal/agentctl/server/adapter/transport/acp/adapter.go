@@ -205,6 +205,11 @@ type Adapter struct {
 	// `capabilities.Meta` map would race.
 	promptQueueing bool
 
+	// deliverNext caches the bridge's `_kandev/deliver_next` advertisement
+	// (initialize `_meta.kandev.deliverNext`), derived once under `mu` like
+	// promptQueueing.
+	deliverNext bool
+
 	// promptSuggestionSupport caches the generic native-suggestion support
 	// resolved from the initialize response. It is support only: effective
 	// enablement also requires the launch request. Derived once under `mu`
@@ -834,6 +839,7 @@ func (a *Adapter) Initialize(ctx context.Context) error {
 	a.mu.Lock()
 	a.availableAuthMethods = authMethods
 	a.promptQueueing = promptQueueing
+	a.deliverNext = agentAdvertisesDeliverNext(resp.Meta)
 	a.promptSuggestionSupport = promptSuggestionSupport
 	a.mu.Unlock()
 

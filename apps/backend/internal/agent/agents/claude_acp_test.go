@@ -127,3 +127,16 @@ func TestClaudeACPBuildPassthroughCommandSkipPermissions(t *testing.T) {
 		t.Errorf("passthrough command with dangerously_skip_permissions=true must include --dangerously-skip-permissions, got %q", with)
 	}
 }
+
+func TestClaudeACPBridgeCommandOverride(t *testing.T) {
+	a := NewClaudeACP()
+	t.Setenv(claudeACPBridgeCommandEnv, "")
+	if got := a.BuildCommand(CommandOptions{}).Args(); len(got) == 0 || got[0] != "npx" {
+		t.Fatalf("default command = %v, want the managed npx launch", got)
+	}
+	t.Setenv(claudeACPBridgeCommandEnv, "node /tmp/bridge/dist/index.js")
+	got := a.BuildCommand(CommandOptions{}).Args()
+	if len(got) != 2 || got[0] != "node" || got[1] != "/tmp/bridge/dist/index.js" {
+		t.Fatalf("override command = %v", got)
+	}
+}

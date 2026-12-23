@@ -3,6 +3,8 @@ package agents
 import (
 	"context"
 	_ "embed"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/kandev/kandev/internal/agent/hostcli"
@@ -116,7 +118,17 @@ func (a *ClaudeACP) IsInstalled(ctx context.Context) (*DiscoveryResult, error) {
 	return result, nil
 }
 
+// claudeACPBridgeCommandEnv names an environment variable that replaces the
+// managed npm launch of the Claude ACP bridge with a local command, split on
+// whitespace (for example `node /path/to/claude-agent-acp/dist/index.js`). It is
+// read at each launch and is how a fork of the bridge is tried without editing
+// agent profiles.
+const claudeACPBridgeCommandEnv = "KANDEV_CLAUDE_ACP_BRIDGE_COMMAND"
+
 func (a *ClaudeACP) BuildCommand(opts CommandOptions) Command {
+	if override := strings.Fields(os.Getenv(claudeACPBridgeCommandEnv)); len(override) > 0 {
+		return NewCommand(override...)
+	}
 	return a.ManagedNPMRuntime().ACPCommand(opts.ManagedRuntimeVersion)
 }
 

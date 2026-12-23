@@ -61,6 +61,13 @@ func (a *Adapter) PromptSteer(
 	attachments []v1.MessageAttachment,
 	promptGeneration uint64,
 ) error {
+	// A bridge that advertises `_kandev/deliver_next` reads the message right
+	// after the current tool calls, inside the running turn, without a second
+	// session/prompt and without cutting the turn. Idle, unsupported or failed
+	// delivery falls through to the prompt-handoff steer below.
+	if a.tryDeliverNext(ctx, message, attachments, promptGeneration) {
+		return nil
+	}
 	return a.sendPrompt(ctx, message, attachments, "", promptGeneration, true, "")
 }
 
