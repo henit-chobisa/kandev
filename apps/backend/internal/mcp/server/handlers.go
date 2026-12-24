@@ -1456,17 +1456,27 @@ func (s *Server) editTaskPlanHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return mcp.NewToolResultError("task_id is required"), nil
 		}
-		oldText, err := req.RequireString("old_text")
+		args := req.GetArguments()
+		oldText, hasOld, err := aliasedStringArg(args, "old_text", "old_string")
 		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if !hasOld {
 			return mcp.NewToolResultError("old_text is required"), nil
 		}
-		newText, err := req.RequireString("new_text")
+		newText, hasNew, err := aliasedStringArg(args, "new_text", "new_string")
 		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if !hasNew {
 			return mcp.NewToolResultError("new_text is required; use an empty string to delete the match"), nil
 		}
-		expectedVersion, err := req.RequireString("expected_version")
-		if err != nil {
-			return mcp.NewToolResultError("expected_version is required"), nil
+		expectedVersion := req.GetString("expected_version", "")
+		if expectedVersion == "" {
+			expectedVersion, err = s.currentPlanVersion(ctx, taskID)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
 		}
 
 		payload := map[string]interface{}{
@@ -1485,6 +1495,34 @@ func (s *Server) editTaskPlanHandler() server.ToolHandlerFunc {
 		}
 		return planWriteAck("edited", result, newText), nil
 	}
+}
+
+// aliasedStringArg reads a string argument that agents also send under the
+// name of Claude Code's Edit tool. Two different values are ambiguous.
+func aliasedStringArg(args map[string]interface{}, name, alias string) (value string, found bool, err error) {
+	canonical, hasCanonical := args[name].(string)
+	aliased, hasAlias := args[alias].(string)
+	switch {
+	case hasCanonical && hasAlias && canonical != aliased:
+		return "", false, fmt.Errorf("%s and %s differ; send only %s", name, alias, name)
+	case hasCanonical:
+		return canonical, true, nil
+	default:
+		return aliased, hasAlias, nil
+	}
+}
+
+func (s *Server) currentPlanVersion(ctx context.Context, taskID string) (string, error) {
+	var plan struct {
+		Version string `json:"version"`
+	}
+	if err := s.backend.RequestPayload(ctx, ws.ActionMCPGetTaskPlan, planReadRequestPayload(taskID, taskcontract.PlanReadOptions{}), &plan); err != nil {
+		return "", errors.New(planToolError(err))
+	}
+	if plan.Version == "" {
+		return "", errors.New("no plan exists for this task yet; create one with create_task_plan_kandev")
+	}
+	return plan.Version, nil
 }
 
 // planModeArg reads the optional "mode" tool argument. It distinguishes a

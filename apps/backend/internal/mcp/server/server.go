@@ -2303,11 +2303,13 @@ func (s *Server) registerPlanTools() {
 	)
 	s.mcpServer.AddTool(
 		mcp.NewTool("edit_task_plan_kandev",
-			mcp.WithDescription("Apply one exact text edit to a task plan. Provide the current expected_version, a non-empty old_text that occurs exactly once, and new_text. The edit preserves all surrounding bytes, including line endings; use an empty new_text to delete the match. Ambiguous or stale edits are rejected without a write. For a new section, use update_task_plan_kandev with mode=\"append\"."),
+			mcp.WithDescription("Apply one exact text edit to a task plan. Provide a non-empty old_text that occurs exactly once, and new_text; old_string and new_string are accepted as aliases. Pass expected_version from get_task_plan_kandev to guard against concurrent changes; when omitted, the edit applies to the plan's current version. The edit preserves all surrounding bytes, including line endings; use an empty new_text to delete the match. Ambiguous or stale edits are rejected without a write. For a new section, use update_task_plan_kandev with mode=\"append\"."),
 			mcp.WithString("task_id", mcp.Description("The task ID whose plan to edit. Defaults to your current task when omitted; pass another task's ID to target it directly.")),
-			mcp.WithString("expected_version", mcp.Required(), mcp.Description("The version returned by get_task_plan_kandev or a prior successful plan write.")),
-			mcp.WithString("old_text", mcp.Required(), mcp.Description("The exact non-empty text to replace. It must occur exactly once, including overlapping matches.")),
-			mcp.WithString("new_text", mcp.Required(), mcp.Description("The exact replacement text. Use an empty string to delete old_text.")),
+			mcp.WithString("expected_version", mcp.Description("Optional. The version returned by get_task_plan_kandev or a prior successful plan write; a stale version is rejected. Defaults to the plan's current version.")),
+			mcp.WithString("old_text", mcp.Description("Required unless old_string is given. The exact non-empty text to replace. It must occur exactly once, including overlapping matches.")),
+			mcp.WithString("new_text", mcp.Description("Required unless new_string is given. The exact replacement text. Use an empty string to delete old_text.")),
+			mcp.WithString("old_string", mcp.Description("Alias of old_text.")),
+			mcp.WithString("new_string", mcp.Description("Alias of new_text.")),
 			mcp.WithBoolean("allow_truncation", mcp.Description("Acknowledge an intentional large reduction caused by this edit. Requires the matching expected_version and verified revision history.")),
 		),
 		s.wrapHandler("edit_task_plan_kandev", s.editTaskPlanHandler()),
