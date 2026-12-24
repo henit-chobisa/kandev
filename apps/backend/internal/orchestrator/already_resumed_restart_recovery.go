@@ -2,7 +2,10 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"time"
 
 	agentruntime "github.com/kandev/kandev/internal/agent/runtime"
@@ -47,23 +50,78 @@ func (s *Service) finishAlreadyResumedRestartRecovery(ctx context.Context, input
 	if _, err := s.revalidateSilentRestoreInputs(ownerCtx, inputs, inputs.checkpoint); err != nil {
 		return false, err
 	}
+	err = s.resolveRestartRecoveryBlock(ownerCtx, inputs)
+	return err == nil, err
+}
+
+// resolveRestartRecoveryBlock settles the restart block the way a person's
+// Resume does, and tells the session's viewers.
+func (s *Service) resolveRestartRecoveryBlock(ctx context.Context, inputs *silentRestoreInputs) error {
 	blocks, ok := s.repo.(sessionRecoveryBlockStore)
 	if !ok {
-		return false, errors.New("restart recovery block store is unavailable")
+		return errors.New("restart recovery block store is unavailable")
 	}
-	changed, handled, err := s.resolveNativeDeliveryBlock(ownerCtx, inputs.block, time.Now().UTC())
+	changed, handled, err := s.resolveNativeDeliveryBlock(ctx, inputs.block, time.Now().UTC())
 	if !handled {
-		changed, err = blocks.ResolveSessionRecoveryBlock(ownerCtx, inputs.block.ID, "resume", time.Now().UTC())
+		changed, err = blocks.ResolveSessionRecoveryBlock(ctx, inputs.block.ID, "resume", time.Now().UTC())
 	}
 	if err == nil && !changed {
 		err = errors.New("restart recovery block changed before resolution")
 	}
 	if err == nil {
-		if session, readErr := s.repo.GetTaskSession(ownerCtx, inputs.session.ID); readErr == nil && session != nil {
-			s.publishTaskSessionStateChanged(ownerCtx, session.TaskID, session.ID, inputs.session.State, session.State, session.ErrorMessage, &session.UpdatedAt, session)
+		if session, readErr := s.repo.GetTaskSession(ctx, inputs.session.ID); readErr == nil && session != nil {
+			s.publishTaskSessionStateChanged(ctx, session.TaskID, session.ID, inputs.session.State, session.State, session.ErrorMessage, &session.UpdatedAt, session)
 		}
 	}
+	return err
+}
+
+// finishTranscriptProvenRestartRecovery settles a restart block with no person
+// when Claude's own transcript shows the interrupted prompt did arrive, so
+// there is nothing left to replay.
+func (s *Service) finishTranscriptProvenRestartRecovery(ctx context.Context, inputs *silentRestoreInputs) (bool, error) {
+	if inputs.recovery.HistoryGap != nil || !s.claudeTranscriptHoldsInterruptedPrompt(ctx, inputs) {
+		return false, nil
+	}
+	releaseRoute := s.acquireSessionRouteOperationLock(inputs.session.ID)
+	defer releaseRoute()
+	releaseLifecycle := s.acquireSessionLifecycleLock(inputs.session.ID)
+	defer releaseLifecycle()
+	ownerCtx, err := s.revalidateSilentRestoreInputs(ctx, inputs, inputs.checkpoint)
+	if err != nil {
+		return false, err
+	}
+	if err := s.validateSoleRestartRecoveryBlock(ownerCtx, inputs); err != nil {
+		return false, err
+	}
+	err = s.resolveRestartRecoveryBlock(ownerCtx, inputs)
 	return err == nil, err
+}
+
+func (s *Service) claudeTranscriptHoldsInterruptedPrompt(ctx context.Context, inputs *silentRestoreInputs) bool {
+	submissions, ok := s.repo.(repository.AgentDeliveryRepository)
+	if !ok {
+		return false
+	}
+	submission, err := submissions.GetAgentDeliverySubmission(ctx, inputs.recovery.SubmissionID)
+	if err != nil || submission == nil {
+		return false
+	}
+	var prompt struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(submission.Payload, &prompt) != nil {
+		return false
+	}
+	return claudeTranscriptHoldsPrompt(s.claudeProjectsRoot(), inputs.generation.NativeSessionID, prompt.Text, submission.CreatedAt)
+}
+
+func (s *Service) claudeProjectsRoot() string {
+	if s.claudeProjectsDir != "" {
+		return s.claudeProjectsDir
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".claude", "projects")
 }
 
 func (s *Service) validateSoleRestartRecoveryBlock(ctx context.Context, inputs *silentRestoreInputs) error {

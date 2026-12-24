@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/kandev/kandev/internal/orchestrator"
 	"github.com/kandev/kandev/internal/task/models"
 	"github.com/kandev/kandev/internal/task/repository/repoerrors"
 	ws "github.com/kandev/kandev/pkg/websocket"
@@ -22,13 +23,25 @@ type taskSessionListEntry struct {
 	SessionIncarnationID string                  `json:"session_incarnation_id,omitempty"`
 	Name                 string                  `json:"name,omitempty"`
 	State                models.TaskSessionState `json:"state"`
-	IsPrimary            bool                    `json:"is_primary"`
-	IsCurrent            bool                    `json:"is_current"`
-	AgentProfileID       string                  `json:"agent_profile_id,omitempty"`
-	StartedAt            time.Time               `json:"started_at"`
-	CompletedAt          *time.Time              `json:"completed_at,omitempty"`
-	UpdatedAt            time.Time               `json:"updated_at"`
+	// WorkState says what the session is doing (working, waiting_on_parent,
+	// waiting_on_owner, done, stuck, dead). Quote it; do not infer "running"
+	// from State.
+	WorkState      orchestrator.SessionWorkState `json:"work_state,omitempty"`
+	IsPrimary      bool                          `json:"is_primary"`
+	IsCurrent      bool                          `json:"is_current"`
+	AgentProfileID string                        `json:"agent_profile_id,omitempty"`
+	StartedAt      time.Time                     `json:"started_at"`
+	CompletedAt    *time.Time                    `json:"completed_at,omitempty"`
+	UpdatedAt      time.Time                     `json:"updated_at"`
 }
+
+// sessionWorkStateReader derives a session's work state. The orchestrator
+// implements it.
+type sessionWorkStateReader interface {
+	SessionWorkState(ctx context.Context, session *models.TaskSession) orchestrator.SessionWorkState
+}
+
+var _ sessionWorkStateReader = (*orchestrator.Service)(nil)
 
 type listTaskSessionsRequest struct {
 	TaskID string `json:"task_id"`
@@ -42,6 +55,13 @@ type listTaskSessionsRequest struct {
 	// informational and grants no access, and the returned set is scoped by
 	// authorizeTaskID either way.
 	CurrentSessionID string `json:"current_session_id"`
+}
+
+func workStateOf(ctx context.Context, reader sessionWorkStateReader, session *models.TaskSession) orchestrator.SessionWorkState {
+	if reader == nil {
+		return ""
+	}
+	return reader.SessionWorkState(ctx, session)
 }
 
 // handleListTaskSessions returns every session attached to a task, newest
@@ -81,6 +101,7 @@ func (h *Handlers) handleListTaskSessions(ctx context.Context, msg *ws.Message) 
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, "Failed to list task sessions", nil)
 	}
 
+	workStates, _ := h.sessionLauncher.(sessionWorkStateReader)
 	entries := make([]taskSessionListEntry, 0, len(sessions))
 	for _, session := range sessions {
 		incarnationID := ""
@@ -92,6 +113,7 @@ func (h *Handlers) handleListTaskSessions(ctx context.Context, msg *ws.Message) 
 			SessionIncarnationID: incarnationID,
 			Name:                 session.Name,
 			State:                session.State,
+			WorkState:            workStateOf(ctx, workStates, session),
 			IsPrimary:            session.IsPrimary,
 			IsCurrent:            req.CurrentSessionID != "" && session.ID == req.CurrentSessionID,
 			AgentProfileID:       session.AgentProfileID,

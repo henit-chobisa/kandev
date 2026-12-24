@@ -353,6 +353,12 @@ func (s *Service) restoreSilentRestartCandidate(
 			}
 			return nil
 		}
+		if proven, err := s.finishTranscriptProvenRestartRecovery(ownerCtx, inputs); err != nil || proven {
+			if err != nil {
+				return fmt.Errorf("finish transcript-proven restart recovery: %w", err)
+			}
+			return s.publishPendingRecoveryNotice(ownerCtx, inputs.session.ID)
+		}
 	}
 	if err := s.ensureSilentRestoreCandidate(inputs.ownerCtx, store, attemptID, checkpoint, inputs); err != nil {
 		return fmt.Errorf("ensure silent restart candidate: %w", err)

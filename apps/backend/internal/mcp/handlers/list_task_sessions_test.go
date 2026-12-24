@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kandev/kandev/internal/orchestrator"
 	"github.com/kandev/kandev/internal/task/models"
 	"github.com/kandev/kandev/internal/task/service"
 	ws "github.com/kandev/kandev/pkg/websocket"
@@ -199,4 +200,33 @@ func TestHandleListTaskSessions_TaskWithoutSessionsReturnsEmptyList(t *testing.T
 	payload := listSessionsPayload(t, resp)
 	assert.Equal(t, float64(0), payload["total"])
 	assert.Equal(t, []interface{}{}, payload["sessions"], "sessions must serialize as [] rather than null")
+}
+
+// workStateLauncher stands in for the orchestrator, the only SessionLauncher
+// that derives work states.
+type workStateLauncher struct {
+	SessionLauncher
+	states map[string]orchestrator.SessionWorkState
+}
+
+func (l workStateLauncher) SessionWorkState(_ context.Context, session *models.TaskSession) orchestrator.SessionWorkState {
+	return l.states[session.ID]
+}
+
+func TestHandleListTaskSessions_ReportsEachSessionsWorkState(t *testing.T) {
+	svc, repo := newTestTaskService(t)
+	task, primary, spawned := seedTaskWithSessions(t, svc, repo, 1)
+	launcher := workStateLauncher{states: map[string]orchestrator.SessionWorkState{
+		primary.ID:    orchestrator.WorkStateWaitingOnParent,
+		spawned[0].ID: orchestrator.WorkStateStuck,
+	}}
+
+	h := &Handlers{taskSvc: svc, sessionLauncher: launcher, logger: testLogger(t).WithFields()}
+	resp, err := h.handleListTaskSessions(context.Background(), makeWSMessage(t, ws.ActionMCPListTaskSessions,
+		map[string]interface{}{"task_id": task.ID}))
+	require.NoError(t, err)
+
+	entries := sessionEntries(t, listSessionsPayload(t, resp))
+	assert.Equal(t, "stuck", entries[0]["work_state"])
+	assert.Equal(t, "waiting_on_parent", entries[1]["work_state"])
 }

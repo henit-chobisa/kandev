@@ -3888,6 +3888,9 @@ func (s *Service) resumeTaskSessionWithContinuationAndReservation(
 	options = admission.options
 	attempt := admission.attempt
 	defer attempt.finish(s.resumeAttemptStore())
+	if err := s.spendRestartBudget(ctx, taskID, sessionID, options.Origin, session); err != nil {
+		return nil, err
+	}
 	initialPromptHeld := false
 	if options.HoldForInitialPrompt {
 		if !s.resumeAttemptStore().holdForInitialPrompt(attempt) {

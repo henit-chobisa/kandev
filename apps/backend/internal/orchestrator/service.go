@@ -942,6 +942,9 @@ type Service struct {
 	silentRestoreStopped      bool
 	silentRestoreQueue        *restartRestoreQueue
 	silentRestoreOwnerContext silentRestoreOwnerContextResolver
+	// claudeProjectsDir holds Claude's own transcripts; empty means ~/.claude/projects.
+	claudeProjectsDir string
+	restartBudget     restartBudget
 
 	// taskAccessCheck is the task-keyed sibling of sessionAccessCheck, for
 	// entry points that name a task rather than a session (session.launch,
