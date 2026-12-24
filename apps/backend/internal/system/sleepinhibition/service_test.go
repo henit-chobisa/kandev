@@ -481,3 +481,29 @@ func TestServiceHoldReasons(t *testing.T) {
 		service.Stop()
 	}
 }
+
+func TestServiceHoldsLeaseForWaitingSessionWithQueuedMail(t *testing.T) {
+	waiting := session(models.TaskSessionStateWaitingForInput)
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		want int
+	}{
+		{"waiting session with mail holds", []string{waiting.ID}, 1},
+		{"waiting session without mail does not", nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reader := &fakeSessionReader{}
+			reader.set(waiting)
+			inhibitor := &fakeInhibitor{platform: PlatformLinux, supported: true}
+			service := newTestService(t, reader, inhibitor, WithPendingMail(
+				func(context.Context) ([]string, error) { return tc.ids, nil }))
+			if _, err := service.Update(context.Background(), Settings{Enabled: true}); err != nil {
+				t.Fatalf("enable: %v", err)
+			}
+			if inhibitor.acquireCount() != tc.want {
+				t.Fatalf("acquire count = %d, want %d", inhibitor.acquireCount(), tc.want)
+			}
+		})
+	}
+}

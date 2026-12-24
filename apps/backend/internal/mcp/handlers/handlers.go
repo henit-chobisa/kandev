@@ -3230,17 +3230,16 @@ func (h *Handlers) handleMessageTask(ctx context.Context, msg *ws.Message) (*ws.
 	// sender explicitly requesting "interrupt" is hard-rejected rather than
 	// silently downgraded to "queued": a silent downgrade would misreport
 	// what happened and hide caller misuse instead of telling the caller
-	// its request was rejected. Omitted or "queued" keeps the default
-	// queue-and-wait behavior documented on message_task_kandev, even for
-	// a parent sender.
+	// its request was rejected. Omitted delivery_mode steers (see
+	// resolveMessageDelivery); only an explicit "queued" waits in the queue.
 	isParentToChild := targetTask.ParentID != "" && targetTask.ParentID == senderTask.ID
-	wantsInterrupt := req.DeliveryMode == deliveryModeInterrupt
-	// A steer reaches into the child's running turn, so it carries the same
-	// direct-parent authority as an interrupt.
-	wantsSteer := req.DeliveryMode == deliveryModeSteer
-	if (wantsInterrupt || wantsSteer) && !isParentToChild {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeForbidden,
-			fmt.Sprintf("delivery_mode=%q is only allowed when the sender is the target task's direct parent", req.DeliveryMode), nil)
+	isChildToParent := senderTask.ParentID != "" && senderTask.ParentID == targetTask.ID
+	wantsInterrupt, wantsSteer, deliveryErr := resolveMessageDelivery(req.DeliveryMode, isParentToChild, isChildToParent)
+	if deliveryErr != "" {
+		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeForbidden, deliveryErr, nil)
+	}
+	if wantsInterrupt {
+		wrappedPrompt += interruptResumeSuffix
 	}
 	claim, operationErr := h.claimSendOperation(ctx, msg, operationRequest)
 	if operationErr != nil {
@@ -3633,6 +3632,36 @@ const (
 	deliveryModeSteer     = "steer"
 )
 
+// interruptResumeSuffix is appended to an explicit interrupt so the cut turn's
+// work continues once the sender's message is handled.
+const interruptResumeSuffix = "\n\n(This message interrupted your turn. When you have handled it, " +
+	"resume what you were doing before the interruption.)"
+
+// resolveMessageDelivery turns message_task_kandev's delivery_mode into what to
+// do. Steering is the default: it adds text to the running turn after the
+// current tool call, cancels nothing and drops nothing, so any sender may use
+// it, and the steer path itself falls back to the queue when the target cannot
+// be steered. Only an explicit "queued" skips it. An interrupt cancels the
+// target's turn, so only the direct parent may ask for one, and it is never
+// inferred. An explicit "steer" needs a parent or child relationship.
+func resolveMessageDelivery(mode string, isParentToChild, isChildToParent bool) (interrupt, steer bool, errMsg string) {
+	switch mode {
+	case deliveryModeInterrupt:
+		if !isParentToChild {
+			return false, false, fmt.Sprintf("delivery_mode=%q is only allowed when the sender is the target task's direct parent", mode)
+		}
+		return true, false, ""
+	case deliveryModeSteer:
+		if !isParentToChild && !isChildToParent {
+			return false, false, fmt.Sprintf("delivery_mode=%q is only allowed between a task and its direct parent or child", mode)
+		}
+		return false, true, ""
+	case deliveryModeQueued:
+		return false, false, ""
+	}
+	return false, true, ""
+}
+
 // taskMessageStatusSteered is the dispatch-result status when a direct
 // parent's delivery_mode="steer" message went into the child's running turn.
 const taskMessageStatusSteered = "steered"
@@ -3662,6 +3691,15 @@ func (h *Handlers) steerTaskMessage(
 ) (taskMessageDispatchResult, bool, error) {
 	steerer, ok := h.sessionLauncher.(taskMessageSteerer)
 	if !ok || !steerer.SteerEligible(session.ID, session.State) {
+		if session.State == models.TaskSessionStateRunning {
+			h.logger.Warn("steer not available for a busy session; delivering the message through the queue",
+				zap.String("task_id", taskID), zap.String("session_id", session.ID))
+		}
+		return taskMessageDispatchResult{}, false, nil
+	}
+	// A message must not become a newer turn while the agent waits on its own
+	// question; the queue drain delivers it once the question is answered.
+	if h.sessionHasLiveClarification(ctx, session.ID) {
 		return taskMessageDispatchResult{}, false, nil
 	}
 	// A steer never overtakes a queued message. The orchestrator would queue it

@@ -4856,11 +4856,39 @@ func (s *Service) prepareExistingSessionForResume(
 	if isOfficeTask {
 		return nil, false, errOfficeTaskResumeRequiresScheduler
 	}
+	if s.agentBusyMidTurn(ctx, sessionID, session) {
+		// Busy is not stuck: the process is alive and inside a turn. Reaping
+		// it would cancel the turn and any open question. Report it as
+		// running so the caller queues or steers the message into the turn.
+		s.logger.Info("agent is busy mid-turn; not reaping it for a message",
+			zap.String("session_id", sessionID))
+		return session, true, nil
+	}
 	refreshed, reapErr := s.reapAndReloadSession(ctx, sessionID, readinessErr)
 	if reapErr != nil {
 		return nil, false, reapErr
 	}
 	return refreshed, false, nil
+}
+
+// agentBusyMidTurn reports a live agent process whose foreground turn is still
+// generating. Readiness is not liveness: such an agent is not prompt-ready
+// only because it is working.
+func (s *Service) agentBusyMidTurn(ctx context.Context, sessionID string, session *models.TaskSession) bool {
+	if session == nil || session.State != models.TaskSessionStateRunning {
+		return false
+	}
+	ta := s.lockTurnActivity(sessionID, false)
+	if ta == nil {
+		return false
+	}
+	generating := ta.generatingLocked()
+	ta.mu.Unlock()
+	if !generating {
+		return false
+	}
+	alive, err := s.probeAgentRunning(ctx, sessionID)
+	return err == nil && alive
 }
 
 func (s *Service) bindExistingResumeAttempt(ctx context.Context, sessionID string) error {

@@ -113,6 +113,7 @@ fn main() {
                 }
             }
             WindowEvent::CloseRequested { api, .. } => {
+                eprintln!("desktop: shutdown requested by window close");
                 if shutdown_and_exit(window.app_handle()) {
                     api.prevent_close();
                 }
@@ -124,6 +125,7 @@ fn main() {
 
     app.run(|app_handle, event| match event {
         RunEvent::ExitRequested { code, api, .. } if code.is_none() => {
+            eprintln!("desktop: shutdown requested by the app exit event (no exit code)");
             let state = app_handle.state::<backend::BackendState>().inner().clone();
             if state.begin_shutdown() {
                 api.prevent_exit();

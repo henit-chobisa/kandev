@@ -211,7 +211,14 @@ func (h *Handlers) handleAskParentQuestion(ctx context.Context, msg *ws.Message)
 		"sender_task_title":                  target.childTask.Title,
 		senderSessionIDKey:                   target.childSession.ID,
 	}
-	if _, dispatchErr := h.dispatchTaskMessage(deliveryCtx, target.parentTask.ID, target.parentSession, parentPrompt, parentMetadata, false, false); dispatchErr != nil {
+	// A busy Lead reads the question inside its running turn (steer); only when
+	// the steer is not admissible does it wait in the queue, which drains on
+	// idle and on the sweep tick.
+	_, steered, dispatchErr := h.steerTaskMessage(deliveryCtx, target.parentTask.ID, target.parentSession, parentPrompt, parentMetadata)
+	if !steered && dispatchErr == nil {
+		_, dispatchErr = h.dispatchTaskMessage(deliveryCtx, target.parentTask.ID, target.parentSession, parentPrompt, parentMetadata, false, false)
+	}
+	if dispatchErr != nil {
 		_ = h.taskSvc.DeleteMessage(deliveryCtx, question.ID)
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, "failed to send question to direct parent: "+dispatchErr.Error(), nil)
 	}

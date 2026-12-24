@@ -51,8 +51,10 @@ func isTerminalMessageTargetState(state models.TaskSessionState) bool {
 // meaning later dispatch must not re-resolve it. Returns a ready-to-send WS
 // error message on failure.
 //
-// The default is the primary session, which is the session the task's own work
-// runs in. When that primary is terminal (CANCELLED after stop_task_kandev,
+// The default is the task's newest live session (owner's pick, 2026-12-23: a
+// message goes to the newest live session, never to an older one left running
+// beside it). Before that the default was the primary session, which is the
+// session the task's own work runs in. When that primary is terminal (CANCELLED after stop_task_kandev,
 // FAILED after a crash) the call used to fail outright even though another
 // session on the task was running — a message aimed at "the task" bounced off a
 // dead pointer while the agent that would have answered sat idle. The rule is
@@ -79,15 +81,15 @@ func (h *Handlers) resolveMessageTargetSession(
 	if err != nil && !errors.Is(err, taskrepo.ErrNoPrimarySession) {
 		return nil, false, wsError(msg.ID, msg.Action, ws.ErrorCodeInternalError, "failed to get session for task: "+err.Error())
 	}
-	if primary != nil && !isTerminalMessageTargetState(primary.State) {
-		return primary, false, nil
-	}
+	// The newest live session wins, even over a live primary: an older step's
+	// session left running beside a newer one must not take the message. When
+	// the newest is the primary itself the choice stays unpinned, as before.
 	live, listErr := h.newestLiveSession(ctx, taskID)
 	if listErr != nil {
 		return nil, false, wsError(msg.ID, msg.Action, ws.ErrorCodeInternalError, "failed to list sessions for task: "+listErr.Error())
 	}
 	if live != nil {
-		return live, true, nil
+		return live, primary == nil || live.ID != primary.ID, nil
 	}
 	if primary != nil {
 		// A terminal primary with nothing live is handed to dispatch rather than

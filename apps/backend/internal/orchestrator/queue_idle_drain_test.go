@@ -206,3 +206,36 @@ func TestIdleQueueDrainSkipsSessionWithBusyGuard(t *testing.T) {
 	require.Len(t, svc.messageQueue.GetStatus(ctx, "session1").Entries, 1)
 	require.True(t, svc.idleQueueDrain.due("session1", time.Now()))
 }
+
+// A session that is not prompt-ready yet is not a failed attempt: it is looked
+// at again on the next sweep tick, not after a growing backoff. A message must
+// never wait 15 minutes only because the agent was briefly not ready.
+func TestIdleQueueDrainRechecksNotReadySessionOnNextTick(t *testing.T) {
+	ctx := context.Background()
+	repo := setupTestRepo(t)
+	var ready atomic.Bool
+	agentMgr := &mockAgentManager{
+		isAgentRunning:         true,
+		repoForExecutionLookup: repo,
+		promptDone:             make(chan struct{}),
+		isAgentReadyFn:         func(context.Context, string) bool { return ready.Load() },
+	}
+	svc := createTestServiceWithAgent(repo, newMockStepGetter(), newMockTaskRepo(), agentMgr)
+	svc.executor = executor.NewExecutor(agentMgr, repo, testLogger(), executor.ExecutorConfig{})
+	seedTaskAndSession(t, repo, "task1", "session1", models.TaskSessionStateWaitingForInput)
+	seedExecutorRunning(t, repo, "session1", "task1", "exec-1")
+	_, err := svc.messageQueue.QueueMessage(ctx, "session1", "task1", "left behind", "", messagequeue.QueuedByUser, false, nil)
+	require.NoError(t, err)
+
+	svc.drainIdleQueues(ctx)
+	require.Len(t, svc.messageQueue.GetStatus(ctx, "session1").Entries, 1)
+
+	ready.Store(true)
+	svc.drainIdleQueues(ctx)
+
+	select {
+	case <-agentMgr.promptDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the next sweep did not deliver the message once the agent was ready")
+	}
+}

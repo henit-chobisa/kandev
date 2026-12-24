@@ -11,8 +11,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -3540,8 +3542,7 @@ func awaitShutdown(
 			return
 		}
 		log.Info("Received shutdown signal",
-			zap.String("signal", sig.String()),
-			zap.Int("pid", os.Getpid()))
+			append([]zap.Field{zap.String("signal", sig.String()), zap.Int("pid", os.Getpid())}, shutdownSourceFields()...)...)
 		runGracefulShutdown(server, listeners, scheduling, orchestratorSvc, lifecycleMgr, runCleanups, log)
 		return
 	}
@@ -3562,9 +3563,22 @@ func awaitShutdown(
 	}()
 
 	log.Info("Received shutdown signal",
-		zap.String("signal", sig.String()),
-		zap.Int("pid", os.Getpid()))
+		append([]zap.Field{zap.String("signal", sig.String()), zap.Int("pid", os.Getpid())}, shutdownSourceFields()...)...)
 	runGracefulShutdown(server, listeners, scheduling, orchestratorSvc, lifecycleMgr, runCleanups, log)
+}
+
+// shutdownSourceFields names who may have sent a shutdown signal. A Go process
+// is not told the sender of a signal, so it logs its parent (the desktop app or
+// a launcher) and that parent's command line, which is what was running when a
+// SIGTERM arrived during sleep.
+func shutdownSourceFields() []zap.Field {
+	ppid := os.Getppid()
+	fields := []zap.Field{zap.Int("ppid", ppid)}
+	out, err := exec.Command("ps", "-o", "command=", "-p", strconv.Itoa(ppid)).Output()
+	if err == nil {
+		fields = append(fields, zap.String("parent_command", strings.TrimSpace(string(out))))
+	}
+	return fields
 }
 
 func shouldLogStartupOrchestratorError(err error) bool {

@@ -10,6 +10,7 @@ import (
 	"github.com/kandev/kandev/internal/events"
 	"github.com/kandev/kandev/internal/events/bus"
 	"github.com/kandev/kandev/internal/orchestrator/sessionstate"
+	"github.com/kandev/kandev/internal/task/models"
 	"go.uber.org/zap"
 )
 
@@ -52,6 +53,17 @@ type Service struct {
 	// lid disables system sleep while holding, so a closed lid does not
 	// sleep the Mac. Nil when not set up (not macOS, or in most tests).
 	lid *lidAwake
+
+	// pendingMail lists sessions that hold a queued message. A session waiting
+	// for input with mail still owes work, so it keeps the hold. Nil when not
+	// set up.
+	pendingMail func(ctx context.Context) ([]string, error)
+}
+
+// WithPendingMail lets the hold count a waiting session that still has a
+// queued message (a question to the Lead, a message to a card) as work owed.
+func WithPendingMail(list func(ctx context.Context) ([]string, error)) Option {
+	return func(service *Service) { service.pendingMail = list }
 }
 
 // WithClock replaces the service clock. Tests use it to step through the
@@ -436,12 +448,43 @@ func (s *Service) hasWorkingSession(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	var waiting []*models.TaskSession
 	for _, session := range sessions {
-		if session != nil && sessionstate.IsWorking(session.State) {
+		if session == nil {
+			continue
+		}
+		if sessionstate.IsWorking(session.State) {
 			return true, nil
 		}
+		if session.State == models.TaskSessionStateWaitingForInput {
+			waiting = append(waiting, session)
+		}
 	}
-	return false, nil
+	return s.anyWaitingSessionHasMail(ctx, waiting), nil
+}
+
+// anyWaitingSessionHasMail reports a waiting session with a queued message:
+// the session is idle only until its mail is delivered, so the Mac must not
+// sleep before then. A failed lookup never releases the hold by itself.
+func (s *Service) anyWaitingSessionHasMail(ctx context.Context, waiting []*models.TaskSession) bool {
+	if s.pendingMail == nil || len(waiting) == 0 {
+		return false
+	}
+	ids, err := s.pendingMail(ctx)
+	if err != nil {
+		s.warn("Unable to read sessions with queued messages for sleep inhibition", err)
+		return false
+	}
+	pending := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		pending[id] = struct{}{}
+	}
+	for _, session := range waiting {
+		if _, ok := pending[session.ID]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) currentLeaseWatch() leaseWatch {

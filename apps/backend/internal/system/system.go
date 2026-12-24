@@ -202,16 +202,22 @@ func Provide(cfg *config.Config, log *logger.Logger, pool *db.Pool, eventBus bus
 			)
 		}
 		if wiring.TaskSessions != nil {
+			sleepOptions := []sleepinhibition.Option{sleepinhibition.WithLidAwake(
+				sleepinhibition.PlatformLidRunner(),
+				filepath.Join(dataDir, "lid-awake.marker"),
+			)}
+			if lister, ok := wiring.MessageQueue.(interface {
+				ListSessionsWithPending(context.Context) ([]string, error)
+			}); ok {
+				sleepOptions = append(sleepOptions, sleepinhibition.WithPendingMail(lister.ListSessionsWithPending))
+			}
 			sleepInhibitionSvc = sleepinhibition.NewService(
 				sleepinhibition.NewStore(settingsStore),
 				wiring.TaskSessions,
 				sleepinhibition.NewPlatformInhibitor(),
 				eventBus,
 				log,
-				sleepinhibition.WithLidAwake(
-					sleepinhibition.PlatformLidRunner(),
-					filepath.Join(dataDir, "lid-awake.marker"),
-				),
+				sleepOptions...,
 			)
 		}
 		updatesOpts = append(updatesOpts, updates.WithSettingsStore(settingsStore))

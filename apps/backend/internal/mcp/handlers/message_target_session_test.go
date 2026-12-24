@@ -91,13 +91,12 @@ func TestHandleMessageTask_CancelledPrimaryFallsBackToTheLiveSession(t *testing.
 	assert.Equal(t, 0, orch.queue.GetStatus(context.Background(), primary.ID).Count)
 }
 
-// A live primary keeps the message even when a newer session exists: the
-// fallback is a repair for a dead pointer, not a "newest wins" rule that would
-// quietly move an ordinary message onto a spawned sibling.
-func TestHandleMessageTask_LivePrimaryKeepsPriorityOverNewerSessions(t *testing.T) {
+// The newest live session takes the message, even when an older live primary
+// is still running beside it (a continue must not wake the old step's session).
+func TestHandleMessageTask_NewestLiveSessionWinsOverOlderLivePrimary(t *testing.T) {
 	svc, repo := newTestTaskService(t)
 	sender, target, primary := seedTaskWithSession(t, svc, repo, models.TaskSessionStateRunning)
-	newer := addSession(t, repo, target.ID, "sess-newer", models.TaskSessionStateRunning, 1)
+	newer := addSession(t, repo, target.ID, "sess-newer", models.TaskSessionStateRunning, 1_000_000)
 
 	h, orch := newMessageTaskHandler(t, svc, repo)
 	msg := makeWSMessage(t, ws.ActionMCPMessageTask,
@@ -108,8 +107,9 @@ func TestHandleMessageTask_LivePrimaryKeepsPriorityOverNewerSessions(t *testing.
 
 	var out map[string]interface{}
 	require.NoError(t, json.Unmarshal(resp.Payload, &out))
-	assert.Equal(t, primary.ID, out["session_id"])
-	assert.Equal(t, 0, orch.queue.GetStatus(context.Background(), newer.ID).Count)
+	assert.Equal(t, newer.ID, out["session_id"])
+	assert.Equal(t, 1, orch.queue.GetStatus(context.Background(), newer.ID).Count)
+	assert.Equal(t, 0, orch.queue.GetStatus(context.Background(), primary.ID).Count)
 }
 
 // When every session really is terminal there is nothing to fall back to, and

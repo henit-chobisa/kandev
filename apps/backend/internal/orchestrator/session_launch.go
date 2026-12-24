@@ -989,6 +989,17 @@ func (s *Service) passiveLaunchResponse(
 			ActivationReason:      "ownership_unavailable",
 		}
 	}
+	if intent == IntentResume && s.idleSessionHasNothingToDo(ctx, session) {
+		return &LaunchSessionResponse{
+			Success:               true,
+			TaskID:                req.TaskID,
+			SessionID:             session.ID,
+			State:                 string(session.State),
+			AgentProfileID:        session.AgentProfileID,
+			ActivationDisposition: activationDispositionSuppressed,
+			ActivationReason:      activationReasonIdleNoWork,
+		}
+	}
 	allowed, reason := s.autoResumeEligibility(ctx, task, session)
 	if req.ActivationSource == LaunchActivationSourceSessionFocus && reason != autoResumeBlockedStoppedSandbox {
 		return nil
@@ -1009,6 +1020,40 @@ func (s *Service) passiveLaunchResponse(
 		ActivationDisposition: disposition,
 		ActivationReason:      reason,
 	}
+}
+
+// activationReasonIdleNoWork is the suppressed-launch reason for opening an
+// idle session that has no queued message and no open recovery block.
+const activationReasonIdleNoWork = "idle_no_pending_work"
+
+// idleSessionHasNothingToDo reports an idle session whose agent process is not
+// running and that owes no work: no queued message and no open recovery block.
+// Opening or focusing such a session must only read it. A process is booted
+// when a message is actually sent, which resumes the session itself.
+func (s *Service) idleSessionHasNothingToDo(ctx context.Context, session *models.TaskSession) bool {
+	if session == nil || s.messageQueue == nil {
+		return false
+	}
+	if session.State != models.TaskSessionStateWaitingForInput && session.State != models.TaskSessionStateIdle {
+		return false
+	}
+	// No row (or an unreadable one) means no process to protect: opening is
+	// passive and a send still resumes the session.
+	running, _ := s.repo.GetExecutorRunningBySessionID(ctx, session.ID)
+	if running != nil && running.Status != models.ExecutorRunningStatusStopped {
+		return false
+	}
+	pending, err := s.messageQueue.ListSessionsWithPending(ctx)
+	if err != nil {
+		return false
+	}
+	for _, id := range pending {
+		if id == session.ID {
+			return false
+		}
+	}
+	blocks, err := s.listHistoryContinuationBlocks(context.WithoutCancel(ctx), session.ID)
+	return err == nil && len(blocks) == 0
 }
 
 func sessionStateOrEmpty(session *models.TaskSession) string {

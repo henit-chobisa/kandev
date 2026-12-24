@@ -102,7 +102,11 @@ func (s *Service) drainIdleQueues(ctx context.Context) {
 			s.logger.Info("dispatched queued message for idle session",
 				zap.String("session_id", sessionID))
 		}
-		s.idleQueueDrain.attempted(sessionID, now)
+		// A session that was simply not ready made no dispatch attempt: it is
+		// looked at again on the next tick. Only a dispatch or a failure backs off.
+		if dispatched || drainErr != nil {
+			s.idleQueueDrain.attempted(sessionID, now)
+		}
 	}
 }
 

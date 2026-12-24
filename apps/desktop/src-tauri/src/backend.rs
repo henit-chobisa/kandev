@@ -1578,6 +1578,14 @@ fn terminate_child(child: &mut Child) -> bool {
 }
 
 fn terminate_child_with_timeout(child: &mut Child, graceful_timeout: Duration) -> bool {
+    // Name why the backend is being stopped: a SIGTERM that reaches the backend
+    // during sleep must be traceable to this desktop shell or to something else.
+    eprintln!(
+        "desktop: stopping backend pid {} (graceful timeout {:?}) at {:?}",
+        child.id(),
+        graceful_timeout,
+        std::time::SystemTime::now()
+    );
     match child.try_wait() {
         Ok(Some(_)) => return false,
         Err(_) => {
