@@ -1701,6 +1701,11 @@ func (w *orchestratorWrapper) StepRequiresCompletionSignal(ctx context.Context, 
 	return w.svc.StepRequiresCompletionSignal(ctx, taskID)
 }
 
+// VoiceCallID returns the id of the voice call holding the session, or "".
+func (w *orchestratorWrapper) VoiceCallID(sessionID string) string {
+	return w.svc.VoiceCallID(sessionID)
+}
+
 // TaskSessionPostMessageGuidance forwards the resolved post-message capability
 // used when message handlers build the first prompt.
 func (w *orchestratorWrapper) TaskSessionPostMessageGuidance(ctx context.Context, taskID, sessionID string) (bool, error) {

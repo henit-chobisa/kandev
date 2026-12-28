@@ -8,5 +8,7 @@
 	<string>Kandev needs access to folders you choose to discover local repositories.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Kandev needs access to folders you choose to discover local repositories.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Kandev uses the microphone for voice calls with Claude.</string>
 </dict>
 </plist>

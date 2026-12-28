@@ -454,6 +454,19 @@ func TestTurnHadAgentOutput(t *testing.T) {
 			},
 			want: true,
 		},
+		{
+			name: "a message typed into a voice call is answered in the call",
+			msgs: []*models.Message{{
+				TurnID: turnID, AuthorType: models.MessageAuthorUser, Type: models.MessageTypeMessage,
+				Content: "add a test", Metadata: map[string]interface{}{"voice_call_id": "call-1"},
+			}},
+			want: true,
+		},
+		{
+			name: "a voice call's own record is output",
+			msgs: []*models.Message{agentMsg(models.MessageTypeVoiceCall, "")},
+			want: true,
+		},
 	}
 
 	for _, tt := range tests {

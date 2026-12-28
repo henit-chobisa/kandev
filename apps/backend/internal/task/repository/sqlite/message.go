@@ -234,6 +234,21 @@ func (r *Repository) ListMessages(ctx context.Context, sessionID string) ([]*mod
 	return msgs, err
 }
 
+// ListMessagesByTypeSince returns every session's messages of one type created
+// at or after since.
+func (r *Repository) ListMessagesByTypeSince(ctx context.Context, messageType models.MessageType, since time.Time) ([]*models.Message, error) {
+	rows, err := r.ro.QueryContext(ctx, r.ro.Rebind(`
+		SELECT id, task_session_id, task_id, turn_id, author_type, author_id, content, requests_input, type, metadata, created_at, updated_at
+		FROM task_session_messages WHERE type = ? AND created_at >= ? ORDER BY created_at ASC
+	`), string(messageType), since.UTC())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	msgs, _, err := scanMessageRows(rows, 0)
+	return msgs, err
+}
+
 // ListMessagesByTurnID returns all messages for a single turn ordered by
 // creation time. Backed by idx_messages_turn_id, so it reads only the turn's
 // own rows rather than the whole session's history.

@@ -14,6 +14,7 @@ import (
 	"github.com/kandev/kandev/internal/events/bus"
 	githubsvc "github.com/kandev/kandev/internal/github"
 	"github.com/kandev/kandev/internal/task/models"
+	"github.com/kandev/kandev/internal/thinkingboard"
 	ws "github.com/kandev/kandev/pkg/websocket"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/stretchr/testify/require"
@@ -256,7 +257,7 @@ func TestTaskEventBroadcaster_NoDuplicateSubscriptions(t *testing.T) {
 	//
 	// Update this number when adding or removing event subscriptions in
 	// RegisterTaskNotifications — it is intentionally exact.
-	const wantSubscriptions = 80
+	const wantSubscriptions = 81
 	if got := len(b.subscriptions); got != wantSubscriptions {
 		t.Errorf("RegisterTaskNotifications created %d subscriptions, want %d — "+
 			"did an event get subscribed twice?", got, wantSubscriptions)
@@ -557,6 +558,7 @@ func TestTaskEventBroadcaster_TaskSnapshotsAreTaskScoped(t *testing.T) {
 	}{
 		{events.TaskPlanCommentsChanged, ws.ActionTaskPlanCommentsChanged, &models.TaskPlanCommentSnapshot{TaskID: "task-1", PlanID: "plan-1"}},
 		{events.TaskPanelOpenRequested, ws.ActionTaskPanelOpen, map[string]interface{}{"task_id": "task-1", "kind": "browser", "url": "http://127.0.0.1:3000"}},
+		{events.TaskThinkingBoardChanged, ws.ActionTaskThinkingBoardChanged, thinkingboard.Update{TaskID: "task-1"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {

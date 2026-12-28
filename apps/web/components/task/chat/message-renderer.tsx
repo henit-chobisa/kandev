@@ -41,6 +41,7 @@ import { useTranslation } from "react-i18next";
 import { t } from "@/lib/i18n";
 import { isDismissedGitPushErrorMessage } from "@/lib/utils/git-push-error-message";
 import { RetainedStateScope } from "./retained-row-state";
+import { VoiceCallBlock } from "@/components/task/chat/voice-call/voice-call-block";
 
 type AdapterContext = {
   isTaskDescription: boolean;
@@ -259,6 +260,10 @@ function ClarificationRequestMessageAdapter({
 }
 
 const adapters: MessageAdapter[] = [
+  {
+    matches: (comment) => comment.type === "voice_call",
+    render: (comment) => <VoiceCallBlock message={comment} />,
+  },
   {
     matches: (comment) =>
       comment.type === "status" &&

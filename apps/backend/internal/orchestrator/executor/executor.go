@@ -1221,6 +1221,7 @@ type CoordinatorLookup interface {
 
 // Executor manages agent execution for tasks
 type Executor struct {
+	voiceCalls                    voiceCalls // nil until wired
 	builtinPolicyReader           BuiltinPolicyReader
 	autonomousExecutorContext     func(context.Context, string, string) (context.Context, error)
 	executorAdmission             func(context.Context, string, string, string) (context.Context, error)

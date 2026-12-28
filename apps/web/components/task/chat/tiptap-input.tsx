@@ -46,6 +46,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { rankMentionItems, recordChatMentionSelection } from "@/lib/chat-mention-recency";
 import { createComposerEscapeCaptureHandler } from "./chat-escape-cancel";
+import { useVoiceCall } from "./voice-call/use-voice-call";
 
 const RAW_DRAIN = { rawPagination: true } as const;
 
@@ -220,8 +221,10 @@ function useSuggestionConfigs({
       sessionId ? state.sessionModels.bySessionId[sessionId]?.confirmedConfigOptions : undefined,
     ),
   );
+  // A call holds the session, so agent commands cannot run during it.
+  const { isHolding: isOnCall } = useVoiceCall(sessionId);
   const slashCommands = useMemo((): SlashCommand[] => {
-    if (!agentCommands || agentCommands.length === 0) return [];
+    if (isOnCall || !agentCommands || agentCommands.length === 0) return [];
     return agentCommands
       .filter((cmd) => !(cmd.description || "").includes("(bundled)"))
       .map((cmd) =>
@@ -231,7 +234,7 @@ function useSuggestionConfigs({
           cmd.description || t("task:runCommand", { name: cmd.name }),
         ),
       );
-  }, [agentCommands, confirmedConfigOptions, t]);
+  }, [agentCommands, confirmedConfigOptions, isOnCall, t]);
 
   const workspaceIdRef = useRef(workspaceId);
   useLayoutEffect(() => {

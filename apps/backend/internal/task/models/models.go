@@ -2223,6 +2223,8 @@ const (
 	MessageTypeAgentPlan MessageType = "agent_plan"
 	// MessageTypeTodo is for agent todo/task list updates
 	MessageTypeTodo MessageType = "todo"
+	// MessageTypeVoiceCall is the block of one voice call with Claude.
+	MessageTypeVoiceCall MessageType = "voice_call"
 )
 
 // PermissionStatus is the resolution status of a permission request message,

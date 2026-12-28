@@ -66,6 +66,7 @@ func (m *Manager) SuspendIdle(ctx context.Context, identity IdleSuspensionIdenti
 	if identity.ExecutionID == "" || identity.SessionID == "" {
 		return fmt.Errorf("idle suspension identity is incomplete")
 	}
+	m.endVoiceCallBeforeAgentChange(ctx, identity.SessionID, "the agent was suspended")
 	stage = "inventory"
 	store, ok := m.runningWriter.(idleSuspensionInventory)
 	if !ok {

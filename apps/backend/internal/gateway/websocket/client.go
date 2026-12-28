@@ -51,6 +51,7 @@ type Client struct {
 	// the HTTP middleware — e.g. direct hub tests); synthetic in disabled
 	// mode; a real user when auth is enabled.
 	identity                  authn.Identity
+	local                     bool // connected straight from this computer
 	conn                      *websocket.Conn
 	hub                       *Hub
 	send                      chan []byte
@@ -121,6 +122,9 @@ func NewClient(id string, identity authn.Identity, conn *websocket.Conn, hub *Hu
 func (c *Client) dispatchContext() context.Context {
 	ctx := c.hub.DispatchContext()
 	ctx = ws.WithConnectionID(ctx, c.ID)
+	if c.local {
+		ctx = ws.WithLocalClient(ctx)
+	}
 	if c.identity.UserID != "" {
 		ctx = authn.WithIdentity(ctx, c.identity)
 	}

@@ -12,6 +12,8 @@ import { sessionId, taskId } from "@/lib/types/http";
 
 const MOCK_SMART = "Mock Smart";
 
+const MESSAGE_TIME = "2026-05-30T00:00:00Z";
+
 function userMessage(turnId: string, content: string): Message {
   return {
     id: `user-${turnId}`,
@@ -21,7 +23,7 @@ function userMessage(turnId: string, content: string): Message {
     author_type: "user",
     content,
     type: "message",
-    created_at: "2026-05-30T00:00:00Z",
+    created_at: MESSAGE_TIME,
   };
 }
 
@@ -159,6 +161,25 @@ describe("computeEmptyTurnNotice presentation", () => {
     expect(computeEmptyTurnNotice(input)).toBeNull();
   });
 
+  it.each([
+    ["during a live call", "2026-05-30T00:00:10Z", undefined, false],
+    ["in a call that has ended since", "2026-05-30T00:00:10Z", "2026-05-30T00:00:20Z", false],
+    ["before the call", "2026-05-29T23:59:00Z", undefined, true],
+    ["after the call", "2026-05-30T00:00:30Z", "2026-05-30T00:00:20Z", true],
+  ])("a turn %s warns: %s to %s, %s", (_when, startedAt, endedAt, warns) => {
+    const call: Message = {
+      ...userMessage("turn-0", ""),
+      id: "call-1",
+      author_type: "agent",
+      type: "voice_call",
+      metadata: {
+        voice_call: { call_id: "c1", started_at: MESSAGE_TIME, ended_at: endedAt },
+      },
+    };
+    const input = baseInput({ startedAt, messages: [call, userMessage("turn-1", "hello")] });
+    expect(computeEmptyTurnNotice(input) !== null).toBe(warns);
+  });
+
   it("returns null when a notice already exists for this turn (once per turn)", () => {
     const existing: Message = {
       id: "empty-turn-turn-1",
@@ -168,7 +189,7 @@ describe("computeEmptyTurnNotice presentation", () => {
       author_type: "agent",
       content: "x",
       type: "status",
-      created_at: "2026-05-30T00:00:00Z",
+      created_at: MESSAGE_TIME,
     };
     const input = baseInput({ messages: [userMessage("turn-1", "/pr-fixup"), existing] });
     expect(computeEmptyTurnNotice(input)).toBeNull();
@@ -229,7 +250,7 @@ describe("computeEmptyTurnNotice presentation", () => {
       content: "Investigate",
       type: "tool_call",
       metadata: { normalized: { kind: "subagent_task" }, status: "running" },
-      created_at: "2026-05-30T00:00:00Z",
+      created_at: MESSAGE_TIME,
     };
     const input = baseInput({
       messages: [userMessage("turn-1", "spawn a subagent"), subagentMsg],

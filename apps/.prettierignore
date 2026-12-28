@@ -9,3 +9,7 @@ playwright-report
 # Settings catalog snapshots use the Go generator's exact formatting.
 web/lib/settings-discovery/contract.generated.json
 web/lib/settings-discovery/profile-contract.generated.json
+
+# Bundled third-party code for the thinking board.
+web/public/thinking-board/elk-api.js
+web/public/thinking-board/elk-worker.js

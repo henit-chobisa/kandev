@@ -21,6 +21,19 @@ func ConnectionID(ctx context.Context) string {
 	return id
 }
 
+type localClientContextKey struct{}
+
+// WithLocalClient marks a message as coming from a client on this computer.
+func WithLocalClient(ctx context.Context) context.Context {
+	return context.WithValue(ctx, localClientContextKey{}, true)
+}
+
+// IsLocalClient reports whether the client runs on this computer.
+func IsLocalClient(ctx context.Context) bool {
+	local, _ := ctx.Value(localClientContextKey{}).(bool)
+	return local
+}
+
 // MessageType represents the type of WebSocket message
 type MessageType string
 

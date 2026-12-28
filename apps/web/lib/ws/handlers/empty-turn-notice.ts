@@ -6,6 +6,7 @@ import type { Message } from "@/lib/types/http";
 import { sessionId, taskId } from "@/lib/types/http";
 import { isPassthroughSession } from "@/lib/session/is-passthrough-session";
 import { t } from "@/lib/i18n";
+import { voiceCallRecordOf } from "@/components/task/chat/voice-call/record";
 
 /**
  * Extracts a leading `/command` token from a user prompt. Returns the bare
@@ -48,6 +49,7 @@ export interface EmptyTurnNoticeInput {
   sessionId: string;
   taskId: string;
   turnId: string;
+  startedAt?: string;
   hadOutput: boolean | undefined;
   metadata?: Record<string, unknown>;
   isEphemeralSurface: boolean;
@@ -112,6 +114,18 @@ function isWakeTurn(messages: Message[], turnId: string): boolean {
   return typeof meta?.sender_task_id === "string" && meta.sender_task_id !== "";
 }
 
+// isVoiceCallTurn returns true when the turn started during a voice call. Its
+// output is in the call's own message, so had_output is false for all of them.
+function isVoiceCallTurn(messages: Message[], startedAt: string | undefined): boolean {
+  if (!startedAt) return false;
+  const turnStart = Date.parse(startedAt);
+  return messages.some((message) => {
+    const call = voiceCallRecordOf(message);
+    if (!call || turnStart < Date.parse(call.started_at)) return false;
+    return !call.ended_at || turnStart <= Date.parse(call.ended_at);
+  });
+}
+
 function shouldEmitEmptyTurnNotice(
   input: EmptyTurnNoticeInput,
   messages: Message[],
@@ -126,7 +140,8 @@ function shouldEmitEmptyTurnNotice(
     !messages.some((message) => message.id === id) &&
     !hasSubagentTaskMessage(messages, input.turnId) &&
     !hasAgentWorkMessage(messages, input.turnId) &&
-    !isWakeTurn(messages, input.turnId)
+    !isWakeTurn(messages, input.turnId) &&
+    !isVoiceCallTurn(messages, input.startedAt)
   );
 }
 
@@ -231,6 +246,7 @@ export function maybeEmitEmptyTurnNotice(
     sessionId: sid,
     taskId: payload.task_id,
     turnId: payload.id,
+    startedAt: payload.started_at,
     hadOutput: payload.had_output,
     metadata: payload.metadata,
     isEphemeralSurface,

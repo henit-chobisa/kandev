@@ -7,6 +7,8 @@ import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
 import { IconAt } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { ModelSelector } from "@/components/task/model-selector";
+import { ThinkingBoardButton } from "@/components/task/thinking-board/thinking-board-button";
+import { VoiceCallLock } from "./voice-call/voice-call-lock";
 import { ModeSelector } from "@/components/task/mode-selector";
 import { SessionsDropdown } from "@/components/task/sessions-dropdown";
 import { TokenUsageDisplay } from "@/components/task/chat/token-usage-display";
@@ -115,14 +117,18 @@ function MobileDefaultLeftActions(props: MobileToolbarProps) {
             />
           </div>
           <div data-testid="toolbar-item-mode">
-            <ModeSelector sessionId={props.sessionId} triggerClassName="max-w-[46vw]" />
+            <VoiceCallLock sessionId={props.sessionId}>
+              <ModeSelector sessionId={props.sessionId} triggerClassName="max-w-[46vw]" />
+            </VoiceCallLock>
           </div>
           <div data-testid="toolbar-item-model">
-            <ModelSelector
-              showAgentIcon
-              sessionId={props.sessionId}
-              triggerClassName="max-w-[56vw] min-w-0 overflow-hidden"
-            />
+            <VoiceCallLock sessionId={props.sessionId}>
+              <ModelSelector
+                showAgentIcon
+                sessionId={props.sessionId}
+                triggerClassName="max-w-[56vw] min-w-0 overflow-hidden"
+              />
+            </VoiceCallLock>
           </div>
           {!props.hideSessionsDropdown && (
             <div data-testid="toolbar-item-sessions">
@@ -265,6 +271,10 @@ export function MobileChatInputToolbar(props: MobileToolbarProps) {
             ) : (
               plugins
             )}
+            <ThinkingBoardButton
+              sessionId={props.sessionId}
+              hidden={props.hideAgentControls || !props.taskId}
+            />
             <SubmitButton
               isAgentBusy={props.isAgentBusy}
               canCancelAgent={props.canCancelAgent}

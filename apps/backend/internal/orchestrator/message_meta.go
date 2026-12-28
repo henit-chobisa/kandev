@@ -27,6 +27,7 @@ type UserMessageMeta struct {
 	WorkflowStepID    string
 	WorkflowStepName  string
 	WorkflowStepColor string
+	VoiceCallID       string // the call the message was typed into
 }
 
 // NewUserMessageMeta creates a UserMessageMeta builder.
@@ -110,10 +111,14 @@ func (m *UserMessageMeta) WithWorkflowStep(stepID, stepName, stepColor string) *
 // Returns nil if no metadata fields are set.
 func (m *UserMessageMeta) ToMap() map[string]interface{} {
 	if !m.PlanMode && !m.HasReviewComments && !m.AutoStart && len(m.Attachments) == 0 &&
-		len(m.ContextFiles) == 0 && len(m.EntityReferences) == 0 && m.SenderTaskID == "" && !m.WorkflowMessage && m.BuiltinIntent == "" {
+		len(m.ContextFiles) == 0 && len(m.EntityReferences) == 0 && m.SenderTaskID == "" && !m.WorkflowMessage && m.BuiltinIntent == "" &&
+		m.VoiceCallID == "" {
 		return nil
 	}
 	meta := make(map[string]interface{})
+	if m.VoiceCallID != "" {
+		meta["voice_call_id"] = m.VoiceCallID
+	}
 	if m.BuiltinIntent != "" {
 		meta[builtinintent.MetadataKey] = string(m.BuiltinIntent)
 	}

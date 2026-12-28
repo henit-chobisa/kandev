@@ -362,6 +362,10 @@ func (s *Service) reclaimIdleSessionAdmitted(ctx context.Context, sessionID stri
 	if s.lspLeases != nil && s.lspLeases.HasActiveLSPLease(sessionID) {
 		return nil
 	}
+	// A call parks the agent, which would otherwise read as having no live runtime.
+	if s.isOnVoiceCall(sessionID) {
+		return nil
+	}
 	session, running, found, err := s.loadIdleReclaimState(ctx, sessionID)
 	if err != nil {
 		return err

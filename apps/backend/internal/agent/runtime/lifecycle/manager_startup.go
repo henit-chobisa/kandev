@@ -104,6 +104,7 @@ func (m *Manager) StartAgentProcess(ctx context.Context, executionID string) err
 	if !exists {
 		return fmt.Errorf("execution %q not found", executionID)
 	}
+	m.endVoiceCallBeforeAgentChange(ctx, execution.SessionID, "the agent was started again")
 	// New authenticated process effects require the retained execution to
 	// satisfy its selected runtime.
 	if err := m.requireExecutionSelectionCompatibility(ctx, execution); err != nil {

@@ -1284,7 +1284,8 @@ export type MessageType =
   | "permission_request"
   | "clarification_request"
   | "script_execution"
-  | "agent_plan";
+  | "agent_plan"
+  | "voice_call";
 
 export type MessageMetadata = Record<string, unknown> & {
   entity_references?: EntityReference[];

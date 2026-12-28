@@ -175,6 +175,9 @@ const (
 // never stored.
 const TaskPanelOpenRequested = "task_panel.open_requested"
 
+// TaskThinkingBoardChanged carries a new drawing or a walk to the open task page.
+const TaskThinkingBoardChanged = "task_thinking_board.changed"
+
 // Event types for native code review (agent-authored anchored findings)
 const (
 	TaskReviewRunUpdated        = "task_review.run_updated"

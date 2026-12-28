@@ -18,6 +18,9 @@ import {
   type ChatInputContainerHandle,
 } from "@/components/task/chat/chat-input-container";
 import { QueueAffordance } from "@/components/task/chat/queued-ghost-list";
+import { useVoiceCall } from "@/components/task/chat/voice-call/use-voice-call";
+import { VoiceCallStrip } from "@/components/task/chat/voice-call/voice-call-strip";
+import { ThinkingBoard } from "@/components/task/thinking-board/thinking-board";
 import { ComposerStatusNotices } from "./composer-status-notices";
 import {
   commentAttachmentsForDelivery,
@@ -109,6 +112,7 @@ export function resolveInputPlaceholder(
 type PlaceholderArgs = {
   override: string | undefined;
   isMoving: boolean;
+  isOnCall: boolean;
   isAgentBusy: boolean;
   activeDocumentType: string | undefined;
   planModeEnabled: boolean;
@@ -123,6 +127,7 @@ function pickInputPlaceholder(a: PlaceholderArgs): string {
   // Preserve the prior `??` semantics: an explicit "" override (caller wants
   // no placeholder text) must NOT fall through to the resolver default.
   if (a.override !== undefined) return a.override;
+  if (a.isOnCall) return t("task:composerPlaceholderVoiceCall");
   return resolveInputPlaceholder(
     a.isAgentBusy,
     a.activeDocumentType,
@@ -481,7 +486,9 @@ function useChatInputDerived(props: ChatInputAreaProps) {
   useComposerActivity({ required: isRestarting || Boolean(panelState.session?.pending_action) });
   const composerWorkspace = useComposerWorkspace(resolvedSessionId, taskId);
   const executor = useExecutorUnavailable(taskId, resolvedSessionId);
+  const { isHolding: isOnCall } = useVoiceCall(resolvedSessionId);
   const placeholder = pickInputPlaceholder({
+    isOnCall,
     override: placeholderOverride,
     isMoving: planActions.isMoving,
     isAgentBusy,
@@ -634,6 +641,8 @@ export function ChatInputArea(props: ChatInputAreaProps) {
             isRestarting={composerProps.isRestarting}
           />
           {aboveComposer}
+          <VoiceCallStrip sessionId={resolvedSessionId} />
+          <ThinkingBoard taskId={taskId} sessionId={resolvedSessionId} />
           <QueueAffordance
             sessionId={resolvedSessionId}
             detailActive={panelState.detailActive}

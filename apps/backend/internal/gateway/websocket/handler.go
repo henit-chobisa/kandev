@@ -2,6 +2,8 @@ package websocket
 
 import (
 	"context"
+	"net"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -61,6 +63,7 @@ func (h *Handler) HandleConnection(c *gin.Context) {
 
 	// Create client and register with hub
 	client := NewClient(clientID, identity, conn, h.hub, h.logger)
+	client.local = isLocalRequest(c.Request)
 
 	// Register client with hub
 	h.hub.Register(client)
@@ -68,6 +71,17 @@ func (h *Handler) HandleConnection(c *gin.Context) {
 	// Start read and write pumps
 	go client.WritePump()
 	client.ReadPump(c.Request.Context())
+}
+
+// isLocalRequest reports a connection made straight from this computer, with no
+// proxy in between.
+func isLocalRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || r.Header.Get("X-Forwarded-For") != "" {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // RegisterHealthHandler registers the health check handler

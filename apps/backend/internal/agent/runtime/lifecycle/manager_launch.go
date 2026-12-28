@@ -2171,6 +2171,7 @@ func (m *Manager) Launch(ctx context.Context, req *LaunchRequest) (*AgentExecuti
 	if req == nil {
 		return nil, errors.New("launch request is required")
 	}
+	m.endVoiceCallAndRestoreAgent(ctx, req.SessionID, "the task moved")
 	ctx = m.launchSecretContext(ctx, req)
 	if err := m.CheckExecutionPolicy(launchPolicyType(req)); err != nil {
 		return nil, err

@@ -8,6 +8,9 @@ import { EnhancePromptButton } from "@/components/enhance-prompt-button";
 import { SessionsDropdown } from "@/components/task/sessions-dropdown";
 import { ModelSelector } from "@/components/task/model-selector";
 import { ModeSelector } from "@/components/task/mode-selector";
+import { ThinkingBoardButton } from "@/components/task/thinking-board/thinking-board-button";
+import { VoiceCallButton } from "./voice-call/voice-call-button";
+import { VoiceCallLock } from "./voice-call/voice-call-lock";
 import { TokenUsageDisplay } from "@/components/task/chat/token-usage-display";
 import { useToolbarCollapsed } from "@/hooks/use-toolbar-collapsed";
 import { cn } from "@/lib/utils";
@@ -87,7 +90,11 @@ function buildCollapsibleItems(props: DesktopToolbarProps): ToolbarItemConfig[] 
     {
       id: "mode",
       section: "left",
-      render: () => <ModeSelector sessionId={props.sessionId} />,
+      render: () => (
+        <VoiceCallLock sessionId={props.sessionId}>
+          <ModeSelector sessionId={props.sessionId} />
+        </VoiceCallLock>
+      ),
     },
     {
       id: "reset-context",
@@ -110,7 +117,11 @@ function buildCollapsibleItems(props: DesktopToolbarProps): ToolbarItemConfig[] 
     {
       id: "model",
       section: "right",
-      render: () => <ModelSelector sessionId={props.sessionId} showAgentIcon />,
+      render: () => (
+        <VoiceCallLock sessionId={props.sessionId}>
+          <ModelSelector sessionId={props.sessionId} showAgentIcon />
+        </VoiceCallLock>
+      ),
     },
     {
       id: "enhance",
@@ -182,6 +193,15 @@ function DesktopRightSection(props: {
         />
       )}
       <div className="ml-1 flex items-center gap-1">
+        <ThinkingBoardButton
+          sessionId={props.sessionId}
+          hidden={props.hideAgentControls || !props.taskId}
+        />
+        <VoiceCallButton
+          sessionId={props.sessionId}
+          taskId={props.taskId}
+          hidden={props.hideAgentControls}
+        />
         <SubmitButton
           isAgentBusy={props.isAgentBusy}
           canCancelAgent={props.canCancelAgent}
@@ -278,8 +298,7 @@ export function DesktopChatInputToolbar(props: DesktopToolbarProps) {
 
       {/* The quick replies never shrink: when the row runs out of room the
           toolbar folds its own items instead (useToolbarCollapsed). */}
-      <div className={cn("flex flex-1 items-center", lead ? "shrink-0" : "min-w-0")}>
-      </div>
+      <div className={cn("flex flex-1 items-center", lead ? "shrink-0" : "min-w-0")}></div>
 
       <DesktopRightSection
         showCollapsed={showCollapsed}

@@ -869,14 +869,21 @@ func isConfigurationCommandMessage(
 // User messages never count.
 func turnHadAgentOutput(msgs []*models.Message, turnID string) bool {
 	for _, m := range msgs {
-		if m == nil || m.TurnID != turnID || m.AuthorType != models.MessageAuthorAgent {
+		if m == nil || m.TurnID != turnID {
+			continue
+		}
+		// What is typed into a voice call is answered inside the call's block.
+		if _, typedIntoCall := m.Metadata["voice_call_id"]; typedIntoCall {
+			return true
+		}
+		if m.AuthorType != models.MessageAuthorAgent {
 			continue
 		}
 		switch m.Type {
 		case models.MessageTypeToolCall, models.MessageTypeToolEdit, models.MessageTypeToolRead,
 			models.MessageTypeToolSearch,
 			models.MessageTypeToolExecute, models.MessageTypeAgentPlan, models.MessageTypeTodo,
-			models.MessageTypePermissionRequest, models.MessageTypeClarificationRequest:
+			models.MessageTypePermissionRequest, models.MessageTypeClarificationRequest, models.MessageTypeVoiceCall:
 			return true
 		case models.MessageTypeMessage, models.MessageTypeContent, "":
 			if strings.TrimSpace(m.Content) != "" {

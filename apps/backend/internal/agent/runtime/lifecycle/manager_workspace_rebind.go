@@ -26,6 +26,7 @@ var (
 // only invoke this after the complete attachment batch is ready; this operation
 // publishes no materialization event itself.
 func (m *Manager) RebindWorkspaceForSession(ctx context.Context, sessionID, workspacePath string, sourceRoots ...[]string) error {
+	m.endVoiceCallBeforeAgentChange(ctx, sessionID, "the workspace changed")
 	execution, ok := m.executionStore.GetBySessionID(sessionID)
 	if !ok {
 		// There is no child to adopt. The persisted environment root is enough

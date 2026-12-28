@@ -1242,6 +1242,7 @@ func (m *Manager) restoreSessionRuntimeConfigWithClient(ctx context.Context, exe
 // session reset, this creates a new session on the existing connection (fast, no process restart).
 // For all other agents, this falls back to RestartAgentProcess (full subprocess restart).
 func (m *Manager) ResetAgentContext(ctx context.Context, executionID string) error {
+	m.endVoiceCallBeforeExecutionChange(ctx, executionID, "the conversation was reset")
 	execution, exists := m.executionStore.Get(executionID)
 	if !exists {
 		return fmt.Errorf("execution %q not found: %w", executionID, ErrExecutionNotFound)
@@ -1461,6 +1462,10 @@ func (m *Manager) CancelAgentBySessionID(ctx context.Context, sessionID string) 
 		return fmt.Errorf("session %q: %w", sessionID, ErrNoExecutionForSession)
 	}
 
+	if guard := m.voiceCallGuard; guard != nil && guard.IsOnCall(sessionID) {
+		return guard.Cancel(ctx, sessionID)
+	}
+
 	if execution.PassthroughProcessID != "" {
 		if err := m.WritePassthroughStdin(ctx, sessionID, "\x03"); err != nil {
 			m.logger.Warn("failed to write Ctrl-C to passthrough stdin",
@@ -1480,6 +1485,7 @@ func (m *Manager) StopAgent(ctx context.Context, executionID string, force bool)
 
 // StopAgentWithReason stops an agent execution and passes a semantic reason to runtime teardown.
 func (m *Manager) StopAgentWithReason(ctx context.Context, executionID string, reason string, force bool) error {
+	m.endVoiceCallBeforeStop(ctx, executionID, reason)
 	stopWatch := newStopWaitWatch(30*time.Second, func(phase stopWaitPhase) {
 		reportStopWaitDiagnostic(m.logger, executionID, phase)
 	})
@@ -1859,6 +1865,7 @@ func (m *Manager) StopBySessionID(ctx context.Context, sessionID string, force b
 // conversation context. For ACP agents this restarts via agentctl with a new ACP session.
 // For passthrough (TUI) agents this kills the PTY process and relaunches without --resume.
 func (m *Manager) RestartAgentProcess(ctx context.Context, executionID string) error {
+	m.endVoiceCallBeforeExecutionChange(ctx, executionID, "the agent restarted")
 	execution, exists := m.executionStore.Get(executionID)
 	if !exists {
 		return fmt.Errorf("execution %q not found: %w", executionID, ErrExecutionNotFound)
@@ -2500,6 +2507,11 @@ func (m *Manager) ProbeAgentRunningForSession(ctx context.Context, sessionID str
 	execution, exists := m.GetExecutionBySessionID(sessionID)
 	if !exists {
 		return false, nil
+	}
+	// A call parks the agent process on purpose. Reading that as a dead runtime
+	// would resume or clean up the session and so end the call.
+	if m.isHeldByVoiceCall(sessionID) {
+		return true, nil
 	}
 
 	// Launch registers the execution before agentctl is guaranteed to answer

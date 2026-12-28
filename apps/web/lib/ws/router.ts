@@ -35,6 +35,7 @@ import { registerTaskPlanCommentsHandlers } from "@/lib/ws/handlers/task-plan-co
 import { registerPreviewFeedbackHandlers } from "@/lib/ws/handlers/preview-feedback";
 import { registerWalkthroughsHandlers } from "@/lib/ws/handlers/walkthroughs";
 import { registerTaskPanelOpenHandlers } from "@/lib/ws/handlers/task-panel-open";
+import { registerThinkingBoardHandlers } from "@/lib/ws/handlers/thinking-board";
 import { registerReviewHandlers } from "@/lib/ws/handlers/review";
 import { registerTerminalsHandlers } from "@/lib/ws/handlers/terminals";
 import { registerTurnsHandlers } from "@/lib/ws/handlers/turns";
@@ -64,6 +65,7 @@ export function registerWsHandlers(store: StoreApi<AppState>) {
     ...registerPreviewFeedbackHandlers(store),
     ...registerWalkthroughsHandlers(store),
     ...registerTaskPanelOpenHandlers(store),
+    ...registerThinkingBoardHandlers(),
     ...registerReviewHandlers(store),
     ...registerWorkflowsHandlers(store),
 

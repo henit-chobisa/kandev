@@ -908,6 +908,12 @@ If sending fails or the connection is unavailable, Kandev shows an error and pre
 
 You can still close Review while waiting. Reopen the current diff before sending old feedback: a valid line number can still refer to different code after a rewrite.
 
+## Think on a board
+
+Select **Thinking board** next to the message box to open a full-screen board for the task. The task's own agent draws on it while you talk or type: services, files, steps, questions, and decisions as cards joined by arrows. A card can hold another board inside it. When the agent explains something, the view moves from card to card with one sentence at a time.
+
+The board never opens by itself, and the agent cannot draw while it is closed. Press **Escape** to go back to the chat. The drawing is kept with the task, so it is there when you open the board again. A voice call started from the same task carries on while the board is open.
+
 ## Generate a walkthrough
 
 Select **Walkthrough** from Changes or Review. Kandev sends the built-in `changes-walkthrough` prompt to the active session. If the agent is actively generating, the request queues; if it is idle, it starts a new turn immediately. A running Claude Code session that is only waiting on recognized background work also starts immediately when the high-risk **Claude background prompt handoff** experiment is enabled; the default behavior queues it. The agent must have task MCP and must call `show_walkthrough_kandev` with an ordered list of file and line anchors.

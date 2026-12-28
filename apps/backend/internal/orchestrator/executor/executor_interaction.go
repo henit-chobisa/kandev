@@ -819,6 +819,10 @@ func (e *Executor) promptWithAdmissionCallbackAndSubmissionID(
 		zap.Int("attachments_count", len(attachments)),
 		zap.Bool("dispatch_only", dispatchOnly))
 
+	if e.voiceCalls != nil && e.voiceCalls.IsOnCall(sessionID) {
+		return e.promptVoiceCall(ctx, session, prompt, attachments, beforeAdmission, onDispatched)
+	}
+
 	// Passthrough sessions don't speak ACP — route the prompt through PTY stdin
 	// so the CLI agent actually receives it. The Preview-screen chat input (and
 	// any other surface that calls message.add against a passthrough session)

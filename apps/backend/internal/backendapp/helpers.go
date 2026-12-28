@@ -103,6 +103,7 @@ import (
 	"github.com/kandev/kandev/internal/task/models"
 	sqliterepo "github.com/kandev/kandev/internal/task/repository/sqlite"
 	taskservice "github.com/kandev/kandev/internal/task/service"
+	"github.com/kandev/kandev/internal/thinkingboard"
 	usercontroller "github.com/kandev/kandev/internal/user/controller"
 	userhandlers "github.com/kandev/kandev/internal/user/handlers"
 	utilitycontroller "github.com/kandev/kandev/internal/utility/controller"
@@ -1145,6 +1146,7 @@ type routeParams struct {
 	router                        *gin.Engine
 	gateway                       *gateways.Gateway
 	taskSvc                       *taskservice.Service
+	thinkingBoard                 *thinkingboard.Service
 	taskRepo                      *sqliterepo.Repository
 	officeRepo                    *officesqlite.Repository
 	analyticsRepo                 analyticsrepository.Repository
@@ -2802,6 +2804,7 @@ func registerMCPAndDebugRoutes(
 	mcpHandlers.SetPromptReader(p.services.Prompts)
 	mcpHandlers.SetPromptWriter(p.services.Prompts, func() bool { return p.authSvc != nil && p.authSvc.Mode() != auth.ModeDisabled })
 	mcpHandlers.SetTaskStopper(p.orchestratorSvc)
+	mcpHandlers.SetThinkingBoard(p.thinkingBoard)
 	if p.orchestratorSvc != nil {
 		mcpHandlers.SetUnblockedTaskLauncher(p.orchestratorSvc)
 		mcpHandlers.SetExternalSessionControl(p.orchestratorSvc)

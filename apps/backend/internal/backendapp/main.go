@@ -64,6 +64,8 @@ import (
 	linearpkg "github.com/kandev/kandev/internal/linear"
 	"github.com/kandev/kandev/internal/promptsync"
 	sentrypkg "github.com/kandev/kandev/internal/sentry"
+	"github.com/kandev/kandev/internal/thinkingboard"
+	"github.com/kandev/kandev/internal/voicecall"
 	workflowsyncpkg "github.com/kandev/kandev/internal/workflowsync"
 
 	// Agent infrastructure
@@ -3446,11 +3448,18 @@ func buildHTTPServer(
 			}
 			return errors.Join(hostErr, lifecycleMgr.DrainExecutionPolicy(drainCtx))
 		})
+	thinkingBoard := thinkingboard.NewService(cfg.ResolvedHomeDir(), eventBus)
+	orchestratorSvc.SetThinkingBoard(thinkingBoard)
+	voiceCalls := newVoiceCallService(ctx, log, gateway, services.Task, repos.Task, orchestratorSvc, lifecycleMgr,
+		thinkingBoard, cfg.ResolvedHomeDir(), voiceCallHookURL(cfg.Server.Host, resolvedHTTPPort(cfg)))
+	router.POST(voicecall.HookPath, gin.WrapH(voiceCalls))
+	addCleanup(func() error { voiceCalls.Close(); return nil })
 	registerRoutes(routeParams{
 		ctx:                           ctx,
 		router:                        router,
 		gateway:                       gateway,
 		taskSvc:                       services.Task,
+		thinkingBoard:                 thinkingBoard,
 		taskRepo:                      repos.Task,
 		officeRepo:                    repos.Office,
 		analyticsRepo:                 repos.Analytics,

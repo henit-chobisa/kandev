@@ -160,6 +160,12 @@ type Server struct {
 	filteredPluginToolsReady   bool
 	pluginToolsEpoch           atomic.Uint64
 	keepAliveCalls             uint64
+	workspaceDir               string
+}
+
+// WithWorkspaceDir names the folder agent-named files are read from.
+func WithWorkspaceDir(dir string) ServerOption {
+	return func(s *Server) { s.workspaceDir = dir }
 }
 
 // ServerOption configures the per-instance MCP transport.
@@ -2382,6 +2388,7 @@ func (s *Server) registerWalkthroughTools() {
 		s.wrapHandler("delete_walkthrough_kandev", s.deleteWalkthroughHandler()),
 	)
 	s.registerOpenPanelTool()
+	s.registerThinkingBoardTools()
 }
 
 // registerReviewTools registers the native code-review publishing tool. An

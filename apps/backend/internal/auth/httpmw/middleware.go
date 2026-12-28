@@ -352,6 +352,10 @@ func isPublicPath(method, path string) bool {
 	case "/api/v1/auth/me":
 		// Returns {authenticated:false, mode} for anonymous visitors.
 		return method == http.MethodGet
+	case "/api/v1/voice-call/hook":
+		// The hidden Claude of a voice call. A per-call secret header is the
+		// credential, checked inside the handler.
+		return method == http.MethodPost
 	case "/api/v1/github/credentials/resolve":
 		// Opaque, task-scoped broker lease (SHA-256-hashed at rest, TTL'd,
 		// scope-matched on redeem) is the credential — containers and remote

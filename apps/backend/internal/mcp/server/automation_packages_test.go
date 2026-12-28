@@ -47,6 +47,7 @@ func assertAutomationPackageCalls(t *testing.T, s *Server, backend *testBackend)
 		{p.PackageRichOutput, "show_rich_output_kandev", "", map[string]any{"version": 2, "catalog_version": 1, "title": "Report", "spec": map[string]any{"root": "note", "elements": map[string]any{"note": map[string]any{"type": "Callout", "props": map[string]any{"kind": "info", "text": "Report"}, "children": []any{}}}}}},
 		{p.PackageWalkthroughs, "show_walkthrough_kandev", "mcp.show_walkthrough", map[string]any{"title": "Report", "steps": []any{map[string]any{"file": "notes.md", "line": 1, "text": "Report"}}}},
 		{p.PackageWalkthroughs, "open_panel_kandev", "mcp.open_panel", map[string]any{"kind": "diff", "path": "notes.md"}},
+		{p.PackageWalkthroughs, "read_board_kandev", "mcp.read_board", map[string]any{}},
 		{p.PackageDiagnostics, "get_diagnostic_bundle_kandev", "mcp.get_diagnostic_bundle", map[string]any{"source": "backend"}},
 	}
 	for _, tc := range cases {

@@ -210,12 +210,24 @@ const (
 	ActionSystemMetricsSubscribe   = "system.metrics.subscribe"
 	ActionSystemMetricsUnsubscribe = "system.metrics.unsubscribe"
 
+	// Voice call actions
+	ActionVoiceCallStart      = "voice_call.start"
+	ActionVoiceCallEnd        = "voice_call.end"
+	ActionVoiceCallMute       = "voice_call.mute"
+	ActionVoiceCallAnswer     = "voice_call.answer"
+	ActionVoiceCallCancelWait = "voice_call.cancel_wait"
+	ActionVoiceCallMicAccess  = "voice_call.open_mic_settings"
+
 	// Message actions
 	ActionMessageAdd                 = "message.add"
 	ActionMessageDismissGitPushError = "message.dismiss_git_push_error"
 	ActionMessageGet                 = "message.get"
 	ActionMessageList                = "message.list"
 	ActionMessageSearch              = "message.search"
+
+	// The thinking board a person opens over a task.
+	ActionThinkingBoardGet     = "thinking_board.get"
+	ActionThinkingBoardSetOpen = "thinking_board.set_open"
 
 	// Notification actions (server -> client)
 	ActionACPProgress                    = "acp.progress"
@@ -244,7 +256,8 @@ const (
 	ActionTaskWalkthroughDeleted         = "task.walkthrough.deleted"
 	// ActionTaskPanelOpen is a server-to-client notification only; it is never
 	// registered on a dispatcher.
-	ActionTaskPanelOpen = "task.panel.open"
+	ActionTaskPanelOpen            = "task.panel.open"
+	ActionTaskThinkingBoardChanged = "task.thinking_board.changed"
 
 	// Native code review. The *.run / *.cancel / *.get / *.finding.update /
 	// *.clear actions are client requests; the rest are server notifications.
@@ -528,6 +541,9 @@ const (
 	ActionMCPGetWalkthrough                        = "mcp.get_walkthrough"
 	ActionMCPDeleteWalkthrough                     = "mcp.delete_walkthrough"
 	ActionMCPOpenPanel                             = "mcp.open_panel"
+	ActionMCPDrawBoard                             = "mcp.draw_board"
+	ActionMCPWalkBoard                             = "mcp.walk_board"
+	ActionMCPReadBoard                             = "mcp.read_board"
 	ActionMCPPublishReviewFindings                 = "mcp.publish_review_findings"
 	ActionMCPClarificationTimeout                  = "mcp.clarification_timeout"
 	ActionMCPCancelNativeClarification             = "mcp.cancel_native_clarification"

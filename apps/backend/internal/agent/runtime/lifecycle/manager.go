@@ -99,6 +99,7 @@ type Manager struct {
 	eventPublisher *EventPublisher        // Publishes lifecycle events
 	historyManager *SessionHistoryManager // Stores session history for context injection (fork_session pattern)
 	runtimeOwner   *agentctl.RuntimeOwner // Owns the local standalone agentctl binding
+	voiceCallGuard VoiceCallGuard         // Ends a session's voice call before another door changes its agent
 
 	runtimeAvailabilityMu           sync.Mutex
 	runtimeAvailabilitySubscription bus.Subscription

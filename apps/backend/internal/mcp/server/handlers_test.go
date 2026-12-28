@@ -1239,6 +1239,9 @@ func TestPlanTools_DescriptionsDocumentCrossTaskBehavior(t *testing.T) {
 		"delete_walkthrough_kandev",
 		"open_panel_kandev",
 		"publish_review_findings_kandev",
+		"draw_board_kandev",
+		"walk_board_kandev",
+		"read_board_kandev",
 	} {
 		tool, ok := tools[name]
 		require.True(t, ok, "tool %q must be registered", name)
@@ -1266,6 +1269,9 @@ func TestTaskScopedTools_TaskIDIsOptional(t *testing.T) {
 		"delete_walkthrough_kandev",
 		"open_panel_kandev",
 		"publish_review_findings_kandev",
+		"draw_board_kandev",
+		"walk_board_kandev",
+		"read_board_kandev",
 	} {
 		tool, ok := tools[name]
 		require.True(t, ok, "tool %q must be registered", name)

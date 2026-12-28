@@ -81,11 +81,15 @@ func (e *AgentExecution) deliveryStartupSnapshot() *deliveryStartupAttempt {
 // attempt pair for a new connection. A replacement startup cannot split the
 // pair across the two reads.
 func (e *AgentExecution) deliveryStreamStartupSnapshot() (uint64, *deliveryStartupAttempt) {
+	current := e.startupAttemptSnapshot()
 	attempt := e.deliveryStartupSnapshot()
-	if attempt != nil {
-		return attempt.startupGeneration, attempt
+	// A successful attempt stays stored after its process is replaced in place
+	// (workspace rebind, voice call). Its generation must not tag the new stream,
+	// or every event of the new process is dropped as stale.
+	if attempt != nil && attempt.startupGeneration == current {
+		return current, attempt
 	}
-	return e.startupAttemptSnapshot(), nil
+	return current, nil
 }
 
 func (a *deliveryStartupAttempt) finishNegotiation(err error) {

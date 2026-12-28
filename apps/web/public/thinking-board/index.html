@@ -1,0 +1,2151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Thinking board</title>
+    <meta name="viewport" content="width=device-width" />
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url(inter.woff2) format("woff2");
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: JB;
+        src: url(jb.woff2) format("woff2");
+        font-weight: 100 800;
+      }
+      /* warm paper by day, warm black by night */
+      :root {
+        color-scheme: dark;
+        --bg: #0a0a0a;
+        --fg: #e4e2dc;
+        --card: #141413;
+        --top: #1c1b19;
+        --line: #242422;
+        --line2: #363531;
+        --mut: #a3a29c;
+        --pri: #fe8019;
+        --ok: #a6aa3a;
+        --warn: #d79921;
+        --info: #83a598;
+        --bad: #e0685a;
+        --deep: #0d0d0c;
+        --zone: #0f0f0e;
+        --edge: #5a5954;
+        --tip: #85837c;
+        --faint: #64635e;
+        --ask: #22211e;
+        --pick: #24180d;
+        --dog: #33322e;
+        --dot: #232321;
+        --paper: #8d897e;
+        --away: 0.42;
+        --shine: #fe8019;
+        --rim: inset 0 1px 0 rgba(255, 244, 225, 0.08);
+        --drop: 0 1px 2px rgba(0, 0, 0, 0.6), 0 18px 34px -14px rgba(0, 0, 0, 0.9);
+        --glow: 26%;
+        --pool: 15%;
+      }
+      :root[data-look="light"] {
+        color-scheme: light;
+        --bg: #f8f8f6;
+        --fg: #2d2d2d;
+        --card: #fbfbfa;
+        --top: #fff;
+        --line: #e2e0dc;
+        --line2: #cfccc5;
+        --mut: #5f5a55;
+        --pri: #0b0080;
+        --ok: #006600;
+        --warn: #9e5f00;
+        --info: #005555;
+        --bad: #b81511;
+        --deep: #f1f0ed;
+        --zone: #efeeeb;
+        --edge: #a5a199;
+        --tip: #7d7972;
+        --faint: #8b8983;
+        --ask: #ecebe8;
+        --pick: #e2e4ee;
+        --dog: #e4e1da;
+        --dot: #dedbd4;
+        --paper: #fff;
+        --away: 0.5;
+        --shine: #6a66ff;
+        --rim: inset 0 1px 0 #fff;
+        --drop: 0 1px 2px rgba(70, 58, 36, 0.1), 0 18px 32px -14px rgba(70, 58, 36, 0.24);
+        --glow: 34%;
+        --pool: 9%;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          17px/1.4 Inter,
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        user-select: none;
+      }
+      .board {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+        visibility: hidden;
+      }
+      .board.on {
+        visibility: visible;
+      }
+      .grid {
+        position: absolute;
+        background: radial-gradient(circle, var(--dot) 1.4px, transparent 1.9px) 0 0/32px 32px;
+        -webkit-mask: radial-gradient(closest-side, #000 45%, transparent);
+        mask: radial-gradient(closest-side, #000 45%, transparent);
+      }
+      /* the pool of light under what Claude is talking about */
+      .pool {
+        position: absolute;
+        opacity: 0;
+        transition: opacity 0.7s;
+        background: radial-gradient(
+          closest-side,
+          color-mix(in srgb, var(--shine) var(--pool), transparent),
+          color-mix(in srgb, var(--shine) 4%, transparent) 60%,
+          transparent
+        );
+      }
+      .pool.on {
+        opacity: 1;
+      }
+      svg.e {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1px;
+        height: 1px;
+        overflow: visible;
+      }
+      svg.e path.p {
+        fill: none;
+        stroke: var(--edge);
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      svg.e path.p.dash {
+        stroke-dasharray: 1 8;
+        stroke-width: 3;
+      }
+      svg.e.lit path.p {
+        stroke: var(--pri);
+        stroke-width: 3;
+      }
+      svg.e.lit path.halo {
+        fill: none;
+        stroke: var(--pri);
+        stroke-width: 13;
+        stroke-linecap: round;
+        opacity: 0.13;
+      }
+      .base {
+        transition: opacity 0.9s;
+      }
+      .base.dim {
+        opacity: var(--away);
+      }
+      .lb {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        padding: 2px 9px;
+        color: var(--mut);
+        font-size: 16px;
+        white-space: nowrap;
+        transition: color 0.45s;
+      }
+      .lb.dim {
+        color: color-mix(in srgb, var(--mut) calc(var(--away) * 100%), var(--bg));
+      }
+      .lb.hot {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      .n {
+        position: absolute;
+        transition: opacity 0.9s;
+      }
+      .n.dim {
+        opacity: var(--away);
+      }
+      .zone span {
+        transition: color 0.45s;
+      }
+      .base.dim ~ div .zone span,
+      .zones.dim .zone span {
+        color: color-mix(in srgb, var(--mut) calc(var(--away) * 160%), var(--zone));
+      }
+      .f {
+        position: relative;
+        height: 100%;
+        border: 1px solid var(--line2);
+        border-radius: 14px;
+        background: linear-gradient(var(--top), var(--card) 70%);
+        box-shadow: var(--rim), var(--drop);
+        padding: 18px 20px;
+        transition:
+          border-color 0.4s,
+          box-shadow 0.4s;
+      }
+      .n.hot {
+        --lit:
+          0 0 0 4px color-mix(in srgb, var(--pri) 16%, transparent),
+          0 14px 60px -8px color-mix(in srgb, var(--shine) var(--glow), transparent);
+      }
+      .n.hot .f {
+        border-color: var(--pri);
+        box-shadow: var(--rim), var(--lit);
+      }
+      .t {
+        font-weight: 600;
+        font-size: 20px;
+        line-height: 1.24;
+        letter-spacing: -0.012em;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        overflow-wrap: anywhere;
+      }
+      .s {
+        color: var(--mut);
+        font-size: 16px;
+        margin-top: 6px;
+        line-height: 1.36;
+      }
+      .m {
+        font-family: JB, monospace;
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        overflow-wrap: anywhere;
+      }
+      .tag {
+        font-size: 14.5px;
+        color: var(--warn);
+        margin-top: 10px;
+      }
+      .rows {
+        margin-top: 12px;
+        font:
+          14.5px/1.7 JB,
+          monospace;
+        color: var(--mut);
+        overflow-wrap: anywhere;
+      }
+      .k {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 15px;
+        color: var(--mut);
+        margin-bottom: 9px;
+      }
+      .k svg {
+        width: 21px;
+        height: 21px;
+        flex: none;
+      }
+      .k svg circle {
+        fill: currentColor;
+      }
+      .k svg path {
+        fill: none;
+        stroke: var(--card);
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      /* a room that holds other things */
+      .zone {
+        position: absolute;
+        background: var(--zone);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.05);
+      }
+      .zone span {
+        position: absolute;
+        left: 26px;
+        top: 17px;
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--mut);
+        white-space: nowrap;
+      }
+      /* a sheet of paper with a folded corner */
+      .file:before {
+        content: "";
+        position: absolute;
+        inset: 14px 8px 2px;
+        border-radius: 8px;
+        box-shadow: var(--drop);
+      }
+      .file.hot:before {
+        box-shadow: var(--lit);
+      }
+      .file .f {
+        clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%);
+        border-radius: 6px;
+        padding: 18px 20px 20px;
+      }
+      .file .f:after {
+        content: "";
+        position: absolute;
+        right: -1px;
+        top: -1px;
+        width: 31px;
+        height: 31px;
+        border-bottom-left-radius: 7px;
+        background: linear-gradient(
+          45deg,
+          var(--dog) 48.5%,
+          var(--line2) 48.5%,
+          var(--line2) 52%,
+          transparent 52%
+        );
+      }
+      .file.hot .f:after {
+        background: linear-gradient(
+          45deg,
+          var(--pick) 48.5%,
+          var(--pri) 48.5%,
+          var(--pri) 53%,
+          transparent 53%
+        );
+      }
+      .file .t {
+        padding-right: 22px;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .lang {
+        font:
+          700 12.5px JB,
+          monospace;
+        color: var(--card);
+        background: var(--info);
+        border-radius: 5px;
+        padding: 2px 7px;
+        flex: none;
+      }
+      /* a folder with papers in it */
+      .folder {
+        padding-top: 28px;
+      }
+      .folder .back,
+      .folder .back:before {
+        position: absolute;
+        background: var(--dog);
+        border: 1px solid var(--line2);
+      }
+      .folder .back {
+        left: 0;
+        right: 0;
+        top: 11px;
+        height: 60px;
+        border-radius: 0 14px 0 0;
+      }
+      .folder .back:before {
+        content: "";
+        left: -1px;
+        top: -12px;
+        width: 42%;
+        height: 13px;
+        border-bottom: 0;
+        border-radius: 11px 11px 0 0;
+      }
+      .folder .pp {
+        position: absolute;
+        left: 12px;
+        right: 16px;
+        top: 18px;
+        height: 40px;
+        border-radius: 5px 5px 0 0;
+        background: var(--paper);
+        box-shadow:
+          0 0 0 1px rgba(0, 0, 0, 0.12),
+          0 -3px 0 -1px color-mix(in srgb, var(--paper) 82%, #000);
+      }
+      .folder .f {
+        border-radius: 10px 14px 14px 14px;
+      }
+      /* the example, big enough to read without reading */
+      .show {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 13px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--fg) 5%, transparent);
+        font-size: 25px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      .show[data-long] {
+        font-size: 19px;
+      }
+      .show svg {
+        width: 25px;
+        height: 25px;
+        flex: none;
+      }
+      .show svg circle {
+        fill: currentColor;
+      }
+      .show svg path {
+        fill: none;
+        stroke: var(--card);
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .show.good {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 9%, transparent);
+      }
+      .show.bad {
+        color: var(--bad);
+        background: color-mix(in srgb, var(--bad) 9%, transparent);
+      }
+      .show + .s {
+        margin-top: 11px;
+      }
+      .ic {
+        width: 21px;
+        height: 21px;
+        flex: none;
+      }
+      .ic * {
+        fill: none !important;
+        stroke: currentColor !important;
+        stroke-width: 1.8 !important;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .t .ic {
+        color: var(--mut);
+      }
+      /* a door you can call */
+      .api .f {
+        border-radius: 40px;
+        padding: 16px 26px 16px 18px;
+      }
+      .verb {
+        font:
+          700 14px JB,
+          monospace;
+        color: var(--card);
+        background: var(--ok);
+        border-radius: 20px;
+        padding: 5px 11px;
+        flex: none;
+      }
+      /* storage and the outside world, drawn as shapes */
+      .database .f,
+      .cloud .f {
+        border: 0;
+        background: none;
+        box-shadow: none !important;
+        text-align: center;
+      }
+      .database .f {
+        padding: 66px 20px 34px;
+      }
+      .cloud .f {
+        padding: 46px 34px 28px;
+      }
+      .database .t,
+      .cloud .t {
+        justify-content: center;
+      }
+      svg.c {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      svg.c * {
+        stroke: var(--line2);
+        vector-effect: non-scaling-stroke;
+        transition: stroke 0.4s;
+      }
+      svg.c .a {
+        fill: var(--card);
+      }
+      svg.c .o {
+        fill: var(--top);
+      }
+      svg.c .r {
+        fill: none;
+        opacity: 0.55;
+      }
+      .cloud svg.c .a {
+        stroke: color-mix(in srgb, var(--info) 55%, var(--card));
+        fill: color-mix(in srgb, var(--info) 7%, var(--card));
+      }
+      .database:before,
+      .cloud:before {
+        content: "";
+        position: absolute;
+        inset: 34% 7% 3%;
+        border-radius: 40%;
+        box-shadow: var(--drop);
+      }
+      .database.hot:before,
+      .cloud.hot:before {
+        box-shadow: var(--lit);
+      }
+      .hot svg.c * {
+        stroke: var(--pri) !important;
+        stroke-width: 1.6;
+      }
+      .in {
+        position: relative;
+      }
+      /* thoughts */
+      .question .f {
+        border-radius: 28px 28px 28px 6px;
+        background: var(--ask);
+        padding: 20px 24px 22px;
+      }
+      .question .t {
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      .dropped .f {
+        background: var(--bg);
+        box-shadow: none;
+        border-color: var(--line);
+      }
+      .dropped .t {
+        text-decoration: line-through;
+        text-decoration-thickness: 1.5px;
+        text-decoration-color: var(--bad);
+        color: var(--mut);
+        font-weight: 500;
+      }
+      .dropped .k,
+      .risk .k {
+        color: var(--bad);
+      }
+      .picked .k,
+      .decision .k {
+        color: var(--ok);
+      }
+      .picked .f,
+      .decision .f {
+        border-color: color-mix(in srgb, var(--ok) 45%, var(--card));
+      }
+      .decision .f {
+        background: color-mix(in srgb, var(--ok) 11%, var(--card));
+      }
+      .risk .f {
+        border-color: color-mix(in srgb, var(--bad) 42%, var(--card));
+        background: color-mix(in srgb, var(--bad) 9%, var(--card));
+      }
+      .open .f {
+        border: 1.5px dashed color-mix(in srgb, var(--warn) 65%, var(--card));
+        background: var(--bg);
+        box-shadow: none;
+      }
+      .open .k {
+        color: var(--warn);
+      }
+      .idea .f {
+        background: color-mix(in srgb, var(--warn) 17%, var(--card));
+        border-color: color-mix(in srgb, var(--warn) 30%, var(--card));
+        border-radius: 3px 3px 26px 3px;
+        transform: rotate(-1.2deg);
+      }
+      .idea .k {
+        color: var(--warn);
+      }
+      .state .f {
+        border-radius: 99px;
+        padding: 20px 28px;
+        text-align: center;
+      }
+      .state .t {
+        justify-content: center;
+        font-size: 21px;
+      }
+      .state .s {
+        margin-top: 2px;
+      }
+      .start .f {
+        border-radius: 50%;
+        background: var(--mut);
+        border: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+      /* the people in a sequence: one plain row, a small sign of what each one is */
+      .actor .f {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 17px 14px;
+      }
+      .actor .k {
+        margin: 0 9px 0 0;
+      }
+      .actor.folder .f {
+        min-height: 61px;
+      }
+      .actor.file .t {
+        flex-direction: row;
+      }
+      .life {
+        position: absolute;
+        width: 0;
+        border-left: 2px dashed var(--line2);
+      }
+      /* the small window is the real board inside, so going in grows out of it */
+      .mini {
+        margin-top: 15px;
+        border-radius: 10px;
+        background: var(--bg);
+        border: 1px solid var(--line2);
+        padding: 10px;
+        overflow: hidden;
+      }
+      .win {
+        height: 0;
+        position: relative;
+      }
+      .win svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .mini path {
+        fill: none;
+        stroke: var(--edge);
+        stroke-width: 1.4;
+        vector-effect: non-scaling-stroke;
+      }
+      .mini rect {
+        fill: var(--dog);
+        stroke: var(--tip);
+        stroke-width: 1;
+        vector-effect: non-scaling-stroke;
+      }
+      .mini .z {
+        fill: var(--zone);
+        stroke: var(--line2);
+      }
+      .mini .decision,
+      .mini .picked,
+      .mini .api {
+        fill: color-mix(in srgb, var(--ok) 34%, var(--bg));
+        stroke: var(--ok);
+      }
+      .mini .risk,
+      .mini .dropped {
+        fill: color-mix(in srgb, var(--bad) 28%, var(--bg));
+        stroke: var(--bad);
+      }
+      .mini .idea,
+      .mini .open {
+        fill: color-mix(in srgb, var(--warn) 28%, var(--bg));
+        stroke: var(--warn);
+      }
+      .mini .cloud,
+      .mini .database {
+        fill: color-mix(in srgb, var(--info) 28%, var(--bg));
+        stroke: var(--info);
+      }
+      .mini .ink {
+        stroke: none;
+        fill: var(--mut);
+        opacity: 0.6;
+      }
+      .mini .ink.kw {
+        fill: var(--bad);
+      }
+      .mini .ink.str {
+        fill: var(--ok);
+      }
+      .mini .ink.fn {
+        fill: var(--warn);
+      }
+      .code .f {
+        padding: 0;
+        border-radius: 14px;
+        background: var(--deep);
+      }
+      .code .hd {
+        padding: 13px 22px;
+        border-bottom: 1px solid var(--line2);
+        font:
+          600 15.5px JB,
+          monospace;
+        height: 49px;
+      }
+      .code pre {
+        font:
+          15px/23px JB,
+          monospace;
+        padding: 14px 0;
+        tab-size: 4;
+      }
+      .code pre div {
+        padding: 0 20px;
+        white-space: pre;
+        transition: opacity 0.45s;
+        height: 23px;
+      }
+      .code pre i {
+        font-style: normal;
+        color: var(--faint);
+        display: inline-block;
+        width: 56px;
+      }
+      .code pre.sel div {
+        opacity: 0.28;
+      }
+      .code pre.sel div.h {
+        opacity: 1;
+        background: var(--pick);
+        box-shadow: inset 3px 0 var(--pri);
+      }
+      .kw {
+        color: var(--bad);
+      }
+      .str {
+        color: var(--ok);
+      }
+      .fn {
+        color: var(--warn);
+      }
+      .tok {
+        position: absolute;
+        left: -7px;
+        top: -7px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--pri);
+      }
+      .tok:after {
+        content: "";
+        position: absolute;
+        inset: -20px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          color-mix(in srgb, var(--pri) 45%, transparent),
+          transparent 68%
+        );
+      }
+      #fade {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background:
+          linear-gradient(to top, var(--bg) 92px, transparent 190px),
+          linear-gradient(to bottom, var(--bg) 40px, transparent 92px);
+      }
+      #where {
+        position: fixed;
+        left: 36px;
+        top: 28px;
+        color: var(--mut);
+        font-size: 16px;
+      }
+      #where b {
+        color: var(--fg);
+        font-weight: 600;
+      }
+      #cap {
+        position: fixed;
+        left: 120px;
+        right: 120px;
+        bottom: 34px;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        text-align: center;
+        pointer-events: none;
+      }
+      #you {
+        color: var(--mut);
+        font-size: 16px;
+        min-height: 24px;
+        max-width: min(920px, 100%);
+        margin-bottom: 4px;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+      #say {
+        font-size: clamp(24px, 1.9vw, 34px);
+        line-height: 1.25;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        max-width: 36em;
+        text-wrap: balance;
+      }
+      #say span {
+        color: color-mix(in srgb, var(--fg) 58%, transparent);
+        transition: color 0.22s;
+      }
+      #say span.d {
+        color: var(--fg);
+      }
+      #empty {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        color: var(--mut);
+        font-size: 19px;
+        pointer-events: none;
+        transition: opacity 0.4s;
+      }
+      #empty > div {
+        padding: 20px 60px;
+        background: radial-gradient(closest-side, var(--bg) 55%, transparent);
+      }
+      #empty b {
+        color: var(--fg);
+        font-size: 42px;
+        letter-spacing: -0.035em;
+        line-height: 1.1;
+        font-weight: 600;
+        display: block;
+        margin-bottom: 12px;
+      }
+      #orb {
+        position: fixed;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #where b {
+        font-size: 29px;
+        font-weight: 650;
+        letter-spacing: -0.022em;
+      }
+      #stage {
+        transition: opacity 0.7s;
+      }
+      #where {
+        transition: opacity 0.4s;
+      }
+      #say.wait {
+        color: var(--mut);
+        font-weight: 400;
+      }
+      @media (max-width: 640px) {
+        #where {
+          left: 20px;
+          right: 20px;
+          top: 70px;
+        }
+        #where b {
+          font-size: 21px;
+          line-height: 1.2;
+        }
+        #where:before {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          inset: -70px -20px -22px;
+          background: linear-gradient(var(--bg) 78%, transparent);
+        }
+        #cap {
+          left: 20px;
+          right: 20px;
+          bottom: 24px;
+        }
+        #say {
+          font-size: 20px;
+        }
+        #empty > div {
+          padding: 20px;
+        }
+        #empty b {
+          font-size: 30px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="fade"></div>
+    <div id="where"></div>
+    <div id="empty">
+      <div><b id="ask"></b><span id="hint"></span></div>
+    </div>
+    <div id="orb" data-s="idle" role="status"></div>
+    <div id="cap" aria-live="polite">
+      <div id="you"></div>
+      <div id="say"></div>
+    </div>
+    <script src="elk-api.js"></script>
+    <script>
+      "use strict";
+      const NS = "http://www.w3.org/2000/svg",
+        $ = (id) => document.getElementById(id),
+        stage = $("stage"),
+        orb = $("orb");
+      const calm = matchMedia("(prefers-reduced-motion:reduce)").matches,
+        wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const name = (s) => esc(s).replace(/([_/.\-])/g, "$1<wbr>");
+      function mk(tag, cls, par) {
+        const e = document.createElement(tag);
+        e.className = cls;
+        if (par) par.append(e);
+        return e;
+      }
+
+      /* light or dark: what Kandev wears; the hash is right before the first message comes */
+      let look = location.hash == "#dark" ? "dark" : "light";
+      const wear = () => (document.documentElement.dataset.look = look);
+      wear();
+
+      /* ---------- how each kind of thing looks ---------- */
+      const SIGN = {
+        check: '<path d="M7.500 12.500l3 3 6-6.500"/>',
+        cross: '<path d="M8.500 8.500l7 7M15.500 8.500l-7 7"/>',
+        ask: '<path d="M9.300 9.600a2.700 2.700 0 1 1 3.900 2.400c-.8.400-1.200.9-1.200 1.700M12 16.700v.1"/>',
+        bang: '<path d="M12 7v6M12 16.500v.1"/>',
+        spark: '<path d="M12 6.500v11M6.500 12h11"/>',
+      };
+      const MARK = {
+        question: "ask",
+        open: "ask",
+        picked: "check",
+        decision: "check",
+        dropped: "cross",
+        risk: "bang",
+        idea: "spark",
+      };
+      const LINE = {
+        person:
+          '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c1-4.200 4-6 7.500-6s6.500 1.800 7.500 6"/>',
+        process:
+          '<path d="M12 3l2.200 6.300L20.500 12l-6.300 2.700L12 21l-2.200-6.300L3.500 12l6.300-2.700z"/>',
+        screen:
+          '<rect x="3" y="4.500" width="18" height="12.500" rx="2.500"/><path d="M9 20.500h6"/>',
+        service:
+          '<rect x="3.500" y="4" width="17" height="7" rx="2"/><rect x="3.500" y="13.500" width="17" height="7" rx="2"/><path d="M7.500 7.500h.1M7.500 17h.1"/>',
+        file: '<path d="M6 3.500h8l4.500 4.500v12.500H6z"/><path d="M9 12.500h6M9 16.500h6"/>',
+        folder: '<path d="M3.500 6.500h6l2 2.500h9v10.500h-17z"/>',
+      };
+      const KICK = {
+        question: "Question",
+        option: "Option",
+        picked: "Picked",
+        dropped: "Dropped",
+        decision: "Decided",
+        open: "Not known yet",
+        idea: "Idea",
+        risk: "Problem",
+      };
+      const WIDTH = {
+        question: 320,
+        option: 300,
+        picked: 300,
+        dropped: 290,
+        decision: 300,
+        open: 300,
+        idea: 290,
+        risk: 300,
+        file: 280,
+        folder: 280,
+        state: 220,
+        database: 240,
+        screen: 280,
+        cloud: 270,
+        process: 280,
+        service: 280,
+        person: 280,
+      };
+      const CODE = /^[\w./{}*-]+\.\w{1,5}$|[\\/_{}]|\(\)/,
+        MOOD_SIGN = { good: "check", bad: "cross" };
+      const CYL =
+          '<path class="a" d="M0 15v70c0 8 22 15 50 15s50-7 50-15V15"/><path class="r" d="M0 40c0 8 22 15 50 15s50-7 50-15"/><ellipse class="o" cx="50" cy="15" rx="50" ry="15"/>',
+        CLOUD =
+          '<path class="a" d="M20 59C8 59 0 49 0 37C0 27 6 19 15 17C19 8 28 2 39 2C49 2 57 7 61 14C65 11 69 10 73 11C79 12 84 15 86 19C95 21 100 28 100 37C100 49 92 59 80 59Z"/>';
+      function face(n, mini) {
+        if (n.type == "start") return '<div class="f"></div>';
+        const ext = n.type == "file" && (n.title.match(/\.(\w{1,5})$/) || [])[1],
+          api = n.type == "api" && n.title.match(/^(GET|POST|PUT|PATCH|DELETE|WS)\s+(.+)$/);
+        const icon = LINE[n.type]
+            ? `<svg class="ic" viewBox="0 0 24 24">${LINE[n.type]}</svg>`
+            : "",
+          badge = (k) =>
+            `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/>${SIGN[k]}</svg>`;
+        const title = `<div class="t">${n.who || ext ? "" : icon}${api ? `<span class="verb">${api[1]}</span>` : ""}${ext ? `<span class="lang">${esc(ext.toUpperCase())}</span>` : ""}<span${n.type == "api" || CODE.test(n.title) ? ' class="m"' : ""}>${name(api ? api[2] : n.title)}</span></div>`;
+        const sign = MARK[n.type] ? badge(MARK[n.type]) : n.who ? icon : "",
+          head = [KICK[n.type], n.who].filter(Boolean).map(esc).join(" · ");
+        const shown = n.show
+          ? `<div class="show ${n.mood || ""}"${String(n.show).length > (n.mood ? 13 : 16) ? " data-long" : ""}><span>${esc(n.show)}</span>${n.mood ? badge(MOOD_SIGN[n.mood]) : ""}</div>`
+          : "";
+        const body =
+          (head ? `<div class="k">${sign}${head}</div>` : "") +
+          title +
+          shown +
+          (n.text ? `<div class="s">${esc(n.text)}</div>` : "") +
+          (n.rows?.length ? `<div class="rows">${n.rows.map(name).join("<br>")}</div>` : "") +
+          (n.tag ? `<div class="tag">${esc(n.tag)}</div>` : "") +
+          (mini || "");
+        if (n.type == "folder")
+          return `<i class="back"></i><i class="pp"></i><div class="f">${body}</div>`;
+        if (n.type == "database" || n.type == "cloud")
+          return `<div class="f"><svg class="c" viewBox="0 0 100 ${n.type == "cloud" ? 61 : 100}" preserveAspectRatio="none">${n.type == "cloud" ? CLOUD : CYL}</svg><div class="in">${body}</div></div>`;
+        return `<div class="f">${body}</div>`;
+      }
+      const KEYWORDS =
+        "func|function|return|defer|if|else|for|while|const|let|var|import|from|export|async|await|def|class|with|try|except|catch|raise|throw|new|type|struct|interface|switch|case|nil|null|None|true|false|True|False|err|in|not|and|or|is";
+      const LEX = new RegExp(
+        `(\\/\\/.*$|^\\s*#.*$)|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`[^\`]*\`)|\\b(${KEYWORDS})\\b|([A-Za-z_]\\w*)(?=\\()`,
+        "g",
+      );
+      function paint(line) {
+        let out = "",
+          at = 0;
+        for (const m of line.matchAll(LEX)) {
+          out += esc(line.slice(at, m.index));
+          const c = m[1] ? "" : m[2] ? "str" : m[3] ? "kw" : "fn";
+          out += c
+            ? `<span class="${c}">${esc(m[0])}</span>`
+            : `<span style="color:var(--mut)">${esc(m[0])}</span>`;
+          at = m.index + m[0].length;
+        }
+        return out + esc(line.slice(at));
+      }
+
+      /* ---------- where everything goes: code decides, never Claude ---------- */
+      const elk = new ELK({ workerUrl: "elk-worker.js" }),
+        pen = document.createElement("canvas").getContext("2d");
+      const textW = (s) => {
+        pen.font = "500 16px Inter";
+        return Math.ceil(pen.measureText(s).width) + 22;
+      };
+      const eid = (e) => e.id || `${e.from}>${e.to}`;
+      const ELK_OPTS = {
+        "elk.algorithm": "layered",
+        "elk.edgeRouting": "ORTHOGONAL",
+        "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+        "elk.json.shapeCoords": "ROOT",
+        "elk.json.edgeCoords": "ROOT",
+        "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+        "elk.layered.cycleBreaking.strategy": "DEPTH_FIRST",
+        "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+        "elk.layered.nodePlacement.favorStraightEdges": "true",
+        "elk.spacing.nodeNode": "44",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "34",
+        "elk.spacing.edgeNode": "28",
+        "elk.spacing.edgeEdge": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "18",
+        "elk.spacing.componentComponent": "60",
+        "elk.padding": "[top=30,left=30,bottom=30,right=30]",
+      };
+      async function layMap(b, size, dir) {
+        const groups = {},
+          kids = [];
+        for (const n of b.nodes) {
+          const c = { id: "n:" + n.id, width: size[n.id].w, height: size[n.id].h };
+          if (!n.group) {
+            kids.push(c);
+            continue;
+          }
+          if (!groups[n.group]) {
+            groups[n.group] = {
+              id: "g:" + n.group,
+              children: [],
+              layoutOptions: {
+                "elk.padding": "[top=64,left=28,bottom=30,right=28]",
+                "elk.nodeSize.constraints": "MINIMUM_SIZE",
+                "elk.nodeSize.minimum": `(${textW(n.group) + 50},60)`,
+              },
+            };
+            kids.push(groups[n.group]);
+          }
+          groups[n.group].children.push(c);
+        }
+        const g = await elk.layout({
+          id: "r",
+          layoutOptions: { ...ELK_OPTS, "elk.direction": dir },
+          children: kids,
+          edges: b.edges.map((e) => ({
+            id: "e:" + eid(e),
+            sources: ["n:" + e.from],
+            targets: ["n:" + e.to],
+            labels: e.label
+              ? [
+                  {
+                    text: e.label,
+                    width: textW(e.label),
+                    height: 28,
+                    layoutOptions: { "elk.edgeLabels.inline": "true" },
+                  },
+                ]
+              : [
+                  {
+                    text: " ",
+                    width: 2,
+                    height: 2,
+                    layoutOptions: { "elk.edgeLabels.inline": "true" },
+                  },
+                ],
+          })),
+        });
+        const L = { w: g.width, h: g.height, dir, n: {}, zones: [], e: {}, life: [] };
+        const take = (c) => {
+          if (c.id[0] == "g") {
+            L.zones.push({ name: c.id.slice(2), x: c.x, y: c.y, w: c.width, h: c.height });
+            c.children.forEach(take);
+          } else L.n[c.id.slice(2)] = { x: c.x, y: c.y, w: c.width, h: c.height };
+        };
+        g.children.forEach(take);
+        for (const e of g.edges) {
+          const s = e.sections?.[0],
+            l = e.labels?.[0];
+          if (s)
+            L.e[e.id.slice(2)] = {
+              pts: [s.startPoint, ...(s.bendPoints || []), s.endPoint].map((p) => [p.x, p.y]),
+              at: l && [l.x + l.width / 2, l.y + l.height / 2],
+            };
+        }
+        return L;
+      }
+      function laySequence(b, size) {
+        const ids = b.nodes.map((n) => n.id),
+          gap = ids
+            .slice(1)
+            .map((id, i) => Math.max(150 + (size[id].w + size[ids[i]].w) / 2 - 100, 230)),
+          col = (id) => ids.indexOf(id);
+        for (const e of b.edges) {
+          const i = Math.min(col(e.from), col(e.to)),
+            j = Math.max(col(e.from), col(e.to)),
+            need = textW(e.label || "") + 50;
+          if (i == j) {
+            if (i < gap.length) gap[i] = Math.max(gap[i], need + 90);
+            continue;
+          }
+          const have = gap.slice(i, j).reduce((a, x) => a + x, 0);
+          if (need > have) for (let k = i; k < j; k++) gap[k] += (need - have) / (j - i);
+        }
+        const xs = [30 + size[ids[0]].w / 2];
+        gap.forEach((g, i) => xs.push(xs[i] + g));
+        const head = Math.max(...ids.map((i) => size[i].h)),
+          L = { n: {}, zones: [], e: {}, life: [], head: 30 + head };
+        let y = 30 + head + 58,
+          right = 0;
+        ids.forEach((id, i) => {
+          L.n[id] = {
+            x: xs[i] - size[id].w / 2,
+            y: 30 + head - size[id].h,
+            w: size[id].w,
+            h: size[id].h,
+          };
+          right = Math.max(right, xs[i] + size[id].w / 2);
+        });
+        for (const e of b.edges) {
+          const a = xs[col(e.from)],
+            z = xs[col(e.to)];
+          if (a == z) {
+            L.e[eid(e)] = {
+              pts: [
+                [a, y],
+                [a + 60, y],
+                [a + 60, y + 40],
+                [a, y + 40],
+              ],
+              at: [a + 74 + textW(e.label || "") / 2, y + 20],
+            };
+            right = Math.max(right, a + 80 + textW(e.label || ""));
+            y += 96;
+          } else {
+            L.e[eid(e)] = {
+              pts: [
+                [a, y],
+                [z, y],
+              ],
+              at: [(a + z) / 2, y],
+            };
+            y += 70;
+          }
+        }
+        L.w = right + 30;
+        L.h = y + 6;
+        L.life = xs;
+        return L;
+      }
+
+      /* ---------- boards on the page ---------- */
+      const B = {};
+      let ready = false;
+      function dom(id) {
+        if (B[id]) return B[id];
+        const el = mk("div", "board", stage),
+          b = (B[id] = { id, el, ne: {}, ee: {}, key: "" });
+        b.grid = mk("div", "grid", el);
+        b.zones = mk("div", "zones", el);
+        b.pool = mk("div", "pool", el);
+        const svg = (c) => {
+          const s = document.createElementNS(NS, "svg");
+          s.setAttribute("class", "e " + c);
+          const h = c == "lit",
+            m = `${c}-${Object.keys(B).length}`;
+          s.innerHTML = `<defs><marker id="${m}" viewBox="0 0 10 10" refX="8.500" refY="5" markerUnits="userSpaceOnUse" markerWidth="${h ? 17 : 14}" markerHeight="${h ? 17 : 14}" orient="auto"><path d="M1.500 1.500L8.500 5L1.500 8.500z" stroke-linejoin="round" stroke-width="2.500" style="fill:var(--${h ? "pri" : "tip"});stroke:var(--${h ? "pri" : "tip"})"/></marker></defs>`;
+          s.mark = `url(#${m})`;
+          el.append(s);
+          return s;
+        };
+        b.base = svg("base");
+        b.lit = svg("lit");
+        b.labels = mk("div", "", el);
+        return b;
+      }
+      function paper(b) {
+        const L = b.L,
+          x = Math.max(1100, L.w * 0.7),
+          y = Math.max(900, L.h * 0.9);
+        b.grid.style.cssText = `left:${-x}px;top:${-y}px;width:${L.w + 2 * x}px;height:${L.h + 2 * y}px`;
+      }
+      function cut(P, at, text) {
+        if (!at || !text) return [P];
+        const w = textW(text) / 2 + 3,
+          h = 17;
+        for (let i = 1; i < P.length; i++) {
+          const a = P[i - 1],
+            b = P[i],
+            x = Math.abs(a[1] - b[1]) < 1,
+            k = x ? 0 : 1,
+            g = x ? w : h;
+          if (
+            Math.abs(at[1 - k] - a[1 - k]) > (x ? 10 : w) ||
+            at[k] < Math.min(a[k], b[k]) ||
+            at[k] > Math.max(a[k], b[k])
+          )
+            continue;
+          const up = b[k] > a[k] ? 1 : -1,
+            pt = (v) => (x ? [v, a[1]] : [a[0], v]),
+            p = at[k] - up * g,
+            q = at[k] + up * g,
+            one = (p - a[k]) * up > 2,
+            two = (b[k] - q) * up > 2;
+          return [one ? [...P.slice(0, i), pt(p)] : null, two ? [pt(q), ...P.slice(i)] : null];
+        }
+        return [P];
+      }
+      function pathOf(P) {
+        let d = `M${P[0]}`;
+        for (let i = 1; i < P.length; i++) {
+          const a = P[i - 1],
+            b = P[i],
+            c = P[i + 1];
+          if (!c) {
+            d += `L${b}`;
+            break;
+          }
+          const ab = Math.hypot(b[0] - a[0], b[1] - a[1]),
+            bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+          if (!ab || !bc) continue;
+          const r = Math.min(14, ab / 2, bc / 2),
+            v = [(a[0] - b[0]) / ab, (a[1] - b[1]) / ab],
+            w = [(c[0] - b[0]) / bc, (c[1] - b[1]) / bc];
+          d += `L${b[0] + v[0] * r},${b[1] + v[1] * r}Q${b} ${b[0] + w[0] * r},${b[1] + w[1] * r}`;
+        }
+        return d;
+      }
+      function mini(id) {
+        const b = B[id],
+          L = b?.L;
+        if (!L || !Object.keys(L.n).length) return "";
+        let g;
+        if (b.kind == "code") {
+          g = "";
+          b.code.lines.slice(0, 60).forEach((l, i) => {
+            let x = 76;
+            const box = document.createElement("p");
+            box.innerHTML = paint(l.replace(/\t/g, "    "));
+            for (const c of box.childNodes)
+              for (const w of c.textContent.match(/\s+|\S+/g) || []) {
+                if (w.trim())
+                  g += `<rect class="ink ${c.className || ""}" x="${x}" y="${67 + i * 23}" width="${w.length * 9 - 2}" height="13" rx="4"/>`;
+                x += w.length * 9;
+              }
+          });
+        } else {
+          const kind = Object.fromEntries(b.nodes.map((n) => [n.id, n.type]));
+          g =
+            L.zones
+              .map(
+                (z) =>
+                  `<rect class="z" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="26"/>`,
+              )
+              .join("") +
+            Object.values(L.e)
+              .map((e) => `<path d="${pathOf(e.pts)}"/>`)
+              .join("") +
+            Object.entries(L.n)
+              .map(
+                ([k, n]) =>
+                  `<rect class="${kind[k] || ""}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${kind[k] == "state" ? n.h / 2 : Math.min(18, n.h / 3)}"/>${n.w > 60 ? `<rect class="ink" x="${n.x + n.w * 0.16}" y="${n.y + n.h / 2 - 6}" width="${n.w * 0.5}" height="12" rx="6"/>` : ""}`,
+              )
+              .join("");
+        }
+        return `<div class="mini"><div class="win" style="padding-top:${b.kind == "code" ? 46 : Math.max(26, Math.min(72, (L.h / L.w) * 100))}%"><svg viewBox="0 0 ${L.w} ${L.h}"${b.kind == "code" ? ' preserveAspectRatio="xMinYMin slice"' : ""}>${g}</svg></div></div>`;
+      }
+      function codeFace(c) {
+        return `<div class="f"><div class="hd">${esc(c.file)}</div><pre>${c.lines.map((l, i) => `<div data-l="${c.from + i}"><i>${c.from + i}</i>${paint(l)}</div>`).join("")}</pre></div>`;
+      }
+      async function build(data, id) {
+        const b = dom(id),
+          d = data[id];
+        b.title = d.title;
+        b.kind = d.kind;
+        const key =
+          JSON.stringify(d) +
+          d.nodes.map((n) => (n.opens && B[n.opens]?.key.length ? B[n.opens].stamp : "")).join();
+        if (key == b.key) return;
+        b.key = key;
+        b.stamp = (b.stamp || 0) + 1;
+        const first = !b.L,
+          want = new Set(d.nodes.map((n) => n.id)),
+          size = {},
+          wins = {};
+        b.nodes = d.nodes;
+        b.edges = d.edges;
+        if (d.kind == "code") {
+          let e = b.ne.code;
+          if (!e) e = b.ne.code = mk("div", "n code", b.el);
+          e.innerHTML = codeFace(d.code);
+          const long = Math.max(...d.code.lines.map((l) => l.replace(/\t/g, "    ").length));
+          const w = Math.min(1500, Math.max(700, long * 9.05 + 110)),
+            h = 80 + d.code.lines.length * 23;
+          e.style.cssText = `left:0;top:0;width:${w}px;height:${h}px`;
+          e.querySelector(".f").style.overflow = "hidden";
+          b.L = { w, h, n: { code: { x: 0, y: 0, w, h } }, e: {}, zones: [], life: [] };
+          b.code = d.code;
+          paper(b);
+          return;
+        }
+        const fresh = [];
+        for (const n of d.nodes) {
+          let e = b.ne[n.id];
+          if (!e) {
+            e = b.ne[n.id] = mk("div", "", b.el);
+            fresh.push(n.id);
+          }
+          const hot = e.classList.contains("hot"),
+            dim = e.classList.contains("dim");
+          e.className =
+            "n " +
+            n.type +
+            (d.kind == "sequence" ? " actor" : "") +
+            (hot ? " hot" : "") +
+            (dim ? " dim" : "");
+          const inner = d.kind == "sequence" ? "" : mini(n.opens),
+            html = face(n, inner);
+          if (e.html != html) {
+            e.innerHTML = html;
+            e.html = html;
+          }
+          const old = e.style.cssText,
+            w =
+              n.type == "start"
+                ? 22
+                : inner
+                  ? Math.max(340, WIDTH[n.type] || 240)
+                  : d.kind == "sequence"
+                    ? 220
+                    : WIDTH[n.type] || 240;
+          e.style.cssText = `left:0;top:0;width:${w}px;height:${n.type == "start" ? "22px" : "auto"}`;
+          size[n.id] = { w, h: Math.ceil(e.offsetHeight) };
+          const win = e.querySelector(".win");
+          wins[n.id] = null;
+          if (win) {
+            let x = 0,
+              y = 0;
+            for (let o = win; o && o != e; o = o.offsetParent) {
+              x += o.offsetLeft + (o == win ? 0 : o.clientLeft);
+              y += o.offsetTop + (o == win ? 0 : o.clientTop);
+            }
+            wins[n.id] = { x, y, w: win.offsetWidth, h: win.offsetHeight };
+          }
+          e.style.cssText = old;
+        }
+        let L;
+        if (!d.nodes.length) L = { w: 900, h: 500, n: {}, e: {}, zones: [], life: [] };
+        else if (d.kind == "sequence") L = laySequence(d, size);
+        else {
+          const v = view(),
+            score = (l) => Math.min(v.w / l.w, v.h / l.h, 1.25),
+            [a, z] = await Promise.all([layMap(d, size, "RIGHT"), layMap(d, size, "DOWN")]);
+          L = score(a) >= score(z) * 0.9 ? a : z;
+          if (b.L?.dir) {
+            const same = b.L.dir == "RIGHT" ? a : z;
+            if (score(same) * 1.3 > score(L)) L = same;
+          }
+        }
+        for (const k in wins) if (wins[k] && L.n[k]) L.n[k].win = wins[k];
+        const was = b.L?.n || {};
+        b.L = L;
+        paper(b);
+        for (const k in b.ne)
+          if (!want.has(k)) {
+            const e = b.ne[k];
+            delete b.ne[k];
+            e.animate([{ opacity: 1 }, { opacity: 0 }], {
+              duration: 300,
+              fill: "forwards",
+            }).onfinish = () => e.remove();
+          }
+        const moved = Object.keys(L.n).some(
+          (k) => was[k] && (was[k].x != L.n[k].x || was[k].y != L.n[k].y),
+        );
+        for (const k in b.ne) {
+          const e = b.ne[k],
+            p = L.n[k],
+            o = was[k];
+          e.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`;
+          if (calm || (first && id != cur)) continue;
+          if (o && (o.x != p.x || o.y != p.y))
+            e.animate(
+              [{ transform: `translate(${o.x - p.x}px,${o.y - p.y}px)` }, { transform: "none" }],
+              { duration: 1300, easing: "cubic-bezier(.45,0,.2,1)" },
+            );
+          else if (fresh.includes(k))
+            e.animate(
+              [
+                { transform: "translateY(14px) scale(.97)", opacity: 0 },
+                { transform: "none", opacity: 1 },
+              ],
+              {
+                duration: 900,
+                delay: fresh.indexOf(k) * 140,
+                fill: "backwards",
+                easing: "cubic-bezier(.2,.8,.2,1)",
+              },
+            );
+        }
+        b.zones.innerHTML = "";
+        for (const x of L.life) {
+          const l = mk("div", "life", b.zones);
+          l.style.cssText = `left:${x}px;top:${L.head}px;height:${L.h - L.head}px`;
+        }
+        for (const z of L.zones) {
+          const e = mk("div", "zone", b.zones);
+          e.style.cssText = `left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px`;
+          mk("span", "", e).textContent = z.name;
+        }
+        b.base.querySelectorAll("path.p").forEach((p) => p.remove());
+        b.labels.innerHTML = "";
+        const had = new Set(Object.keys(b.ee));
+        b.ee = {};
+        for (const e of d.edges) {
+          const l = L.e[eid(e)];
+          if (!l) continue;
+          const id2 = eid(e),
+            o = (b.ee[id2] = {
+              d: pathOf(l.pts),
+              from: e.from,
+              to: e.to,
+              parts: cut(l.pts, l.at, e.label).filter(Boolean).map(pathOf),
+            }),
+            isNew = !had.has(id2);
+          o.parts.forEach((d, i) => {
+            const p = document.createElementNS(NS, "path"),
+              end = i == o.parts.length - 1;
+            p.setAttribute("d", d);
+            p.setAttribute("class", "p" + (e.dashed ? " dash" : ""));
+            if (end) p.setAttribute("marker-end", b.base.mark);
+            b.base.append(p);
+            if (isNew && !calm && id == cur && !e.dashed) {
+              const n = p.getTotalLength(),
+                wait = 260 + Math.max(0, fresh.indexOf(e.to)) * 90 + i * 180;
+              if (end) {
+                p.removeAttribute("marker-end");
+                setTimeout(() => p.setAttribute("marker-end", b.base.mark), wait + 430);
+              }
+              p.animate(
+                [
+                  { strokeDasharray: n, strokeDashoffset: n },
+                  { strokeDasharray: n, strokeDashoffset: 0 },
+                ],
+                {
+                  duration: 460,
+                  delay: wait,
+                  fill: "backwards",
+                  easing: "cubic-bezier(.4,0,.2,1)",
+                },
+              );
+            }
+          });
+          if (e.label && l.at) {
+            o.l = mk("div", "lb", b.labels);
+            o.l.textContent = e.label;
+            o.l.style.left = l.at[0] + "px";
+            o.l.style.top = l.at[1] + "px";
+          }
+        }
+        if (!calm)
+          for (const x of had.size && !moved
+            ? []
+            : had.size
+              ? [b.base, b.labels, b.zones]
+              : [b.labels, b.zones])
+            x.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], {
+              duration: 800,
+            });
+      }
+      async function show(data) {
+        for (const id in B)
+          if (!data[id]) {
+            B[id].el.remove();
+            delete B[id];
+          }
+        const seen = new Set(),
+          order = [];
+        const dig = (id, up) => {
+          if (seen.has(id) || !data[id]) return;
+          seen.add(id);
+          const b = dom(id);
+          b.up = up?.id || null;
+          b.door = up?.door || null;
+          for (const n of data[id].nodes) if (n.opens) dig(n.opens, { id, door: n.id });
+          order.push(id);
+        };
+        dig("root");
+        for (const id of Object.keys(data))
+          if (!seen.has(id)) {
+            dom(id);
+            B[id].up = null;
+            order.push(id);
+          }
+        if (!B[cur]) {
+          cur = "root";
+          pose = null;
+        }
+        const before = B[cur].key;
+        for (const id of order) await build(data, id);
+        {
+          const none = !data.root.nodes.length && cur == "root";
+          $("empty").style.opacity = none ? 1 : 0;
+          $("where").style.opacity = none ? 0 : 1;
+        }
+        where();
+        if (!pose) {
+          pose = home(cur);
+          rest();
+          return;
+        }
+        if (B[cur].key != before && !walking) {
+          clear();
+          aim = () => home(cur);
+          await move(home(cur));
+        } else if (B[cur].key != before) clear();
+      }
+
+      /* ---------- camera: every move is one compositor animation, so page work cannot make it stutter ---------- */
+      let cur = "root",
+        pose = null,
+        aim = null,
+        mv = null;
+      const view = () => {
+        const IN =
+          innerWidth > 640 ? { l: 40, t: 96, r: 40, b: 158 } : { l: 20, t: 134, r: 20, b: 150 };
+        return {
+          w: innerWidth - IN.l - IN.r,
+          h: innerHeight - IN.t - IN.b,
+          cx: IN.l + (innerWidth - IN.l - IN.r) / 2,
+          cy: IN.t + (innerHeight - IN.t - IN.b) / 2,
+        };
+      };
+      function fit(r, max = 1.35) {
+        const v = view(),
+          k = Math.min(v.w / r.w, v.h / r.h, max),
+          d = devicePixelRatio || 1,
+          sn = (a) => Math.round(a * d) / d,
+          cx = r.x + r.w / 2,
+          cy = r.y + r.h / 2;
+        return {
+          x: (v.cx - sn(v.cx - cx * k)) / k,
+          y: (v.cy - sn(v.cy - cy * k)) / k,
+          z: -Math.log(k),
+        };
+      }
+      const home = (id) => {
+        const L = B[id].L;
+        return B[id].kind == "code"
+          ? fit({ x: 0, y: 0, w: L.w, h: Math.min(L.h, 700) }, 1.1)
+          : fit({ x: 0, y: 0, w: L.w, h: L.h }, 1);
+      };
+      /* the whole board when it can be read whole; else a gentle step closer that never leaves the board */
+      const READ = 0.62;
+      function near(r) {
+        const h = home(cur),
+          H = Math.exp(-h.z);
+        if (H >= READ) return h;
+        const k = Math.min(0.8, Math.exp(-fit(r, 0.8).z));
+        if (k <= H) return h;
+        const v = view(),
+          L = B[cur].L,
+          w = v.w / k,
+          q = v.h / k,
+          put = (c, half, len) =>
+            len <= 2 * half ? len / 2 : Math.max(half, Math.min(len - half, c)),
+          cx = put(r.x + r.w / 2, w / 2, L.w),
+          cy = put(r.y + r.h / 2, q / 2, L.h);
+        return fit({ x: cx - w / 2, y: cy - q / 2, w, h: q }, k);
+      }
+      const css = (p) => {
+        const v = view(),
+          k = Math.exp(-p.z);
+        return `translate(${v.cx - p.x * k}px,${v.cy - p.y * k}px) scale(${k})`;
+      };
+      function door(id) {
+        const L = B[id].L,
+          c = B[B[id].up].L.n[B[id].door],
+          n = c.win ? { x: c.x + c.win.x, y: c.y + c.win.y, w: c.win.w, h: c.win.h } : c,
+          code = B[id].kind == "code",
+          q = code ? n.w / L.w : Math.min(n.w / L.w, n.h / L.h);
+        if (code) return { q, x: n.x, y: n.y };
+        return { q, x: n.x + (n.w - L.w * q) / 2, y: n.y + (n.h - L.h * q) / 2 };
+      }
+      const toUp = (p, d) => ({ x: d.x + p.x * d.q, y: d.y + p.y * d.q, z: p.z + Math.log(d.q) }),
+        toIn = (p, d) => ({ x: (p.x - d.x) / d.q, y: (p.y - d.y) / d.q, z: p.z - Math.log(d.q) });
+      const ss = (a, b, x) => {
+        x = Math.max(0, Math.min(1, (x - a) / (b - a)));
+        return x * x * (3 - 2 * x);
+      };
+      function at(a, b, t) {
+        const e = t * t * t * (t * (6 * t - 15) + 10),
+          dz = b.z - a.z,
+          u = Math.abs(dz) < 1e-3 ? e : Math.expm1(dz * e) / Math.expm1(dz);
+        return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + dz * e };
+      }
+      function rest() {
+        for (const id in B) B[id].el.classList.toggle("on", id == cur);
+        B[cur].el.style.transform = css(pose);
+        B[cur].el.style.opacity = 1;
+      }
+      /* inn = the inner board when a move crosses a door */
+      async function move(b, inn, fast) {
+        const a = pose,
+          v = view(),
+          px = (Math.hypot(b.x - a.x, b.y - a.y) * Math.exp(-a.z)) / v.w,
+          dz = Math.abs(b.z - a.z);
+        if (px < 0.002 && dz < 0.004) {
+          pose = b;
+          rest();
+          return;
+        }
+        const T = calm
+            ? 320
+            : (fast || 1) * Math.min(3200, Math.max(1500, 1300 + 900 * Math.sqrt(px) + 600 * dz)),
+          N = Math.ceil((T / 1000) * 60),
+          D = inn && door(inn),
+          up = inn && B[inn].up,
+          ks = {};
+        for (const l of inn ? [inn, up] : [cur]) ks[l] = [];
+        for (let i = 0; i <= N; i++) {
+          const p = calm ? (i < N / 2 ? a : b) : at(a, b, i / N);
+          if (!inn) {
+            ks[cur].push({ transform: css(p), opacity: calm ? Math.abs(1 - (2 * i) / N) : 1 });
+            continue;
+          }
+          const pi = cur == inn ? p : toIn(p, D),
+            pu = cur == inn ? toUp(p, D) : p,
+            f = (Math.exp(-pi.z) * B[inn].L.w) / v.w;
+          ks[inn].push({ transform: css(pi), opacity: ss(0.14, 0.4, f) });
+          ks[up].push({ transform: css(pu), opacity: 1 - ss(0.3, 0.66, f) });
+        }
+        mv = Object.keys(ks).map((l) => {
+          B[l].el.classList.add("on");
+          return B[l].el.animate(ks[l], { duration: T, easing: "linear", fill: "both" });
+        });
+        await Promise.all(mv.map((m) => m.finished));
+        pose = b;
+        rest();
+        mv.forEach((m) => m.cancel());
+        mv = null;
+      }
+      const chain = (x) => {
+        const c = [];
+        for (; x; x = B[x].up) c.unshift(x);
+        return c;
+      };
+      async function goTo(id) {
+        const hops = () => {
+          const A = chain(cur),
+            Z = chain(id);
+          return A.filter((x) => !Z.includes(x)).length + Z.filter((x) => !A.includes(x)).length;
+        };
+        const n = hops(),
+          fast = n > 1 ? Math.max(0.45, 1.3 / n) : 1;
+        while (cur != id) {
+          const a = chain(cur),
+            b = chain(id);
+          clear();
+          if (a[0] != b[0]) {
+            cur = id;
+            pose = home(id);
+            rest();
+            where();
+            return;
+          }
+          if (b.includes(cur)) {
+            const inn = b[b.indexOf(cur) + 1];
+            pose = toIn(pose, door(inn));
+            cur = inn;
+            where();
+            await move(home(inn), inn, fast);
+          } else {
+            const inn = cur,
+              up = B[cur].up;
+            pose = toUp(pose, door(inn));
+            cur = up;
+            where();
+            await move(home(up), inn, fast);
+          }
+        }
+      }
+      function area(ids) {
+        const b = B[cur];
+        let x = 1e9,
+          y = 1e9,
+          X = -1e9,
+          Y = -1e9;
+        for (const k of ids) {
+          const n = b.L.n[k];
+          if (!n) continue;
+          x = Math.min(x, n.x);
+          y = Math.min(y, n.y);
+          X = Math.max(X, n.x + n.w);
+          Y = Math.max(Y, n.y + n.h);
+        }
+        if (b.kind == "sequence") Y = b.L.h;
+        return { x: x - 70, y: y - 60, w: X - x + 140, h: Y - y + 120 };
+      }
+      function where() {
+        $("where").innerHTML = chain(cur)
+          .map((s, i, c) => (i == c.length - 1 ? `<b>${esc(B[s].title)}</b>` : esc(B[s].title)))
+          .join(" &nbsp;›&nbsp; ");
+      }
+      /* one camera move or one redraw at a time */
+      let lane = Promise.resolve();
+      const turn = (fn) => (lane = lane.then(fn).catch((e) => console.error(e)));
+
+      /* ---------- light ---------- */
+      let toks = [];
+      function clear() {
+        toks.forEach((t) => t.remove());
+        toks = [];
+        for (const id in B) {
+          const b = B[id];
+          b.pool.classList.remove("on");
+          b.lit.querySelectorAll("path.p,path.halo").forEach((p) => p.remove());
+          b.base.classList.remove("dim");
+          b.zones.classList.remove("dim");
+          for (const k in b.ne) b.ne[k].classList.remove("dim", "hot");
+          for (const k in b.ee) b.ee[k].l?.classList.remove("dim", "hot");
+          b.el.querySelectorAll("pre.sel,pre .h").forEach((x) => x.classList.remove("sel", "h"));
+        }
+      }
+      function dim(ids, edges) {
+        const b = B[cur];
+        b.base.classList.add("dim");
+        b.zones.classList.add("dim");
+        for (const k in b.ne) b.ne[k].classList.toggle("dim", !ids.includes(k));
+        for (const k in b.ee) b.ee[k].l?.classList.add(edges.includes(k) ? "hot" : "dim");
+      }
+      function shine(ids) {
+        const b = B[cur],
+          a = area(ids),
+          w = a.w * 1.7,
+          h = a.h * 1.9;
+        b.pool.style.cssText = `left:${a.x + a.w / 2 - w / 2}px;top:${a.y + a.h / 2 - h / 2}px;width:${w}px;height:${h}px`;
+        b.pool.classList.add("on");
+      }
+      async function light(edges, ids, alive) {
+        const b = B[cur];
+        ids.forEach((k) => b.ne[k]?.classList.add("hot"));
+        for (const k of edges) {
+          const o = b.ee[k];
+          if (!alive() || !o) return;
+          const el = (d, c) => {
+            const p = document.createElementNS(NS, "path");
+            p.setAttribute("d", d);
+            p.setAttribute("class", c);
+            b.lit.append(p);
+            return p;
+          };
+          const lw = o.l ? o.l.offsetWidth / 2 : 0,
+            lx = o.l ? parseFloat(o.l.style.left) : 0,
+            ly = o.l ? parseFloat(o.l.style.top) : 0,
+            clear4 = (q) =>
+              o.l
+                ? Math.max(
+                    0,
+                    Math.min(
+                      1,
+                      (Math.max(Math.abs(q.x - lx) - lw, Math.abs(q.y - ly) - 14) - 4) / 12,
+                    ),
+                  )
+                : 1;
+          const whole = document.createElementNS(NS, "path");
+          whole.setAttribute("d", o.d);
+          const len = whole.getTotalLength(),
+            halo = o.parts.map((d) => el(d, "halo")),
+            ink = o.parts.map((d) => el(d, "p")),
+            T = Math.min(2000, 900 + len * 1.3);
+          if (!calm) {
+            const t = mk("div", "tok", b.el);
+            b.el.insertBefore(t, b.labels);
+            toks.push(t);
+            const ls = ink.map((p) => p.getTotalLength()),
+              from = ink.map((p, i) => (i ? len - ls[i] : 0)),
+              dot = [],
+              keys = ink.map(() => []);
+            for (let i = 0; i <= 40; i++) {
+              const e = i / 40,
+                s = e * e * (3 - 2 * e),
+                q = whole.getPointAtLength(len * s);
+              dot.push({
+                transform: `translate(${q.x}px,${q.y}px)`,
+                opacity: (i < 3 ? i / 3 : i > 36 ? (40 - i) / 4 : 1) * clear4(q),
+              });
+              ink.forEach((p, n) =>
+                keys[n].push({
+                  strokeDasharray: ls[n] + " 9999",
+                  strokeDashoffset: ls[n] - Math.max(0, Math.min(ls[n], len * s - from[n])),
+                }),
+              );
+            }
+            const run = [...ink, ...halo].map((p, i) =>
+              p.animate(keys[i % ink.length], { duration: T, fill: "both" }),
+            );
+            await t.animate(dot, { duration: T, fill: "both" }).finished.catch(() => {});
+            t.remove();
+            run.forEach((a) => a.cancel());
+          }
+          ink.at(-1).setAttribute("marker-end", b.lit.mark);
+        }
+      }
+
+      /* ---------- a walk: the camera follows the sentences ---------- */
+      let walking = null,
+        run = 0;
+      async function step(s, alive) {
+        await turn(async () => {
+          if (!alive() || !B[s.board]?.L) return;
+          await goTo(s.board);
+          if (!alive()) return;
+          clear();
+          if (B[cur].kind == "code") {
+            const pre = B[cur].el.querySelector("pre");
+            if (s.from_line) {
+              const c = B[cur].code,
+                to = s.to_line || s.from_line;
+              pre.classList.add("sel");
+              for (let l = s.from_line; l <= to; l++)
+                pre.querySelector(`[data-l="${l}"]`)?.classList.add("h");
+              const y = 49 + 14 + (s.from_line - c.from) * 23,
+                h = (to - s.from_line + 1) * 23;
+              aim = () => fit({ x: 0, y: y - 120, w: B[cur].L.w, h: Math.max(560, h + 320) }, 1);
+            } else aim = () => home(cur);
+            return move(aim());
+          }
+          const lit = (s.edges || []).filter((k) => B[cur].ee[k]),
+            ids = [
+              ...new Set([
+                ...(s.nodes || []),
+                ...lit.flatMap((k) => [B[cur].ee[k].from, B[cur].ee[k].to]),
+              ]),
+            ].filter((k) => B[cur].ne[k]);
+          if (ids.length) {
+            dim(ids, lit);
+            shine(ids);
+            aim = () => near(area(ids));
+          } else aim = () => home(cur);
+          await move(aim());
+          light(lit, ids, alive);
+        });
+      }
+      const WORD = 320,
+        words = (s) => s.trim().split(/\s+/),
+        flat = (s) =>
+          s
+            .toLowerCase()
+            .replace(/[^a-z0-9' ]/g, " ")
+            .split(/\s+/)
+            .filter(Boolean);
+      /* the word of the spoken text where each step begins */
+      function starts(steps, text) {
+        const w = flat(text),
+          all = steps.reduce((a, s) => a + flat(s.say).length, 0);
+        let sum = 0,
+          from = 0;
+        return steps.map((s, i) => {
+          const f = flat(s.say),
+            guess = Math.round((sum / all) * w.length);
+          sum += f.length;
+          if (!i) return 0;
+          const head = f.slice(0, 5);
+          let best = -1,
+            hit = 2;
+          for (let j = from; j < w.length; j++) {
+            const n = head.filter((x) => w.slice(j, j + 6).includes(x)).length;
+            if (n > hit && w[j] == head[0]) {
+              hit = n;
+              best = j;
+            }
+          }
+          const r = Math.max(from, best < 0 ? guess : best);
+          from = r;
+          return r;
+        });
+      }
+      function onWalk(steps) {
+        const me = ++run,
+          alive = () => me == run;
+        walking = { steps, alive, begun: false };
+        const w = walking;
+        setTimeout(
+          async () => {
+            if (w.begun || !alive()) return;
+            w.begun = true;
+            for (const s of steps) {
+              if (!alive()) return;
+              const moving = step(s, alive);
+              if (!call) caption(s.say, alive);
+              await Promise.all([moving, wait(words(s.say).length * WORD + 700)]);
+            }
+            if (alive()) finish();
+          },
+          call ? 9000 : 0,
+        );
+      }
+      function finish() {
+        walking = null;
+        mood(call ? "listen" : "idle");
+        turn(() => {
+          if (walking || !B[cur]?.L || B[cur].kind == "code") return;
+          aim = () => home(cur);
+          return move(home(cur));
+        });
+      }
+      function follow(text) {
+        const w = walking;
+        if (!w || w.begun) return;
+        const said = new Set(w.steps.flatMap((s) => flat(s.say))),
+          t = flat(text);
+        if (t.length < 4 || t.filter((x) => said.has(x)).length / t.length < 0.4) return;
+        w.begun = true;
+        const at = starts(w.steps, text);
+        let when = -9e3;
+        w.steps.forEach((s, i) => {
+          when = Math.max(
+            0,
+            when + 2600,
+            at[i] * WORD - 500 - (i && w.steps[i - 1].board != s.board ? 1200 : 0),
+          );
+          setTimeout(() => {
+            w.now = i;
+            if (w.alive()) step(s, () => w.alive() && w.now == i);
+          }, when);
+        });
+        setTimeout(() => w.alive() && finish(), Math.max(when + 3500, t.length * WORD + 1200));
+      }
+
+      /* ---------- the call: captions and the light on the right ---------- */
+      let call = false,
+        voice = 0;
+      /* every word on this page that is not on the board comes from Kandev, in the person's language */
+      let WORDS = { ask: "", hint: "", idle: "", listen: "", think: "", talk: "", thinking: "" };
+      function mood(s) {
+        orb.dataset.s = s;
+        orb.setAttribute("aria-label", WORDS[s]);
+        const w = $("say"),
+          t = s == "think";
+        if (t || w.classList.contains("wait")) w.textContent = t ? WORDS.thinking : "";
+        w.classList.toggle("wait", t);
+      }
+      async function caption(text, alive) {
+        mood("talk");
+        for (const part of text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)|[.!?]+\S*/g) || [text]) {
+          if (!alive()) return;
+          $("say").innerHTML = "";
+          const ws = words(part).map((w) => {
+            const s = mk("span", "", $("say"));
+            s.textContent = w + " ";
+            return s;
+          });
+          for (const s of ws) {
+            if (!alive()) return;
+            s.classList.add("d");
+            await wait(WORD);
+          }
+        }
+      }
+      const ON = {
+        look: (m) => {
+          look = m.look;
+          wear();
+        },
+        words: (m) => {
+          WORDS = m.words;
+          $("ask").textContent = WORDS.ask;
+          $("hint").textContent = WORDS.hint;
+          mood(orb.dataset.s);
+        },
+        boards: (m) => {
+          if (m.wiped) {
+            run++;
+            walking = null;
+          }
+          return turn(async () => {
+            const st = $("stage");
+            if (!m.wiped) return show(m.boards);
+            st.style.opacity = 0;
+            await wait(700);
+            for (const id in B) {
+              B[id].el.remove();
+              delete B[id];
+            }
+            cur = "root";
+            pose = aim = null;
+            await show(m.boards);
+            st.style.opacity = 1;
+          });
+        },
+        walk: (m) => onWalk(m.steps),
+        call: (m) => {
+          call = m.live;
+          mood(call ? "listen" : "idle");
+          $("you").textContent = "";
+          $("say").textContent = "";
+        },
+        /* a small sound of agreement is not an interruption */
+        heard: (m) => {
+          call = true;
+          if (
+            /^(?:(?:m+|m+-?hm+|uh-?huh|uh|um|hm+|ok|okay|right|yeah)[\s.,!]*)+$/i.test(
+              m.text.trim(),
+            ) &&
+            orb.dataset.s == "talk"
+          )
+            return;
+          voice++;
+          if (walking?.begun) {
+            run++;
+            walking = null;
+          }
+          $("empty").style.opacity = 0;
+          $("you").textContent = `“${m.text}”`;
+          $("say").innerHTML = "";
+          mood("listen");
+        },
+        /* typed, without a call */
+        asked: (m) => {
+          voice++;
+          run++;
+          walking = null;
+          $("empty").style.opacity = 0;
+          $("you").textContent = `“${m.text}”`;
+          $("say").innerHTML = "";
+          mood("think");
+        },
+        told: async (m) => {
+          if (walking) return;
+          const v = ++voice,
+            alive = () => v == voice;
+          await caption(m.text, alive);
+          if (alive()) mood(call ? "listen" : "idle");
+        },
+        working: () => mood("think"),
+        /* the turn ended; words still being shown finish on their own */
+        quiet: () => {
+          if (orb.dataset.s == "think") mood(call ? "listen" : "idle");
+        },
+        /* Claude Code writes old filler lines together with the answer: only the newest is still being said */
+        spoken: async (m) => {
+          call = true;
+          const v = ++voice,
+            alive = () => v == voice;
+          follow(m.text);
+          await caption(m.text, alive);
+          if (alive()) mood("listen");
+        },
+      };
+      /* Kandev holds this page in a frame, sends it everything, and starts when it says it is ready */
+      addEventListener("message", (e) => {
+        if (e.source != parent || e.origin != location.origin) return;
+        ON[e.data?.type]?.(e.data);
+      });
+      document.fonts
+        .load("14px Inter")
+        .then(() => document.fonts.ready)
+        .then(() => parent.postMessage({ type: "ready" }, location.origin));
+      addEventListener("resize", () =>
+        turn(() => {
+          if (!pose) return;
+          pose = aim ? aim() : home(cur);
+          rest();
+        }),
+      );
+      window.__t = {
+        B,
+        get cur() {
+          return cur;
+        },
+        get moving() {
+          return !!mv;
+        },
+        get walking() {
+          return !!walking;
+        },
+        idle: () => lane,
+      };
+    </script>
+  </body>
+</html>

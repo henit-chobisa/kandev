@@ -615,7 +615,7 @@ func (s *Service) sessionHasKnownIdleWork(ctx context.Context, sessionID string)
 }
 
 func (s *Service) sessionHasKnownIdleWorkBeyondTurn(ctx context.Context, sessionID string, runtimeAbsent bool) bool {
-	if s == nil || s.agentManager == nil || sessionID == "" ||
+	if s == nil || s.agentManager == nil || sessionID == "" || s.isOnVoiceCall(sessionID) ||
 		(s.lspLeases != nil && s.lspLeases.HasActiveLSPLease(sessionID)) || s.hasKnownBackgroundWork(sessionID) {
 		return true
 	}

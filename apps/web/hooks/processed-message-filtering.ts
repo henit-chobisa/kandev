@@ -10,6 +10,7 @@ import {
   type PendingClarificationScope,
 } from "@/lib/utils/pending-clarification";
 import { isDismissedGitPushErrorMessage } from "@/lib/utils/git-push-error-message";
+import { hideMessagesShownInCalls } from "@/components/task/chat/voice-call/record";
 import {
   isAutomaticPermissionPresentation,
   permissionPresentationFromMetadata,
@@ -472,7 +473,7 @@ export function filterVisibleMessages(
   isPassthrough = false,
 ): Message[] {
   const activeClarification = findActiveClarification(messages, scope);
-  const filtered = messages.filter((message) => {
+  const filtered = hideMessagesShownInCalls(messages).filter((message) => {
     if (isPassthrough && isEmptyTurnNotice(message)) return false;
     if (isDismissedGitPushErrorMessage(message)) return false;
     if (subagentChildIds.has(message.id) || isSetupScriptMessage(message)) return false;

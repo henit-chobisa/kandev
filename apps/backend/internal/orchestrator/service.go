@@ -771,6 +771,7 @@ type Service struct {
 	config                    ServiceConfig
 	logger                    *logger.Logger
 	eventBus                  bus.EventBus
+	thinkingBoard             ThinkingBoard
 	taskRepo                  scheduler.TaskRepository
 	repo                      sessionExecutorStore
 	promptTargets             taskPullRequestTargetStore
@@ -789,6 +790,7 @@ type Service struct {
 
 	// Message queue service for queueing messages while agent is running
 	messageQueue                   *messagequeue.Service
+	voiceCalls                     VoiceCalls // nil until wired
 	managedInputStorage            messagequeue.ManagedInputStorage
 	passthroughDispatchMu          sync.Mutex
 	passthroughDispatches          map[string]map[*passthroughDispatchToken]struct{}

@@ -1049,6 +1049,7 @@ const stopReasonTerminalRuntimeReclaim = "terminal runtime reclaim"
 //
 // Returns nil if no execution exists for the session (idempotent).
 func (m *Manager) CleanupStaleExecutionBySessionID(ctx context.Context, sessionID string) error {
+	m.endVoiceCallBeforeAgentChange(ctx, sessionID, "the task moved")
 	execution, exists := m.executionStore.GetBySessionID(sessionID)
 	if !exists {
 		return nil // No execution to clean up
@@ -1068,6 +1069,9 @@ func (m *Manager) CleanupStaleExecutionBySessionIDIfCurrent(
 ) error {
 	if sessionID == "" || expectedExecutionID == "" {
 		return nil
+	}
+	if execution, ok := m.executionStore.GetBySessionID(sessionID); ok && execution.ID == expectedExecutionID {
+		m.endVoiceCallBeforeAgentChange(ctx, sessionID, "the task moved")
 	}
 	_, err := m.doSerializedExecution(ctx, sessionID, func(sharedCtx context.Context) (interface{}, error) {
 		execution, exists := m.executionStore.GetBySessionID(sessionID)

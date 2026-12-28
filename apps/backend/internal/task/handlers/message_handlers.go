@@ -368,6 +368,15 @@ func (h *MessageHandlers) prepareDirectPrompt(
 	return prepared, trustedContext, true
 }
 
+// voiceCallID returns the voice call holding the session, or "".
+func (h *MessageHandlers) voiceCallID(sessionID string) string {
+	calls, ok := h.orchestrator.(interface{ VoiceCallID(string) string })
+	if !ok {
+		return ""
+	}
+	return calls.VoiceCallID(sessionID)
+}
+
 // RegisterMessageRoutes registers message HTTP + WebSocket handlers
 func RegisterMessageRoutes(
 	router *gin.Engine,
@@ -928,7 +937,7 @@ func (h *MessageHandlers) wsAddMessage(ctx context.Context, msg *ws.Message) (*w
 	// steering is enabled and this session's agent advertised the capability,
 	// deliver the message into the running turn instead of blocking. Flag-off or
 	// an unadvertised agent leaves this false, so behavior is unchanged.
-	steer := h.orchestrator != nil &&
+	steer := h.orchestrator != nil && h.voiceCallID(sessionResp.Session.ID) == "" &&
 		h.orchestrator.SteerEligible(sessionResp.Session.ID, sessionResp.Session.State)
 	if !steer {
 		if wsErr := h.errorForBlockedMessageSession(msg, sessionResp.Session.ID, sessionResp.Session.State); wsErr != nil {
@@ -951,6 +960,11 @@ func (h *MessageHandlers) wsAddMessage(ctx context.Context, msg *ws.Message) (*w
 		WithAttachments(req.Attachments).
 		WithContextFiles(req.ContextFiles).
 		WithEntityReferences(req.EntityReferences)
+	// A voice call types the message into Claude's terminal: verbatim, like a
+	// passthrough prompt, and marked with the call that shows it.
+	meta.VoiceCallID = h.voiceCallID(req.TaskSessionID)
+	onCall := meta.VoiceCallID != ""
+	verbatim := sessionResp.Session.IsPassthrough || onCall
 
 	// The first prompt on a new or eager Quick Chat session is the kanban "type
 	// in chat to start the agent" path. Wrap with the Kandev MCP system block before persisting
@@ -968,7 +982,7 @@ func (h *MessageHandlers) wsAddMessage(ctx context.Context, msg *ws.Message) (*w
 	// the agent CLI's TTY and the user sees it verbatim — they don't want a
 	// wall of MCP-tool boilerplate prepended to "hello".
 	preparedContent, trustedPromptContext, promptReferencesPrepared := h.prepareDirectPrompt(
-		ctx, req.Content, sessionResp.Session.IsPassthrough,
+		ctx, req.Content, verbatim,
 	)
 	req.promptReferencesPrepared = promptReferencesPrepared
 	storedContent := preparedContent
@@ -988,7 +1002,7 @@ func (h *MessageHandlers) wsAddMessage(ctx context.Context, msg *ws.Message) (*w
 	// refuses the new turn.
 	atomicQueuedTaskFeedback := len(req.PlanCommentRefs) > 0 || len(req.PreviewFeedbackRefs) > 0
 	initialTaskBriefEligible := eligibleForInitialTaskBrief(
-		task, sessionResp, configMode, startCreatedSession, hasMessageContent,
+		task, sessionResp, configMode || onCall, startCreatedSession, hasMessageContent,
 	)
 	if initialTaskBriefEligible && sessionResp.Session.State == models.TaskSessionStateWaitingForInput {
 		hasPromptHistory, historyErr := h.service.HasUserPromptHistory(admissionCtx, req.TaskSessionID)
@@ -1017,6 +1031,7 @@ func (h *MessageHandlers) wsAddMessage(ctx context.Context, msg *ws.Message) (*w
 			req.builtinPackages = profile.BuiltinPackages
 		}
 	}
+	titleOwner = titleOwner && !onCall
 	if (startCreatedSession || titleOwner) && hasMessageContent {
 		// The first prompt on a new or eager Quick Chat session is the kanban
 		// "type in chat to start the agent" path. Wrap with the Kandev MCP

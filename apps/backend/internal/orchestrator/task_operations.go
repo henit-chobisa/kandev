@@ -4739,7 +4739,8 @@ func (s *Service) ensureSessionRunningWithAttemptAndBinding(
 		return nil, fmt.Errorf("failed to determine office task status: %w", err)
 	}
 
-	if s.sessionAlreadyPromptReady(ctx, sessionID) {
+	// A voice call holds the agent; prompts are typed into the call.
+	if s.isOnVoiceCall(sessionID) || s.sessionAlreadyPromptReady(ctx, sessionID) {
 		return nil, nil
 	}
 
@@ -9782,7 +9783,7 @@ func (s *Service) effectivePromptForSessionWithConfigMode(
 	if planMode {
 		effectivePrompt = sysprompt.InjectPlanMode(effectivePrompt)
 	}
-	return effectivePrompt
+	return s.withThinkingBoard(session, effectivePrompt)
 }
 
 var (
@@ -11950,6 +11951,9 @@ func (s *Service) CancelAgent(ctx context.Context, sessionID string) (err error)
 	if s.repo == nil {
 		return errors.New("cancel agent: repository is not configured")
 	}
+	if s.isOnVoiceCall(sessionID) {
+		return s.voiceCalls.Cancel(ctx, sessionID)
+	}
 	var operation *cancelOperation
 	var owner bool
 	var action *cancellationAction
@@ -11973,7 +11977,11 @@ func (s *Service) CancelAgent(ctx context.Context, sessionID string) (err error)
 		return err
 	}
 	go s.runExplicitCancellation(ctx, sessionID, operation)
-	return operation.wait(ctx)
+	if err := operation.wait(ctx); err != nil {
+		return err
+	}
+	s.startWaitingVoiceCall(sessionID)
+	return nil
 }
 
 func (s *Service) runExplicitCancellation(requestCtx context.Context, sessionID string, operation *cancelOperation) {

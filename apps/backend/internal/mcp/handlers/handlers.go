@@ -40,6 +40,7 @@ import (
 	taskrepository "github.com/kandev/kandev/internal/task/repository"
 	taskrepo "github.com/kandev/kandev/internal/task/repository/sqlite"
 	"github.com/kandev/kandev/internal/task/service"
+	"github.com/kandev/kandev/internal/thinkingboard"
 	usermodels "github.com/kandev/kandev/internal/user/models"
 	workflowctrl "github.com/kandev/kandev/internal/workflow/controller"
 	workflowmodels "github.com/kandev/kandev/internal/workflow/models"
@@ -324,6 +325,7 @@ type Handlers struct {
 	walkthroughService     *service.WalkthroughService
 	sessionLauncher        SessionLauncher
 	taskStopper            TaskStopper
+	thinkingBoard          *thinkingboard.Service
 	unblockedLauncher      UnblockedTaskLauncher
 	externalSessionControl ExternalSessionControl
 	titleBranchRenamer     TaskTitleBranchRenamer
@@ -500,6 +502,11 @@ func (h *Handlers) SetPromptReader(reader PromptReader) {
 // blockers a direct parent just edited away.
 func (h *Handlers) SetUnblockedTaskLauncher(launcher UnblockedTaskLauncher) {
 	h.unblockedLauncher = launcher
+}
+
+// SetThinkingBoard wires the board a person and the agent think on.
+func (h *Handlers) SetThinkingBoard(board *thinkingboard.Service) {
+	h.thinkingBoard = board
 }
 
 // SetTaskStopper wires the orchestrator-owned halt operation.
@@ -685,6 +692,9 @@ func (h *Handlers) registerTaskPlanHandlers(d *guardedMCPDispatcher) {
 	d.RegisterFunc(ws.ActionMCPGetWalkthrough, h.handleGetWalkthrough)
 	d.RegisterFunc(ws.ActionMCPDeleteWalkthrough, h.handleDeleteWalkthrough)
 	d.RegisterFunc(ws.ActionMCPOpenPanel, h.handleOpenPanel)
+	d.RegisterFunc(ws.ActionMCPDrawBoard, h.handleThinkingBoard)
+	d.RegisterFunc(ws.ActionMCPWalkBoard, h.handleThinkingBoard)
+	d.RegisterFunc(ws.ActionMCPReadBoard, h.handleThinkingBoard)
 	// Plain actions let the web UI backfill or remove the current walkthrough
 	// when its subscription was established after the creation event.
 	d.RegisterFunc(ws.ActionTaskWalkthroughGet, h.handleGetWalkthrough)

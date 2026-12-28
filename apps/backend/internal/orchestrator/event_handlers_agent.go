@@ -1153,6 +1153,10 @@ func (s *Service) handleAgentReady(ctx context.Context, data watcher.AgentEventD
 		}
 	}
 
+	if s.settleVoiceCallIdle(ctx, data.TaskID, data.SessionID, session) {
+		return
+	}
+
 	// A turn completed successfully — clear any transient retry budget so a
 	// later, unrelated provider overload starts its backoff fresh at attempt 1.
 	s.resetTransientRetry(data.SessionID)
@@ -1212,6 +1216,7 @@ func (s *Service) handleAgentReady(ctx context.Context, data watcher.AgentEventD
 	// Fresh moves are claimed with an exact-row comparison before application.
 	// See pending_move_reaper.go.
 	if s.handlePendingMoveAtAgentReady(ctx, data.TaskID, data.SessionID, session) {
+		s.continueWaitingVoiceCall(ctx, data.TaskID, data.SessionID)
 		return
 	}
 
@@ -1234,7 +1239,10 @@ func (s *Service) handleAgentReady(ctx context.Context, data watcher.AgentEventD
 		// binding before workflow evaluation.
 		drainCtx = withoutWorkflowEffect(completionCtx)
 	}
-	if s.drainQueuedBeforeWorkflowTransition(drainCtx, data.TaskID, data.SessionID, session) {
+	// A waiting voice call starts here, before queued messages are dispatched:
+	// they are typed into the call once it is live.
+	voiceCallWaiting := s.hasWaitingVoiceCall(data.SessionID)
+	if !voiceCallWaiting && s.drainQueuedBeforeWorkflowTransition(drainCtx, data.TaskID, data.SessionID, session) {
 		return
 	}
 	settlementCtx := context.WithoutCancel(completionCtx)
@@ -1248,7 +1256,10 @@ func (s *Service) handleAgentReady(ctx context.Context, data watcher.AgentEventD
 	}
 
 	completionFollowUp := models.IsCompletionFollowUpSession(session.Metadata)
-	if completionFollowUp {
+	switch {
+	case voiceCallWaiting && s.hasQueuedMessage(ctx, data.SessionID):
+		s.setSessionWaitingForInput(ctx, data.TaskID, data.SessionID, session)
+	case completionFollowUp:
 		// A completed task's explicit follow-up turn is conversational only. It
 		// must become promptable again without re-evaluating the final step's
 		// workflow actions or changing the task's completed state.
@@ -1257,7 +1268,7 @@ func (s *Service) handleAgentReady(ctx context.Context, data watcher.AgentEventD
 				zap.String("task_id", data.TaskID), zap.String("session_id", data.SessionID), zap.Error(err))
 		}
 		s.setSessionWaitingForInput(ctx, data.TaskID, data.SessionID, session)
-	} else {
+	default:
 		// Check for workflow transition based on session's current step.
 		// Uses the engine when available; falls back to legacy evaluation.
 		// The ViaEngine method handles setSessionWaitingForInput internally when no transition occurs.
@@ -1282,11 +1293,16 @@ func (s *Service) handleAgentReady(ctx context.Context, data watcher.AgentEventD
 		// Skip the queued-message check to avoid racing with that auto-start goroutine —
 		// both would try to call PromptTask and the loser's queued message would be lost.
 		if transitioned {
+			s.continueWaitingVoiceCall(ctx, data.TaskID, data.SessionID)
 			s.logger.Debug("workflow transition occurred, skipping queued message check",
 				zap.String("task_id", data.TaskID),
 				zap.String("session_id", data.SessionID))
 			return
 		}
+	}
+	if voiceCallWaiting {
+		s.startWaitingVoiceCall(data.SessionID)
+		return
 	}
 
 	// Passthrough sessions: deliver queued messages via PTY stdin instead of ACP.
