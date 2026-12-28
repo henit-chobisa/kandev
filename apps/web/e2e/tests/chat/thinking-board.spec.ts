@@ -81,6 +81,21 @@ test.describe("Thinking board", () => {
     await ask(testPage, call("walk_board_kandev", { steps: STEPS }));
     await expect(page.locator("#say", { hasText: STEPS[0].say })).toBeVisible();
 
+    // The person can take the board: drag it, zoom it, and the keyboard stays with Kandev.
+    const card = async () => (await drawn.boundingBox())!;
+    const before = await card();
+    await testPage.mouse.move(400, 500);
+    await testPage.mouse.down();
+    await testPage.mouse.move(460, 530, { steps: 4 });
+    await testPage.mouse.up();
+    const dragged = await card();
+    expect(dragged.x - before.x).toBeCloseTo(60, 0);
+    expect(dragged.y - before.y).toBeCloseTo(30, 0);
+    await testPage.keyboard.down("Control");
+    await testPage.mouse.wheel(0, -40);
+    await testPage.keyboard.up("Control");
+    await expect.poll(async () => (await card()).width).toBeGreaterThan(before.width * 1.2);
+
     await testPage.keyboard.press("Escape");
     await expect(board).toHaveCount(0);
     await open.click();

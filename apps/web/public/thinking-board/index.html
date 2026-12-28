@@ -93,6 +93,13 @@
           system-ui,
           sans-serif;
         -webkit-font-smoothing: antialiased;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+      body.held {
+        cursor: grabbing;
       }
       #stage {
         position: fixed;
@@ -1564,6 +1571,7 @@
         if (!B[cur]) {
           cur = "root";
           pose = null;
+          held = false;
         }
         const before = B[cur].key;
         for (const id of order) await build(data, id);
@@ -1581,7 +1589,7 @@
         if (B[cur].key != before && !walking) {
           clear();
           aim = () => home(cur);
-          await move(home(cur));
+          await lead();
         } else if (B[cur].key != before) clear();
       }
 
@@ -1589,7 +1597,8 @@
       let cur = "root",
         pose = null,
         aim = null,
-        mv = null;
+        mv = null,
+        held = false;
       const view = () => {
         const IN =
           innerWidth > 640 ? { l: 40, t: 96, r: 40, b: 158 } : { l: 20, t: 134, r: 20, b: 150 };
@@ -1699,16 +1708,113 @@
           ks[inn].push({ transform: css(pi), opacity: ss(0.14, 0.4, f) });
           ks[up].push({ transform: css(pu), opacity: 1 - ss(0.3, 0.66, f) });
         }
-        mv = Object.keys(ks).map((l) => {
+        const runs = Object.keys(ks).map((l) => {
           B[l].el.classList.add("on");
           return B[l].el.animate(ks[l], { duration: T, easing: "linear", fill: "both" });
         });
-        await Promise.all(mv.map((m) => m.finished));
+        const mine = (mv = {
+          crosses: !!inn,
+          now: () => at(a, b, calm ? 1 : Math.min(1, (runs[0].currentTime || 0) / T)),
+          stop: () => runs.forEach((m) => m.cancel()),
+        });
+        /* a hand on the board stops the move; the hand has set the pose then */
+        await Promise.all(runs.map((m) => m.finished)).catch(() => {});
+        if (mv != mine) return;
         pose = b;
         rest();
-        mv.forEach((m) => m.cancel());
         mv = null;
+        mine.stop();
       }
+      /* Claude moves the camera, unless the person has taken it */
+      const lead = async () => {
+        if (!held) await move(aim());
+      };
+
+      /* ---------- the person's hand: drag, scroll and pinch ---------- */
+      const within = (x, a, b) => Math.max(a, Math.min(b, x));
+      /* moves the board by dx, dy and zooms it by `by` around the point x, y; the middle of the view never leaves the board */
+      function steer(dx, dy, by = 1, x = 0, y = 0) {
+        if (!pose || !B[cur]?.L?.w || mv?.crosses || $("empty").style.opacity == 1) return;
+        if (mv) {
+          const m = mv;
+          pose = m.now();
+          mv = null;
+          rest();
+          m.stop();
+        }
+        held = true;
+        const v = view(),
+          L = B[cur].L,
+          far = Math.exp(-home(cur).z),
+          k = Math.exp(-pose.z),
+          to = within(k * by, Math.min(k, far * 0.5), Math.max(k, 3));
+        pose = {
+          x: within(pose.x + (x - v.cx) / k - (x + dx - v.cx) / to, 0, L.w),
+          y: within(pose.y + (y - v.cy) / k - (y + dy - v.cy) / to, 0, L.h),
+          z: -Math.log(to),
+        };
+        rest();
+      }
+      const fingers = new Map();
+      const grip = () => {
+        const f = [...fingers.values()],
+          x = f.reduce((a, p) => a + p.x, 0) / f.length,
+          y = f.reduce((a, p) => a + p.y, 0) / f.length;
+        return { x, y, r: f.length > 1 ? Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y) : 0 };
+      };
+      addEventListener("pointerdown", (e) => {
+        if (e.button) return;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        document.body.setPointerCapture(e.pointerId);
+        document.body.classList.add("held");
+      });
+      addEventListener("pointermove", (e) => {
+        if (!fingers.has(e.pointerId)) return;
+        const a = grip();
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const b = grip();
+        steer(b.x - a.x, b.y - a.y, a.r && b.r ? b.r / a.r : 1, a.x, a.y);
+      });
+      for (const end of ["pointerup", "pointercancel"])
+        addEventListener(end, (e) => {
+          fingers.delete(e.pointerId);
+          document.body.classList.toggle("held", fingers.size > 0);
+        });
+      /* the ask field in Kandev keeps the keyboard */
+      addEventListener("mousedown", (e) => e.preventDefault());
+      addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const u = e.deltaMode ? 16 : 1;
+          /* a pinch on a trackpad comes as a scroll with ctrl */
+          if (e.ctrlKey || e.metaKey)
+            steer(0, 0, Math.exp(-within(e.deltaY * u, -40, 40) * 0.01), e.clientX, e.clientY);
+          else steer(-e.deltaX * u, -e.deltaY * u);
+        },
+        { passive: false },
+      );
+      /* Safari's engine, which the desktop app uses, has its own pinch events */
+      let pinch = 1;
+      addEventListener("gesturestart", (e) => {
+        e.preventDefault();
+        pinch = 1;
+      });
+      addEventListener("gesturechange", (e) => {
+        e.preventDefault();
+        if (fingers.size) return;
+        steer(0, 0, e.scale / pinch, e.clientX, e.clientY);
+        pinch = e.scale;
+      });
+      /* back to the whole board */
+      addEventListener("dblclick", () =>
+        turn(() => {
+          if (!pose) return;
+          held = false;
+          aim = () => home(cur);
+          return move(aim());
+        }),
+      );
       const chain = (x) => {
         const c = [];
         for (; x; x = B[x].up) c.unshift(x);
@@ -1878,6 +1984,7 @@
       async function step(s, alive) {
         await turn(async () => {
           if (!alive() || !B[s.board]?.L) return;
+          if (cur != s.board) held = false;
           await goTo(s.board);
           if (!alive()) return;
           clear();
@@ -1893,7 +2000,7 @@
                 h = (to - s.from_line + 1) * 23;
               aim = () => fit({ x: 0, y: y - 120, w: B[cur].L.w, h: Math.max(560, h + 320) }, 1);
             } else aim = () => home(cur);
-            return move(aim());
+            return lead();
           }
           const lit = (s.edges || []).filter((k) => B[cur].ee[k]),
             ids = [
@@ -1907,7 +2014,7 @@
             shine(ids);
             aim = () => near(area(ids));
           } else aim = () => home(cur);
-          await move(aim());
+          await lead();
           light(lit, ids, alive);
         });
       }
@@ -1949,6 +2056,8 @@
         const me = ++run,
           alive = () => me == run;
         walking = { steps, alive, begun: false };
+        /* a new explanation: Claude leads again */
+        held = false;
         const w = walking;
         setTimeout(
           async () => {
@@ -1971,7 +2080,7 @@
         turn(() => {
           if (walking || !B[cur]?.L || B[cur].kind == "code") return;
           aim = () => home(cur);
-          return move(home(cur));
+          return lead();
         });
       }
       function follow(text) {
@@ -2054,6 +2163,7 @@
             }
             cur = "root";
             pose = aim = null;
+            held = false;
             await show(m.boards);
             st.style.opacity = 1;
           });
@@ -2132,7 +2242,7 @@
       addEventListener("resize", () =>
         turn(() => {
           if (!pose) return;
-          pose = aim ? aim() : home(cur);
+          if (!held) pose = aim ? aim() : home(cur);
           rest();
         }),
       );

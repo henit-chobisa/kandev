@@ -127,7 +127,7 @@ function BoardScreen({ taskId, sessionId, onClose }: Ids & { onClose: () => void
         src={src}
         title={t("task:thinkingBoardTitle")}
         tabIndex={-1}
-        className="pointer-events-none absolute inset-0 h-full w-full border-0"
+        className="absolute inset-0 h-full w-full border-0"
       />
       <div className="absolute right-6 top-5 flex max-w-[calc(100%-3rem)] flex-col items-end gap-2">
         <div className="flex items-center gap-1.5">
