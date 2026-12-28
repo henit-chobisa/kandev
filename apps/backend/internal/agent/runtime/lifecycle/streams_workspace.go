@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.uber.org/zap"
@@ -9,33 +10,97 @@ import (
 	agentctl "github.com/kandev/kandev/internal/agent/runtime/agentctl"
 )
 
-// connectMCPStream opens the agent updates WebSocket for a PASSTHROUGH session
-// purely to drain the MCP request channel: the agentctl instance serves /mcp and
-// proxies tool calls to the backend over this stream, so without it kandev MCP
-// tool calls hang. Passthrough agents don't speak ACP, so no agent events arrive
-// here (the PTY drives the UI). On disconnect it only logs — it must NOT signal
-// promptDoneCh or OnStreamDisconnect (which would mark the execution failed);
-// passthrough completion is detected via PTY idle, and a normal session end
-// closing this stream is expected, not an error.
+// mcpStreamSettled is how long an MCP stream must live before a later drop gets
+// a fresh set of redial attempts.
+const mcpStreamSettled = time.Minute
+
+// connectMCPStream opens the agent updates WebSocket purely to drain the MCP
+// request channel: the agentctl instance serves /mcp and proxies tool calls to
+// the backend over this stream, so without it kandev MCP tool calls hang. It
+// serves PASSTHROUGH sessions and sessions whose agent a voice call parked;
+// neither has an ACP agent, so no agent events arrive here. A drop must NOT
+// signal promptDoneCh or OnStreamDisconnect (which would mark the execution
+// failed): passthrough completion is detected via PTY idle, and a normal
+// session end closing this stream is expected, not an error. A voice call
+// redials instead, because its Claude still needs the tools.
 func (sm *StreamManager) connectMCPStream(execution *AgentExecution) {
+	sm.dialMCPStream(execution, execution.startupAttemptSnapshot(), 0)
+}
+
+// dialMCPStream makes one dial for startupGeneration, which changes as soon as
+// the session's own agent comes back and takes the stream over.
+func (sm *StreamManager) dialMCPStream(execution *AgentExecution, startupGeneration uint64, attempt int) {
 	ctx := sm.streamContext(execution)
 	client, releaseClient := execution.AcquireAgentCtlClient()
 	if client == nil {
 		return
 	}
-	err := client.StreamUpdates(ctx, func(agentctl.AgentEvent) {}, sm.mcpHandlerFor(execution), func(disconnectErr error) {
-		if disconnectErr != nil {
-			sm.logger.Debug("passthrough MCP stream disconnected",
-				zap.String("execution_id", execution.ID),
-				zap.Error(disconnectErr))
+	after := sm.mcpStreamCursor(ctx, execution, client)
+	if attempt > 0 {
+		if execution.startupAttemptSnapshot() != startupGeneration {
+			releaseClient()
+			return
+		}
+		ctx = agentctl.WithExclusiveUpdatesDial(ctx)
+	}
+	connectedAt := time.Now()
+	err := client.StreamUpdatesFrom(ctx, func(agentctl.AgentEvent) {}, sm.mcpHandlerFor(execution), func(disconnectErr error) {
+		if disconnectErr == nil {
+			return
+		}
+		if time.Since(connectedAt) > mcpStreamSettled {
+			attempt = 0
+		}
+		sm.redialMCPStream(execution, startupGeneration, attempt, disconnectErr)
+	}, after)
+	releaseClient()
+	if err != nil && !errors.Is(err, agentctl.ErrUpdatesStreamAlreadyActive) {
+		sm.redialMCPStream(execution, startupGeneration, attempt, err)
+	}
+}
+
+// redialMCPStream dials again after a pause while a voice call still holds the
+// session's agent.
+func (sm *StreamManager) redialMCPStream(execution *AgentExecution, startupGeneration uint64, attempt int, cause error) {
+	fields := []zap.Field{zap.String("execution_id", execution.ID), zap.Int("attempt", attempt), zap.Error(cause)}
+	if execution.IsPassthrough || execution.startupAttemptSnapshot() != startupGeneration {
+		sm.logger.Debug("MCP stream disconnected", fields...)
+		return
+	}
+	backoff := sm.reattachBackoff
+	if backoff == nil {
+		backoff = defaultStreamReattachBackoff
+	}
+	if attempt >= len(backoff) {
+		sm.logger.Error("MCP stream lost; Kandev tools will not answer", fields...)
+		return
+	}
+	sm.logger.Warn("MCP stream dropped; dialing again", fields...)
+	sm.start(func() {
+		if sm.sleepOrStop(backoff[attempt]) {
+			sm.dialMCPStream(execution, startupGeneration, attempt+1)
 		}
 	})
-	releaseClient()
-	if err != nil {
-		sm.logger.Error("failed to connect passthrough MCP stream",
-			zap.String("execution_id", execution.ID),
-			zap.Error(err))
+}
+
+// mcpStreamCursor skips the stored agent events: nobody reads them on this
+// stream, the agent's own stream resumes from its saved cursor, and agentctl
+// refuses a replay from zero once the first events are pruned.
+func (sm *StreamManager) mcpStreamCursor(ctx context.Context, execution *AgentExecution, client *agentctl.Client) uint64 {
+	if execution.DeliveryMode != DurableDeliveryV1 {
+		return 0
 	}
+	streamID := execution.DeliveryStreamID
+	if streamID == "" {
+		streamID = execution.SessionID
+	}
+	status, err := client.GetDeliveryStatus(ctx, streamID)
+	if err != nil || status.Stream == nil {
+		sm.logger.Warn("no delivery cursor for the MCP stream",
+			zap.String("execution_id", execution.ID), zap.Error(err))
+		return 0
+	}
+	return status.Stream.HighWater
 }
 
 // buildWorkspaceCallbacks creates callbacks scoped to the agentctl client that

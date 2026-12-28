@@ -2125,7 +2125,10 @@
       document.fonts
         .load("14px Inter")
         .then(() => document.fonts.ready)
-        .then(() => parent.postMessage({ type: "ready" }, location.origin));
+        .then(() => {
+          /* Keep the braces: Safari makes a returned call a tail call, and then the message seems to come from Kandev itself */
+          parent.postMessage({ type: "ready" }, location.origin);
+        });
       addEventListener("resize", () =>
         turn(() => {
           if (!pose) return;

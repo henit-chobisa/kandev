@@ -24,7 +24,8 @@ import { useBoardPage } from "./use-board-page";
 
 type Ids = { taskId: string; sessionId: string };
 
-const PAGE = `${import.meta.env.BASE_URL}thinking-board/index.html`;
+// The first release let browsers keep this page for a year; "?v=2" gets past that copy.
+const PAGE = `${import.meta.env.BASE_URL}thinking-board/index.html?v=2`;
 
 function AskForm({ taskId, sessionId, onAsked }: Ids & { onAsked: (text: string) => void }) {
   const { t } = useTranslation();

@@ -120,14 +120,16 @@ func TestHandlerRevalidatesManifestButKeepsAssetsImmutable(t *testing.T) {
 	t.Parallel()
 
 	handler := NewHandler(fstest.MapFS{
-		"index.html":             {Data: []byte("<html><head></head><body></body></html>")},
-		"manifest.webmanifest":   {Data: []byte(`{"name":"Kandev"}`)},
-		"assets/index-abc123.js": {Data: []byte("1")},
+		"index.html":                {Data: []byte("<html><head></head><body></body></html>")},
+		"manifest.webmanifest":      {Data: []byte(`{"name":"Kandev"}`)},
+		"assets/index-abc123.js":    {Data: []byte("1")},
+		"thinking-board/index.html": {Data: []byte("<html></html>")},
 	})
 
 	for path, want := range map[string]string{
-		"/manifest.webmanifest":   "no-cache",
-		"/assets/index-abc123.js": "public, max-age=31536000, immutable",
+		"/manifest.webmanifest":      "no-cache",
+		"/thinking-board/index.html": "no-cache",
+		"/assets/index-abc123.js":    "public, max-age=31536000, immutable",
 	} {
 		resp := httptest.NewRecorder()
 		handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, path, nil))

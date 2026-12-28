@@ -141,9 +141,10 @@ func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 // HTTP cache: browsers decide on a new service worker or app manifest by
 // refetching these, and a day-old copy delays every deploy by a day.
 var revalidatedAssets = map[string]bool{
-	"sw.js":                true,
-	"manifest.webmanifest": true,
-	"offline.html":         true,
+	"sw.js":                     true,
+	"manifest.webmanifest":      true,
+	"offline.html":              true,
+	"thinking-board/index.html": true,
 }
 
 func (h *Handler) setAssetHeaders(w http.ResponseWriter, name string) {

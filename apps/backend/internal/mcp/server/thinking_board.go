@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/kandev/kandev/internal/thinkingboard"
@@ -25,6 +26,7 @@ const (
 	boardArgSteps   = "steps"
 	boardMaxLines   = 120
 	boardLineLength = 400
+	boardTimeout    = 20 * time.Second
 	boardTaskIDHelp = "Defaults to your current task when omitted. Only tasks within your reach."
 )
 
@@ -116,7 +118,15 @@ func (s *Server) boardHandler(
 		var reply struct {
 			Text string `json:"text"`
 		}
-		if err := s.backend.RequestPayload(ctx, action, payload, &reply); err != nil {
+		// A person is watching and often listening, so a lost line must not hold
+		// the agent's turn.
+		ctx, cancel := context.WithTimeout(ctx, boardTimeout)
+		defer cancel()
+		err = s.backend.RequestPayload(ctx, action, payload, &reply)
+		if errors.Is(err, context.DeadlineExceeded) {
+			return mcp.NewToolResultError("The board did not answer. Say so in one sentence, go on without it, and try it again on the next message."), nil
+		}
+		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 		return mcp.NewToolResultText(reply.Text), nil
