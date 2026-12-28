@@ -123,13 +123,25 @@ func (c *call) awaitPrompt() {
 	if time.Since(c.screen.since) < c.svc.timings.screenQuiet {
 		return
 	}
-	if !c.screen.trusted && asksForTrust(screen.String()) {
-		// The prompt opens on "No, exit": move down, then accept.
-		c.write("\x1b[B")
-		time.Sleep(c.svc.timings.tick)
-		c.write("\r")
-		c.screen.trusted, c.screen.since = true, time.Now()
+	switch readStartupQuestion(screen.String()[c.screen.answered:]) {
+	case questionLoading:
 		return
+	case questionPicked:
+		c.write("\r")
+		c.screen.answered, c.screen.moves, c.screen.since = screen.Len(), 0, time.Now()
+		return
+	case questionMove:
+		if c.screen.moves++; c.screen.moves > maxQuestionMoves {
+			c.fail(problemFailed, endTextClaudeAsks)
+			return
+		}
+		c.write("\x1b[B")
+		c.screen.since = time.Now()
+		return
+	case questionUnknown:
+		c.fail(problemFailed, endTextClaudeAsks)
+		return
+	case questionNone:
 	}
 	c.screen.typed = true
 	c.typeText("/voice call")

@@ -103,9 +103,52 @@ func conversationCwd(transcriptPath, fallback string) string {
 
 var terminalEscapes = regexp.MustCompile(`\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b.`)
 
-// asksForTrust reports whether the startup screen holds the folder trust prompt.
-func asksForTrust(screen string) bool {
+type startupQuestion int
+
+const (
+	questionNone    startupQuestion = iota // Claude waits at its own prompt
+	questionLoading                        // nothing to answer or type at yet
+	questionMove                           // the wanted option is on screen, not highlighted
+	questionPicked                         // the wanted option is highlighted
+	questionUnknown                        // only the owner can answer
+)
+
+const (
+	maxQuestionMoves   = 4
+	questionTailLength = 400
+)
+
+// startupAnswers are the options a call picks, as they read without spaces. In
+// a git worktree Claude asks about the repository instead of the folder.
+var startupAnswers = []string{"yes,itrustthisfolder", "yes,itrustthisrepository", "resumefullsession"}
+
+// readStartupQuestion reads the question at the end of the screen, if any.
+// Enter is only safe on a wanted option: the default closes Claude.
+func readStartupQuestion(screen string) startupQuestion {
 	text := terminalEscapes.ReplaceAllString(screen, "")
-	text = strings.Join(strings.Fields(text), "")
-	return strings.Contains(strings.ToLower(text), "trustthisfolder")
+	runes := []rune(strings.ToLower(strings.Join(strings.Fields(text), "")))
+	text = string(runes[max(0, len(runes)-questionTailLength):])
+	if strings.Contains(text, "andmyhomefolder") {
+		return questionUnknown
+	}
+	highlighted := text
+	if at := strings.LastIndex(text, "❯"); at >= 0 {
+		highlighted = strings.TrimLeft(text[at+len("❯"):], "0123456789.")
+	}
+	for _, answer := range startupAnswers {
+		if !strings.Contains(text, answer) {
+			continue
+		}
+		if strings.HasPrefix(highlighted, answer) {
+			return questionPicked
+		}
+		return questionMove
+	}
+	if strings.Contains(text, "entertoconfirm") {
+		return questionUnknown
+	}
+	if !strings.Contains(screen, "❯") {
+		return questionLoading
+	}
+	return questionNone
 }

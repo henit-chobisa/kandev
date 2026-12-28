@@ -20,6 +20,7 @@ const (
 	endTextCancelled    = "Call cancelled"
 	endTextNoConnect    = "Couldn't connect the call"
 	endTextClaudeClosed = "Claude closed unexpectedly"
+	endTextClaudeAsks   = "Claude is asking something first. Open this folder in Claude Code once, answer it, then call again"
 	endTextNoReopen     = "Couldn't reopen the session"
 	endTextRestarted    = "Kandev closed during the call"
 )
@@ -75,10 +76,11 @@ type call struct {
 }
 
 type screenState struct {
-	size    int
-	since   time.Time
-	trusted bool
-	typed   bool
+	size     int
+	since    time.Time
+	answered int // the screen's size when the last startup question was answered
+	moves    int
+	typed    bool
 }
 
 func (c *call) run() {

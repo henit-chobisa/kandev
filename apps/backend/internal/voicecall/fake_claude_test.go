@@ -87,22 +87,27 @@ func fakeClaude(args []string) {
 	raw.Stdin = os.Stdin
 	_ = raw.Run()
 	if mode == fakeModeTrust {
-		fmt.Print("Do you trust this folder?\r\n")
+		fmt.Print("Trust this repository?\r\n❯ No, exit\r\n  Yes, I trust this repository\r\nenter to confirm\r\n")
 		f.awaitTrust()
 	}
-	fmt.Print("> \r\n")
+	fmt.Print("❯ \r\n")
 	f.serve(mode)
 }
 
 func (f *fake) awaitTrust() {
 	seen := ""
 	buffer := make([]byte, 256)
+	moved := false
 	for !strings.Contains(seen, "\x1b[B\r") {
 		n, err := os.Stdin.Read(buffer)
 		if err != nil {
 			os.Exit(1)
 		}
 		seen += string(buffer[:n])
+		if !moved && strings.Contains(seen, "\x1b[B") {
+			moved = true
+			fmt.Print("  No, exit\r\n❯ Yes, I trust this repository\r\n")
+		}
 	}
 	appendLine(filepath.Join(f.config, "trusted"), "yes")
 }
