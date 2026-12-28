@@ -465,3 +465,20 @@ func TestRestartClosesCallsLeftOpen(t *testing.T) {
 	assert.NoDirExists(t, h.service.callsDir())
 	assert.False(t, h.service.IsOnCall(testSession))
 }
+
+func TestClaudeOpensTheCallBriefed(t *testing.T) {
+	h := newHarness(t, nil)
+	h.service.deps.Opening = func(_ context.Context, taskID string) (string, error) { return "where " + taskID + " stands", nil }
+	h.startLive()
+	h.waitFile("typed", "where "+testTask+" stands")
+	h.eventually("the opening turn", func(r record) bool { return r.TurnRunning })
+	h.row(turnDone)
+	h.eventually("an idle call", func(r record) bool { return !r.TurnRunning })
+	assert.True(t, h.service.TakeSettleOnly(testSession), "the opening moves no workflow step")
+
+	require.NoError(t, h.service.TypeIntoCall(context.Background(), testSession, "a real question"))
+	h.eventually("a running turn", func(r record) bool { return r.TurnRunning })
+	h.row(turnDone)
+	h.eventually("an idle call", func(r record) bool { return !r.TurnRunning })
+	assert.False(t, h.service.TakeSettleOnly(testSession), "a real turn does")
+}

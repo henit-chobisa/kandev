@@ -1,11 +1,14 @@
 package voicecall
 
 import (
+	"context"
 	"strings"
 	"time"
 
 	"go.uber.org/zap"
 )
+
+const openingWindow = 3 * time.Second
 
 // tickLive applies what Claude wrote since the last tick.
 func (c *call) tickLive() {
@@ -126,12 +129,38 @@ func (c *call) goLive() {
 	c.setState(stateLive)
 	if !c.rec.TurnRunning {
 		c.svc.sessionIdle(c.sessionID)
+		c.open()
 	}
+}
+
+// open lets Claude speak first, knowing where the work stands. A call without
+// an opening still works.
+func (c *call) open() {
+	if c.svc.deps.Opening == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), openingWindow)
+	defer cancel()
+	text, err := c.svc.deps.Opening(ctx, c.taskID)
+	if err != nil {
+		c.svc.logError("failed to brief the voice call", c.sessionID, err)
+		return
+	}
+	text = cleanInput(text)
+	if text == "" {
+		return
+	}
+	c.opening = true
+	c.turnStarted()
+	c.typeText(text)
 }
 
 func (c *call) turnStarted() {
 	c.cancelBy = time.Time{}
-	c.svc.markUnsettled(c.sessionID)
+	if !c.opening {
+		// The opening is no work of the agent, so no workflow step follows it.
+		c.svc.markUnsettled(c.sessionID)
+	}
 	c.rec.TurnRunning, c.dirty = true, true
 	c.svc.sessionBusy(c)
 }
@@ -141,7 +170,7 @@ func (c *call) turnEnded() {
 	if !c.rec.TurnRunning {
 		return
 	}
-	c.rec.TurnRunning, c.dirty = false, true
+	c.rec.TurnRunning, c.dirty, c.opening = false, true, false
 	switch c.rec.State {
 	case stateLive:
 		c.flush(true)

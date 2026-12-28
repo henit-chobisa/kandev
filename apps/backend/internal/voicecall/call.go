@@ -73,6 +73,7 @@ type call struct {
 	deadline   time.Time // connect, then exit
 	cancelBy   time.Time
 	news       string // told to Claude once it can listen
+	opening    bool   // the running turn is the call's own first message
 }
 
 type screenState struct {

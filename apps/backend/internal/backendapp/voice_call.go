@@ -40,6 +40,7 @@ func newVoiceCallService(
 	orchestratorSvc *orchestrator.Service, lifecycleMgr *lifecycle.Manager,
 	board *thinkingboard.Service, dataDir, hookURL string,
 ) *voicecall.Service {
+	briefing := callBriefing{tasks: taskRepo, summaries: taskSvc}
 	service := voicecall.NewService(voicecall.Deps{
 		Agent:    lifecycleMgr,
 		Sessions: orchestratorSvc,
@@ -50,9 +51,12 @@ func newVoiceCallService(
 			}
 			return nil
 		},
-		DataDir:      dataDir,
-		HookURL:      hookURL,
-		SystemPrompt: board.CallPrompt,
+		DataDir: dataDir,
+		HookURL: hookURL,
+		SystemPrompt: func(taskID string) string {
+			return fmt.Sprintf(callRules, taskID) + "\n\n" + board.CallPrompt(taskID)
+		},
+		Opening: briefing.opening,
 	}, log)
 	lifecycleMgr.SetVoiceCallGuard(service)
 	orchestratorSvc.SetVoiceCalls(service)
