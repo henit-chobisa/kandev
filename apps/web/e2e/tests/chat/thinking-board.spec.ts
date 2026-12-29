@@ -100,9 +100,7 @@ const call = (tool: string, args: object, server = "kandev-walkthroughs") =>
   `e2e:mcp:${server}:${tool}(${JSON.stringify(args)})`;
 
 async function ask(page: Page, text: string) {
-  const input = page
-    .getByTestId("thinking-board")
-    .getByRole("textbox", { name: "Ask Claude…" });
+  const input = page.getByTestId("thinking-board").getByRole("textbox", { name: "Ask Claude…" });
   await input.fill(text);
   await input.press("Enter");
   await expect(input).toHaveValue("");
@@ -118,8 +116,7 @@ test.describe("Thinking board", () => {
     const problems: string[] = [];
     testPage.on("pageerror", (error) => {
       // The fixture's own init script reads localStorage, which a sandboxed picture refuses.
-      if (!error.message.includes("The document is sandboxed"))
-        problems.push(error.message);
+      if (!error.message.includes("The document is sandboxed")) problems.push(error.message);
     });
 
     const task = await apiClient.createTaskWithAgent(
@@ -178,20 +175,14 @@ test.describe("Thinking board", () => {
     await testPage.keyboard.down("Control");
     await testPage.mouse.wheel(0, -40);
     await testPage.keyboard.up("Control");
-    await expect
-      .poll(async () => (await card()).width)
-      .toBeGreaterThan(before.width * 1.2);
+    await expect.poll(async () => (await card()).width).toBeGreaterThan(before.width * 1.2);
 
     // A small window keeps the board, as it was left, while the person uses Kandev.
     const full = await card();
-    await board
-      .getByRole("button", { name: "Keep the board in a small window" })
-      .click();
+    await board.getByRole("button", { name: "Keep the board in a small window" }).click();
     const small = testPage.getByTestId("thinking-board-small");
     await expect(small).toBeVisible();
-    await expect
-      .poll(async () => (await card()).width)
-      .toBeLessThan(full.width / 2);
+    await expect.poll(async () => (await card()).width).toBeLessThan(full.width / 2);
     const from = (await small.boundingBox())!;
     await testPage.mouse.move(from.x + 60, from.y + 90);
     await testPage.mouse.down();
@@ -209,9 +200,7 @@ test.describe("Thinking board", () => {
     await expect(open).toBeVisible();
     await small.click({ position: { x: 60, y: 90 } });
     await expect(small).toHaveCount(0);
-    await expect
-      .poll(async () => (await card()).width)
-      .toBeCloseTo(full.width, 0);
+    await expect.poll(async () => (await card()).width).toBeCloseTo(full.width, 0);
 
     await testPage.keyboard.press("Escape");
     await expect(board).toHaveCount(0);
@@ -222,20 +211,18 @@ test.describe("Thinking board", () => {
     await ask(testPage, call("draw_board_kandev", THINGS));
     const now = page.locator(".n.task", { hasText: "Thinking board" });
     await expect(now).toBeVisible();
-    await expect(
-      page.locator(".n.task", { hasText: "An old task" }),
-    ).toContainText("Not on this Kandev board");
-    await expect(
-      page.locator(".n.table td", { hasText: "two days" }),
-    ).toBeVisible();
+    await expect(page.locator(".n.task", { hasText: "An old task" })).toContainText(
+      "Not on this Kandev board",
+    );
+    await expect(page.locator(".n.table td", { hasText: "two days" })).toBeVisible();
     await expect(page.locator(".n.list li.done")).toHaveText("The page");
     await expect(page.locator(".n.diff .add")).toContainText("signIn");
     await expect(
       page.locator(".n.picture iframe").contentFrame().getByText("Log in"),
     ).toBeVisible();
-    await expect(
-      page.locator(".n.picture", { hasText: "The old page" }),
-    ).toContainText("Could not show missing.png");
+    await expect(page.locator(".n.picture", { hasText: "The old page" })).toContainText(
+      "Could not show missing.png",
+    );
 
     await ask(testPage, call("ask_user_question_kandev", QUESTION, "kandev"));
     const questions = board.getByTestId("thinking-board-questions");
@@ -252,10 +239,7 @@ test.describe("Thinking board", () => {
 
     await board.getByRole("button", { name: "Close the answer" }).click();
     const place = (await now.boundingBox())!;
-    await testPage.mouse.click(
-      place.x + place.width / 2,
-      place.y + place.height / 2,
-    );
+    await testPage.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
     await expect(small).toBeVisible();
     await small.getByRole("button", { name: "Close the board" }).click();
     await expect(board).toHaveCount(0);
