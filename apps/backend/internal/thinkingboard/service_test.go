@@ -50,7 +50,7 @@ func TestDraw(t *testing.T) {
 				require.Equal(t, "new", boards["root"].Nodes[0].text("tag"))
 			}},
 		{name: "a removed card takes its lines with it", drawing: Drawing{Remove: []string{"b"}}, says: "1 nodes, 0 lines"},
-		{name: "a new topic clears every board", drawing: Drawing{Replace: true, Nodes: []Item{card("z")}}, says: "1 nodes",
+		{name: "clearing everything leaves one board", drawing: Drawing{ClearAll: true, Nodes: []Item{card("z")}}, says: "1 nodes",
 			check: func(t *testing.T, boards Boards) { require.Len(t, boards, 1) }},
 		{name: "a card that opens a missing board is named", drawing: Drawing{Nodes: []Item{card("a", Item{"opens": "inside"})}}, says: "Still closed: inside"},
 		{name: "a board nothing opens is named", drawing: Drawing{Board: "lost", Nodes: []Item{card("q")}}, says: "Nobody can reach: lost"},
@@ -82,7 +82,7 @@ func TestDraw(t *testing.T) {
 			require.NoError(t, err)
 			require.Contains(t, reply, tc.says)
 			require.Len(t, page.updates, 2)
-			require.Equal(t, tc.drawing.Replace, page.updates[1].Wiped)
+			require.Equal(t, tc.drawing.ClearAll, page.updates[1].Wiped)
 			if tc.check != nil {
 				tc.check(t, after)
 			}
@@ -90,24 +90,43 @@ func TestDraw(t *testing.T) {
 	}
 }
 
-func TestStartingABoardAgainTakesWhatWasInsideIt(t *testing.T) {
+func TestClearing(t *testing.T) {
 	opens := func(id, board string) Item { return card(id, Item{"opens": board}) }
-	service, _ := openBoard(t)
-	for _, d := range []Drawing{
-		{Nodes: []Item{opens("a", "part"), opens("b", "shared")}},
-		{Board: "part", Nodes: []Item{opens("c", "old"), opens("d", "kept"), opens("e", "shared")}},
-		{Board: "old", Nodes: []Item{opens("f", "deep")}},
-		{Board: "deep", Nodes: []Item{opens("g", "old")}},
-		{Board: "kept", Nodes: []Item{card("h")}},
-		{Board: "shared", Nodes: []Item{card("i")}},
-		{Board: "part", Replace: true, Nodes: []Item{opens("j", "kept")}},
-	} {
-		_, err := service.Draw(t.Context(), "task", "session", d)
-		require.NoError(t, err)
+	cases := []struct {
+		name    string
+		drawing Drawing
+		left    []string
+		blank   string
+		refused bool
+	}{
+		{name: "only the board in front goes blank", drawing: Drawing{Board: "part", Replace: true}, left: []string{"deep", "part", "root"}, blank: "part"},
+		{name: "a board they are not looking at is safe", drawing: Drawing{Replace: true}, left: []string{"deep", "part", "root"}, refused: true},
+		{name: "the entire board goes when they ask", drawing: Drawing{Board: "part", ClearAll: true}, left: []string{"root"}, blank: "root"},
 	}
-	boards, err := service.Get("task")
-	require.NoError(t, err)
-	require.Equal(t, []string{"kept", "part", "root", "shared"}, boards.ids())
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			service, _ := openBoard(t)
+			for _, d := range []Drawing{
+				{Nodes: []Item{opens("a", "part")}},
+				{Board: "part", Nodes: []Item{opens("b", "deep")}},
+				{Board: "deep", Nodes: []Item{card("c")}},
+			} {
+				_, err := service.Draw(t.Context(), "task", "session", d)
+				require.NoError(t, err)
+			}
+			_, err := service.Walk(t.Context(), "task", "session", introduction("part", "b"))
+			require.NoError(t, err)
+
+			_, err = service.Draw(t.Context(), "task", "session", tc.drawing)
+			require.Equal(t, tc.refused, err != nil)
+			boards, err := service.Get("task")
+			require.NoError(t, err)
+			require.Equal(t, tc.left, boards.ids())
+			for id, board := range boards {
+				require.Equal(t, id == tc.blank, len(board.Nodes) == 0, id)
+			}
+		})
+	}
 }
 
 func TestWalkNamesOnlyWhatIsDrawn(t *testing.T) {

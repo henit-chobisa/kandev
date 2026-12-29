@@ -20,11 +20,13 @@ import (
 
 const (
 	boardArgBoard   = "board"
+	boardArgKind    = "kind"
 	boardArgFile    = "file"
 	boardArgTask    = "task"
 	boardArgFrom    = "from_line"
 	boardArgTo      = "to_line"
 	boardArgSteps   = "steps"
+	boardArgReplace = "replace"
 	boardMaxLines   = 120
 	boardLineLength = 400
 	boardTimeout    = 20 * time.Second
@@ -67,11 +69,12 @@ func (s *Server) registerThinkingBoardTools() {
 			mcp.WithString(mcpKeyTaskID, mcp.Description(boardTaskIDHelp)),
 			mcp.WithString(boardArgBoard, mcp.Description("Board id. \"root\" is the first one.")),
 			mcp.WithString("title", mcp.Description("What the picture is of, in plain words.")),
-			mcp.WithString("kind", mcp.Enum("map", "sequence", "code")),
+			mcp.WithString(boardArgKind, mcp.Enum("map", "sequence", "code")),
 			mcp.WithArray("nodes", mcp.Items(card)),
 			mcp.WithArray("edges", mcp.Items(line)),
 			mcp.WithArray("remove", mcp.Items(str("Card or line id.")), mcp.Description("Ids to take away.")),
-			mcp.WithBoolean("replace", mcp.Description("Start this board again. Boards inside it go too, unless a card you send opens them. On \"root\" it clears every board, for a new topic.")),
+			mcp.WithBoolean(boardArgReplace, mcp.Description("Start this one board again; every other board stays. \"Clean the board\" means the board in front of them: the one your last walk ended on.")),
+			mcp.WithBoolean("clear_all", mcp.Description("Delete every board, for good. Only when the person says to clear the entire board or everything.")),
 			mcp.WithString(boardArgFile, mcp.Description("code: path relative to the workspace.")),
 			mcp.WithNumber(boardArgFrom, mcp.Description("code: first line.")),
 			mcp.WithNumber(boardArgTo, mcp.Description("code: last line, at most 120 lines.")),
@@ -142,7 +145,7 @@ func (s *Server) boardHandler(
 
 func (s *Server) drawingPayload(req mcp.CallToolRequest) (string, any, error) {
 	drawing := map[string]any{}
-	for _, key := range []string{boardArgBoard, "title", "kind", "nodes", "edges", "remove", "replace"} {
+	for _, key := range []string{boardArgBoard, "title", boardArgKind, "nodes", "edges", "remove", boardArgReplace, "clear_all"} {
 		if value, ok := req.GetArguments()[key]; ok && value != nil {
 			drawing[key] = value
 		}

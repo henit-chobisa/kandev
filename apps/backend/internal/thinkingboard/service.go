@@ -57,6 +57,7 @@ type Update struct {
 type opening struct {
 	until time.Time
 	used  map[string]bool // sessions whose agent has worked on the board, so it has the rules
+	front string          // the board the last walk ended on, empty before the first walk
 }
 
 // Service keeps the boards on disk, one file for each task.
@@ -184,25 +185,32 @@ func (s *Service) Read(taskID, sessionID string) (string, error) {
 func (s *Service) Draw(ctx context.Context, taskID, sessionID string, d Drawing) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current(taskID) == nil {
+	current := s.current(taskID)
+	if current == nil {
 		return "", ErrNotOpen
 	}
 	boards, err := s.load(taskID)
 	if err != nil {
 		return "", err
 	}
-	if d.Board == "" {
+	if d.Board == "" || d.ClearAll {
 		d.Board = rootID
 	}
-	next, wiped, err := boards.draw(d)
+	if err := boards.checkClearing(d, current.front); err != nil {
+		return "", err
+	}
+	next, err := boards.draw(d)
 	if err != nil {
 		return "", err
 	}
 	if err := s.save(taskID, next); err != nil {
 		return "", err
 	}
+	if d.ClearAll {
+		current.front = rootID
+	}
 	s.markUsed(taskID, sessionID)
-	if err := s.publish(ctx, Update{TaskID: taskID, Boards: next, Wiped: wiped}); err != nil {
+	if err := s.publish(ctx, Update{TaskID: taskID, Boards: next, Wiped: d.ClearAll}); err != nil {
 		return "", err
 	}
 	return next.notes(d.Board), nil
@@ -231,7 +239,8 @@ func (s *Service) Walk(ctx context.Context, taskID, sessionID string, steps []St
 func (s *Service) startWalk(ctx context.Context, taskID, sessionID string, steps []Step) (isNew bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current(taskID) == nil {
+	current := s.current(taskID)
+	if current == nil {
 		return false, ErrNotOpen
 	}
 	boards, err := s.load(taskID)
@@ -253,6 +262,7 @@ func (s *Service) startWalk(ctx context.Context, taskID, sessionID string, steps
 	if err := s.save(taskID, boards); err != nil {
 		return false, err
 	}
+	current.front = steps[len(steps)-1].Board
 	s.markUsed(taskID, sessionID)
 	return isNew, s.publish(ctx, Update{TaskID: taskID, Steps: steps})
 }

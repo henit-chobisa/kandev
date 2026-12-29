@@ -106,8 +106,10 @@ type Drawing struct {
 	Nodes   []Item   `json:"nodes"`
 	Edges   []Item   `json:"edges"`
 	Remove  []string `json:"remove"`
-	Replace bool     `json:"replace"`
+	Replace bool     `json:"replace"` // this board starts again; the others stay
 	Code    *Code    `json:"code"`
+	// ClearAll takes every board away first. Only the person asks for that.
+	ClearAll bool `json:"clear_all"`
 }
 
 // Step is one stop of a walk.
@@ -121,29 +123,33 @@ type Step struct {
 }
 
 // draw returns the boards after a change. The input is never modified, so a
-// refused drawing leaves no trace. wiped tells the page a new topic started.
-func (b Boards) draw(d Drawing) (next Boards, wiped bool, err error) {
+// refused drawing leaves no trace.
+func (b Boards) draw(d Drawing) (next Boards, err error) {
 	id := d.Board
-	if id == "" {
-		id = rootID
-	}
-	board, err := b[id].changed(id, d)
-	if err != nil {
-		return nil, false, err
-	}
-	wiped = d.Replace && id == rootID
 	next = Boards{}
-	if !wiped {
+	if d.ClearAll {
+		id = rootID
+	} else {
 		maps.Copy(next, b)
 	}
+	board, err := next[id].changed(id, d)
+	if err != nil {
+		return nil, err
+	}
 	next[id] = board
-	if d.Replace && !wiped {
-		next.dropLeftovers(id, b.inside(id))
-	}
 	if len(next) > maxBoards {
-		return nil, false, fmt.Errorf("there are already %d boards; start again with replace on \"root\"", maxBoards)
+		return nil, fmt.Errorf("there are already %d boards. Draw on one of them, or ask the person if the entire board may be cleared", maxBoards)
 	}
-	return next, wiped, nil
+	return next, nil
+}
+
+// checkClearing keeps a clear on the board in front of the person: nobody sees
+// another board go, and it cannot be brought back.
+func (b Boards) checkClearing(d Drawing, front string) error {
+	if !d.Replace || d.ClearAll || front == "" || d.Board == front || len(b[d.Board].Nodes) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the person is looking at %q, so only that board may start again. To change %q, send what is new and name the rest in remove", front, d.Board)
 }
 
 func (b Board) changed(id string, d Drawing) (Board, error) {
@@ -352,7 +358,7 @@ func (b Boards) notes(id string) string {
 		out = append(out, "Still closed: "+strings.Join(closed, ", ")+". Draw one only when the talk gets there, never all at once.")
 	}
 	if len(lost) > 0 {
-		out = append(out, "Nobody can reach: "+strings.Join(lost, ", ")+`. Set "opens" on a node of the board above.`)
+		out = append(out, "Nobody can reach: "+strings.Join(lost, ", ")+`. They are kept. When the talk needs one, set "opens" on a node of the board above.`)
 	}
 	if board.boxes() > easyCards {
 		out = append(out, "More than 7 boxes is hard to take in. Take some away, or move a part inside one box.")
@@ -402,41 +408,6 @@ func (b Board) cardNotes() []string {
 }
 
 // inside lists every board that can be reached through the cards of a board.
-func (b Boards) inside(id string) []string {
-	var found []string
-	queue := []string{id}
-	for len(queue) > 0 {
-		for _, card := range b[queue[0]].Nodes {
-			next := card.text("opens")
-			if _, drawn := b[next]; drawn && next != id && !slices.Contains(found, next) {
-				found = append(found, next)
-				queue = append(queue, next)
-			}
-		}
-		queue = queue[1:]
-	}
-	return found
-}
-
-// dropLeftovers deletes the boards that were inside a board before it was
-// started again, unless a card still leads to them.
-func (b Boards) dropLeftovers(id string, before []string) {
-	keep := map[string]bool{rootID: true}
-	for _, from := range b.ids() {
-		if from != id && slices.Contains(before, from) {
-			continue
-		}
-		for _, board := range b.inside(from) {
-			keep[board] = true
-		}
-	}
-	for _, board := range before {
-		if !keep[board] {
-			delete(b, board)
-		}
-	}
-}
-
 // unreachable lists boards a card opens that are not drawn yet, and drawn
 // boards no card opens.
 func (b Boards) unreachable() (closed, lost []string) {

@@ -22,7 +22,9 @@ Where to draw it:
 - A case, an exception or a "what if" is not a new diagram. Show it on the same board: run it through the same boxes, change their "show", or add one box.
 - Go inside a box only when they ask to see inside it, one level deep. Every level down is one more picture to hold in the head.
 - If they do not follow, make the same board simpler with an example. Do not add to it or start another.
-- Only when nothing on it relates, draw "root" with replace: true; that wipes everything. With no nodes it is blank. It starts blank. Never draw a menu of topics.
+- A new topic never clears anything. If "root" is blank, draw it there. If not, add one box for it on "root" that opens its own board, and draw it there.
+- "Clean the board" means the one board in front of them, the board your last walk ended on: draw it with replace: true. Every other board stays. With no nodes it is blank.
+- clear_all: true deletes every board for good. Use it only when they say so: "clear the entire board", "clear everything". If you are not sure which they mean, clear only the one in front of them.
 How to talk: call draw_board_kandev, then walk_board_kandev, then reply with the same sentences. On a call they wait in silence: send the draw and the walk together in one message, draw first, and check what is "open" on a later turn, when they ask about it. While a command runs you cannot answer them, so on a call run anything that may take more than a few seconds (a search over many files, a build, tests) in the background, say what you are looking for, and tell them when it is back.
 
 The first time they see a board, "root" or inside a box, introduce it before you explain anything. They have never seen it; you have. Always in this order:
