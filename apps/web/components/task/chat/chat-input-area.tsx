@@ -20,7 +20,6 @@ import {
 import { QueueAffordance } from "@/components/task/chat/queued-ghost-list";
 import { useVoiceCall } from "@/components/task/chat/voice-call/use-voice-call";
 import { VoiceCallStrip } from "@/components/task/chat/voice-call/voice-call-strip";
-import { ThinkingBoard } from "@/components/task/thinking-board/thinking-board";
 import { ComposerStatusNotices } from "./composer-status-notices";
 import {
   commentAttachmentsForDelivery,
@@ -642,7 +641,6 @@ export function ChatInputArea(props: ChatInputAreaProps) {
           />
           {aboveComposer}
           <VoiceCallStrip sessionId={resolvedSessionId} />
-          <ThinkingBoard taskId={taskId} sessionId={resolvedSessionId} />
           <QueueAffordance
             sessionId={resolvedSessionId}
             detailActive={panelState.detailActive}

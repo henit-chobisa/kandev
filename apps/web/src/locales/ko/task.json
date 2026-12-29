@@ -3419,6 +3419,8 @@
   "thinkingBoardOpen": "생각 보드 열기",
   "thinkingBoardTitle": "생각 보드",
   "thinkingBoardClose": "보드 닫기",
+  "thinkingBoardShrink": "보드를 작은 창으로 보기",
+  "thinkingBoardGrow": "전체 보드로 돌아가기",
   "thinkingBoardEmptyTitle": "무엇을 함께 생각해 볼까요?",
   "thinkingBoardEmptyHint": "Claude에게 말하거나 입력하세요. 답을 여기에 그립니다.",
   "thinkingBoardQuiet": "Claude가 대기 중입니다",

@@ -3419,6 +3419,8 @@
   "thinkingBoardOpen": "打开思考板",
   "thinkingBoardTitle": "思考板",
   "thinkingBoardClose": "关闭思考板",
+  "thinkingBoardShrink": "将思考板缩小为小窗口",
+  "thinkingBoardGrow": "返回完整思考板",
   "thinkingBoardEmptyTitle": "我们在思考什么？",
   "thinkingBoardEmptyHint": "对 Claude 说话或输入文字，它会把答案画在这里。",
   "thinkingBoardQuiet": "Claude 没有说话",

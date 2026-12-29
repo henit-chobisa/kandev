@@ -3419,6 +3419,8 @@
   "thinkingBoardOpen": "Abrir o quadro de ideias",
   "thinkingBoardTitle": "Quadro de ideias",
   "thinkingBoardClose": "Fechar o quadro",
+  "thinkingBoardShrink": "Manter o quadro numa janela pequena",
+  "thinkingBoardGrow": "Voltar ao quadro completo",
   "thinkingBoardEmptyTitle": "Em que estamos a pensar?",
   "thinkingBoardEmptyHint": "Fale ou escreva ao Claude. Ele desenha a resposta aqui.",
   "thinkingBoardQuiet": "O Claude está em silêncio",

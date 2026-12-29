@@ -3419,6 +3419,8 @@
   "thinkingBoardOpen": "Open the thinking board",
   "thinkingBoardTitle": "Thinking board",
   "thinkingBoardClose": "Close the board",
+  "thinkingBoardShrink": "Keep the board in a small window",
+  "thinkingBoardGrow": "Back to the full board",
   "thinkingBoardEmptyTitle": "What are we thinking about?",
   "thinkingBoardEmptyHint": "Talk or type to Claude. It draws the answer here.",
   "thinkingBoardQuiet": "Claude is quiet",

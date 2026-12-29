@@ -272,8 +272,9 @@ export function MobileChatInputToolbar(props: MobileToolbarProps) {
               plugins
             )}
             <ThinkingBoardButton
+              taskId={props.taskId}
               sessionId={props.sessionId}
-              hidden={props.hideAgentControls || !props.taskId}
+              hidden={props.hideAgentControls}
             />
             <SubmitButton
               isAgentBusy={props.isAgentBusy}

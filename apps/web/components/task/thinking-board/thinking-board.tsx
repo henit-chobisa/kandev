@@ -1,22 +1,26 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
-import { IconArrowUp, IconX } from "@tabler/icons-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { IconArrowUp, IconPictureInPicture, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kandev/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@kandev/ui/dialog";
 import { Input } from "@kandev/ui/input";
 import { VoiceCallButton } from "@/components/task/chat/voice-call/voice-call-button";
 import { VoiceCallStrip } from "@/components/task/chat/voice-call/voice-call-strip";
 import { useSessionMessages, useVoiceCall } from "@/components/task/chat/voice-call/use-voice-call";
+import { useSessionMessages as useLiveMessages } from "@/hooks/domains/session/use-session-messages";
 import { useMessageHandler } from "@/hooks/use-message-handler";
+import { cn } from "@/lib/utils";
 import { hasPendingClarification } from "@/lib/utils/pending-clarification";
 import { openExternalLink } from "@/lib/desktop/external-links";
 import { linkToTask } from "@/lib/links";
 import { useRouter } from "@/lib/routing/client-router";
+import { getWebSocketClient } from "@/lib/ws/connection";
 import { currentTaskId } from "./live-cards";
 import { NeedsYou } from "./needs-you";
 import { useOpenBoard } from "./open-board";
+import { SmallWindowFrame, useSmallWindow } from "./small-window";
 import { useBoardPage, type OpenedCard } from "./use-board-page";
 import { WrittenAnswer } from "./written-answer";
 
@@ -82,26 +86,28 @@ function AskForm({ taskId, sessionId, onAsked }: Ids & { onAsked: (text: string)
   );
 }
 
-/** A click on a card that stands for something opens it. */
-function useOpenCard(taskId: string, onClose: () => void) {
+/** A click on a card that stands for something opens it. The board stays, in its small window. */
+function useOpenCard(taskId: string, onShrink: () => void) {
   const router = useRouter();
   return useCallback(
     ({ task, url }: OpenedCard) => {
       if (url && /^https?:\/\//.test(url)) void openExternalLink(url).catch(() => undefined);
       if (!task) return;
-      onClose();
+      onShrink();
       const id = currentTaskId(task, taskId);
       if (id !== taskId) router.push(linkToTask(id));
     },
-    [router, taskId, onClose],
+    [router, taskId, onShrink],
   );
 }
 
-function BoardScreen({ taskId, sessionId, onClose }: Ids & { onClose: () => void }) {
+type ScreenProps = Ids & { isSmall: boolean; onShrink: () => void; onClose: () => void };
+
+function BoardScreen({ taskId, sessionId, isSmall, onShrink, onClose }: ScreenProps) {
   const { t } = useTranslation();
   const { frame, look, hasFailed, showAsked } = useBoardPage(
     { taskId, sessionId },
-    useOpenCard(taskId, onClose),
+    useOpenCard(taskId, onShrink),
   );
   // The page changes its own look later; a new address would load it again.
   const [src] = useState(`${PAGE}#${look}`);
@@ -115,11 +121,26 @@ function BoardScreen({ taskId, sessionId, onClose }: Ids & { onClose: () => void
         tabIndex={-1}
         className="absolute inset-0 h-full w-full border-0"
       />
-      <div className="absolute right-6 top-5 flex max-w-[calc(100%-3rem)] flex-col items-end gap-2">
+      {/* Hidden, not removed: words typed but not sent stay. */}
+      <div
+        hidden={isSmall}
+        className="absolute right-6 top-5 flex max-w-[calc(100%-3rem)] flex-col items-end gap-2 [&[hidden]]:hidden"
+      >
         <div className="flex items-center gap-1.5">
           {!isOnCall && <AskForm taskId={taskId} sessionId={sessionId} onAsked={showAsked} />}
           <VoiceCallButton sessionId={sessionId} taskId={taskId} hidden={isOnCall} />
           {isOnCall && <VoiceCallStrip sessionId={sessionId} />}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={t("task:thinkingBoardShrink")}
+            title={t("task:thinkingBoardShrink")}
+            className="h-8 w-8 cursor-pointer"
+            onClick={onShrink}
+          >
+            <IconPictureInPicture className="h-4 w-4" />
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -144,30 +165,90 @@ function BoardScreen({ taskId, sessionId, onClose }: Ids & { onClose: () => void
   );
 }
 
-/** The thinking board, over the whole of Kandev, while it is open for this session. */
-export function ThinkingBoard({
-  taskId,
-  sessionId,
-}: {
-  taskId: string | null;
-  sessionId: string | null;
-}) {
+/** The board keeps following its task while another page of Kandev is open. */
+function useFollowTask({ taskId, sessionId }: Ids) {
+  useLiveMessages(sessionId);
+  useEffect(() => getWebSocketClient()?.subscribe(taskId), [taskId]);
+}
+
+/** While the board covers Kandev, the keyboard stays on the board and Escape closes it. */
+function useCoverKandev(isCovering: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!isCovering) return;
+    const app = document.querySelector<HTMLElement>('[data-testid="app-shell"]');
+    app?.setAttribute("inert", "");
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      app?.removeAttribute("inert");
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isCovering, onClose]);
+}
+
+function OpenBoard({ taskId, sessionId }: Ids) {
   const { t } = useTranslation();
-  const isOpen = useOpenBoard((state) => sessionId !== null && state.sessionId === sessionId);
-  const close = useOpenBoard((state) => state.close);
-  if (!taskId || !sessionId) return null;
+  const isSmall = useOpenBoard((state) => state.isSmall);
+  const { open, shrink, close } = useOpenBoard.getState();
+  const { tile, place, setPlace } = useSmallWindow();
+  const [isDragging, setIsDragging] = useState(false);
+  const screen = useRef<HTMLDivElement>(null);
+  useFollowTask({ taskId, sessionId });
+  useCoverKandev(!isSmall, close);
+  useEffect(() => {
+    if (!isSmall) screen.current?.querySelector("input")?.focus();
+  }, [isSmall]);
+
+  // One element for both sizes: moving the page's frame in the document would load it again.
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
-      <DialogContent
-        showCloseButton={false}
-        enterConfirms={false}
-        aria-describedby={undefined}
+    <>
+      <div
+        ref={screen}
+        role="dialog"
+        aria-label={t("task:thinkingBoardTitle")}
         data-testid="thinking-board"
-        className="inset-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 bg-background p-0 data-open:zoom-in-100 data-closed:zoom-out-100 sm:max-w-none"
+        className={cn(
+          "fixed left-0 top-0 h-dvh w-screen origin-top-left overflow-hidden bg-background",
+          isSmall ? "pointer-events-none z-40" : "z-50",
+          !isDragging && "transition-[transform,border-radius] duration-300 ease-out",
+          "motion-reduce:transition-none",
+        )}
+        style={
+          isSmall
+            ? {
+                transform: `translate(${tile.x}px, ${tile.y}px) scale(${tile.scale})`,
+                borderRadius: 12 / tile.scale,
+              }
+            : { transform: "translate(0px, 0px) scale(1)", borderRadius: 0 }
+        }
       >
-        <DialogTitle className="sr-only">{t("task:thinkingBoardTitle")}</DialogTitle>
-        <BoardScreen taskId={taskId} sessionId={sessionId} onClose={close} />
-      </DialogContent>
-    </Dialog>
+        <BoardScreen
+          taskId={taskId}
+          sessionId={sessionId}
+          isSmall={isSmall}
+          onShrink={shrink}
+          onClose={close}
+        />
+      </div>
+      {isSmall && (
+        <SmallWindowFrame
+          tile={tile}
+          place={place}
+          onMove={setPlace}
+          onDragging={setIsDragging}
+          onGrow={() => open({ taskId, sessionId })}
+          onClose={close}
+        />
+      )}
+    </>
   );
+}
+
+/** The thinking board: over the whole of Kandev, or in a small window that stays between pages. */
+export function ThinkingBoardHost() {
+  const board = useOpenBoard((state) => state.board);
+  if (!board) return null;
+  return createPortal(<OpenBoard key={board.sessionId} {...board} />, document.body);
 }

@@ -3419,6 +3419,8 @@
   "thinkingBoardOpen": "思考ボードを開く",
   "thinkingBoardTitle": "思考ボード",
   "thinkingBoardClose": "ボードを閉じる",
+  "thinkingBoardShrink": "ボードを小さなウィンドウで表示",
+  "thinkingBoardGrow": "ボードを全画面に戻す",
   "thinkingBoardEmptyTitle": "何について考えましょうか？",
   "thinkingBoardEmptyHint": "Claude に話すか入力してください。答えをここに描きます。",
   "thinkingBoardQuiet": "Claude は待機中です",

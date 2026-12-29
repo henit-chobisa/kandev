@@ -194,8 +194,9 @@ function DesktopRightSection(props: {
       )}
       <div className="ml-1 flex items-center gap-1">
         <ThinkingBoardButton
+          taskId={props.taskId}
           sessionId={props.sessionId}
-          hidden={props.hideAgentControls || !props.taskId}
+          hidden={props.hideAgentControls}
         />
         <VoiceCallButton
           sessionId={props.sessionId}
