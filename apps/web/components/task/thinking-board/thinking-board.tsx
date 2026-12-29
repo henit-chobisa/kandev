@@ -20,7 +20,7 @@ import { getWebSocketClient } from "@/lib/ws/connection";
 import { currentTaskId } from "./live-cards";
 import { NeedsYou } from "./needs-you";
 import { useOpenBoard } from "./open-board";
-import { SmallWindowFrame, useSmallWindow } from "./small-window";
+import { SmallWindowBackdrop, SmallWindowFrame, useSmallWindow } from "./small-window";
 import { useBoardPage, type OpenedCard } from "./use-board-page";
 import { WrittenAnswer } from "./written-answer";
 
@@ -192,7 +192,7 @@ function OpenBoard({ taskId, sessionId }: Ids) {
   const { t } = useTranslation();
   const isSmall = useOpenBoard((state) => state.isSmall);
   const { open, shrink, close } = useOpenBoard.getState();
-  const { tile, place, setPlace } = useSmallWindow();
+  const { tile, board, place, setPlace } = useSmallWindow();
   const [isDragging, setIsDragging] = useState(false);
   const screen = useRef<HTMLDivElement>(null);
   useFollowTask({ taskId, sessionId });
@@ -204,7 +204,9 @@ function OpenBoard({ taskId, sessionId }: Ids) {
   // One element for both sizes: moving the page's frame in the document would load it again.
   return (
     <>
+      {isSmall && <SmallWindowBackdrop tile={tile} />}
       <div
+        key="board"
         ref={screen}
         role="dialog"
         aria-label={t("task:thinkingBoardTitle")}
@@ -218,8 +220,9 @@ function OpenBoard({ taskId, sessionId }: Ids) {
         style={
           isSmall
             ? {
-                transform: `translate(${tile.x}px, ${tile.y}px) scale(${tile.scale})`,
-                borderRadius: 12 / tile.scale,
+                transform: `translate(${board.x}px, ${board.y}px) scale(${board.scale})`,
+                borderRadius: 10 / board.scale,
+                boxShadow: `0 ${8 / board.scale}px ${28 / board.scale}px rgb(0 0 0 / 0.25)`,
               }
             : { transform: "translate(0px, 0px) scale(1)", borderRadius: 0 }
         }
