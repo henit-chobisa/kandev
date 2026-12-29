@@ -1251,9 +1251,10 @@
         if (n.live?.title || !n.title) n = { ...n, title: n.live?.title || n.task || "" };
         const ext = n.type == "file" && (n.title.match(/\.(\w{1,5})$/) || [])[1],
           api = n.type == "api" && n.title.match(/^(GET|POST|PUT|PATCH|DELETE|WS)\s+(.+)$/);
-        const icon = LINE[n.type] && !isShape(n)
-            ? `<svg class="ic" viewBox="0 0 24 24">${LINE[n.type]}</svg>`
-            : "",
+        const icon =
+            LINE[n.type] && !isShape(n)
+              ? `<svg class="ic" viewBox="0 0 24 24">${LINE[n.type]}</svg>`
+              : "",
           badge = (k) =>
             `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/>${SIGN[k]}</svg>`;
         const title = `<div class="t">${n.who || ext ? "" : icon}${api ? `<span class="verb">${api[1]}</span>` : ""}${ext ? `<span class="lang">${esc(ext.toUpperCase())}</span>` : ""}<span${api || isCode(n.title) ? ' class="m"' : ""}>${name(api ? api[2] : n.title)}</span></div>`;
@@ -1571,7 +1572,9 @@
           });
         } else {
           const kind = Object.fromEntries(b.nodes.map((n) => [n.id, n.type]));
-          const pill = new Set(b.nodes.filter((n) => n.type == "state" && isShape(n)).map((n) => n.id));
+          const pill = new Set(
+            b.nodes.filter((n) => n.type == "state" && isShape(n)).map((n) => n.id),
+          );
           g =
             L.zones
               .map(
@@ -2363,27 +2366,26 @@
             met.add(s.board);
             return goTo(s.board);
           });
-        setTimeout(
-          async () => {
-            if (w.begun || !alive()) return;
-            w.begun = true;
-            for (const s of steps) {
-              if (!alive()) return;
-              const moving = step(s, alive);
-              if (fresh(s)) {
-                met.add(s.board);
-                $("say").innerHTML = "";
-                await moving;
-                await wait(LOOK);
-                if (!alive()) return;
-              }
-              if (!call) caption(s.say, alive);
-              await Promise.all([moving, wait(Math.max(4400, words(s.say).length * WORD + 700))]);
-            }
-            if (alive()) finish();
-          },
-          call ? 15000 : 0,
-        );
+        /* and then wait for it, however long it takes: only the voice moves the light (follow) */ else
+          read(w, fresh);
+      }
+      /* without a call nobody speaks: the captions set the pace */
+      async function read(w, fresh) {
+        w.begun = true;
+        for (const s of w.steps) {
+          if (!w.alive()) return;
+          const moving = step(s, w.alive);
+          if (fresh(s)) {
+            met.add(s.board);
+            $("say").innerHTML = "";
+            await moving;
+            await wait(LOOK);
+            if (!w.alive()) return;
+          }
+          caption(s.say, w.alive);
+          await Promise.all([moving, wait(Math.max(4400, words(s.say).length * WORD + 700))]);
+        }
+        if (w.alive()) finish();
       }
       function finish() {
         walking = null;
@@ -2397,9 +2399,11 @@
       function follow(text) {
         const w = walking;
         if (!w || w.begun) return;
-        const said = new Set(w.steps.flatMap((s) => flat(s.say))),
-          t = flat(text);
-        if (t.length < 4 || t.filter((x) => said.has(x)).length / t.length < 0.4) return;
+        /* "Let me check that" is not the walk yet: the line that is says a good part of its words */
+        const planned = new Set(w.steps.flatMap((s) => flat(s.say))),
+          t = flat(text),
+          said = new Set(t);
+        if ([...planned].filter((x) => said.has(x)).length < planned.size * 0.4) return;
         w.begun = true;
         const at = starts(w.steps, text);
         let when = -9e3;
@@ -2407,7 +2411,7 @@
           when = Math.max(
             0,
             when + 2600,
-            at[i] * WORD - 500 - (i && w.steps[i - 1].board != s.board ? 1200 : 0),
+            at[i] * WORD - (i && w.steps[i - 1].board != s.board ? 1200 : 0),
           );
           setTimeout(() => {
             w.now = i;
@@ -2484,6 +2488,7 @@
         walk: (m) => onWalk(m.steps),
         call: (m) => {
           call = m.live;
+          if (!call && walking && !walking.begun) walking = null;
           mood(call ? "listen" : "idle");
           $("you").textContent = "";
           $("say").textContent = "";
