@@ -3,6 +3,7 @@ package voicecall
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,6 +69,10 @@ func (r *record) add(who, text string) *entry {
 	}
 	r.Entries = append(r.Entries, entry{Seq: seq, Who: who, Text: text, At: time.Now().UTC()})
 	return &r.Entries[len(r.Entries)-1]
+}
+
+func (r *record) has(who string) bool {
+	return slices.ContainsFunc(r.Entries, func(e entry) bool { return e.Who == who })
 }
 
 func (r *record) metadata() map[string]interface{} {

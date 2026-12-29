@@ -475,6 +475,37 @@ func TestRestartClosesCallsLeftOpen(t *testing.T) {
 	assert.False(t, h.service.IsOnCall(testSession))
 }
 
+func TestHangingUpDuringTheOpeningStopsClaude(t *testing.T) {
+	rows := []struct {
+		name  string
+		rows  []string
+		state string
+	}{
+		{name: "nobody spoke", state: stateEnded},
+		{name: "the person asked for something", rows: []string{talkRow("User (voice): do it")}, state: stateFinishing},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			h := newHarness(t, nil)
+			h.service.deps.Opening = func(context.Context, string) (string, error) { return "where it stands", nil }
+			h.startLive()
+			h.eventually("the opening turn", func(r record) bool { return r.TurnRunning })
+			for _, line := range row.rows {
+				h.row(line)
+				h.eventually("the person's line", func(r record) bool { return r.has(whoYou) })
+			}
+			require.NoError(t, h.service.End(context.Background(), testSession))
+			h.waitState(row.state)
+			assert.Equal(t, row.state == stateFinishing, h.running())
+			if row.state == stateFinishing {
+				h.row(turnDone)
+				h.waitState(stateEnded)
+			}
+			assert.Equal(t, 1, h.agent.count("unpark"))
+		})
+	}
+}
+
 func TestClaudeOpensTheCallBriefed(t *testing.T) {
 	h := newHarness(t, nil)
 	h.service.deps.Opening = func(_ context.Context, taskID string) (string, error) { return "where " + taskID + " stands", nil }

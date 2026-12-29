@@ -161,7 +161,8 @@ func (c *call) fail(problem, text string) {
 	c.beginEnd()
 }
 
-// beginEnd hangs up. A turn that is running finishes first.
+// beginEnd hangs up. Work that is running finishes first; Claude's own opening
+// stops, because nobody is left to hear it.
 func (c *call) beginEnd() {
 	switch c.rec.State {
 	case stateWaiting:
@@ -170,6 +171,10 @@ func (c *call) beginEnd() {
 		c.exitClaude()
 	case stateLive:
 		c.write(keyHangUp)
+		if c.opening && !c.rec.has(whoYou) {
+			c.finish()
+			return
+		}
 		if c.rec.TurnRunning && c.svc.terminal().IsProcessRunning(c.processID) {
 			c.svc.sessionBusy(c)
 			c.setState(stateFinishing)
