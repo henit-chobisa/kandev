@@ -26,7 +26,8 @@ func registerThinkingBoard(
 		if !calls.IsOnCall(sessionID) {
 			return
 		}
-		if err := calls.Tell(context.Background(), taskID, sessionID, thinkingboard.Opened); err != nil {
+		news := thinkingboard.Opened + "\n\n" + board.PromptNote(taskID, sessionID)
+		if err := calls.Tell(context.Background(), taskID, sessionID, news); err != nil {
 			log.Warn("failed to tell the call about the thinking board",
 				zap.String("session_id", sessionID), zap.Error(err))
 		}

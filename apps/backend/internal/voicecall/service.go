@@ -70,9 +70,6 @@ type Deps struct {
 	HookURL string
 	// DataDir holds each running call's settings and debug log.
 	DataDir string
-	// SystemPrompt returns what the hidden Claude is told besides its own
-	// instructions. Optional.
-	SystemPrompt func(taskID string) string
 	// Opening returns the message that starts the talk once the call is up.
 	// It holds what Claude should know at that moment. Optional.
 	Opening func(ctx context.Context, taskID string) (string, error)

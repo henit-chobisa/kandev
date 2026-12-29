@@ -31,9 +31,9 @@ const Opened = "I opened the thinking board."
 
 // lookFor is the silence on a call in which the person looks at a new board
 // before the agent, which speaks as soon as it has its answer, starts talking.
-const lookFor = 3 * time.Second
+const lookFor = time.Second
 
-const callNote = "In Kandev the person can open a thinking board, a full-screen drawing you share. When they say they opened it, call read_board_kandev first: it holds the rules. Until then, do not mention or use it."
+const callNote = "In Kandev the person can open a thinking board, a full-screen drawing you share. When they open it, Kandev tells you and sends its rules. Until then, do not mention or use it."
 
 // ErrNotOpen refuses a drawing nobody would see: only the person opens the board.
 var ErrNotOpen = errors.New("the person has not opened the thinking board, and only they can. Answer in chat")

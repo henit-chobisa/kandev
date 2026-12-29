@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/kandev/kandev/internal/agent/agents"
@@ -32,6 +33,10 @@ var (
 )
 
 const voiceCallAgentID = "claude-acp"
+
+// voiceCallEffort keeps thinking short: the person waits in silence. It comes
+// after the profile's flags, so it wins there; the chat keeps its own effort.
+var voiceCallEffort = []string{"--effort", "low"}
 
 // voiceCallProcessSessionPrefix keeps the call's PTY out of the session's
 // passthrough callbacks: lifecycle drops output and status for unknown sessions.
@@ -283,7 +288,7 @@ func (m *Manager) buildVoiceCallLaunch(ctx context.Context, execution *AgentExec
 		Model:         voiceCallModel(execution, resolved.profile),
 		SessionID:     execution.ACPSessionID,
 		MCPArgs:       mcp.args,
-		CLIFlagTokens: append(append(flags, voiceCallModeArgs(execution)...), callArgs...),
+		CLIFlagTokens: slices.Concat(flags, voiceCallModeArgs(execution), voiceCallEffort, callArgs),
 		BaseCommand:   agents.NewCommand(claudePath),
 	})
 	env, err := m.buildPassthroughEnv(ctx, execution, resolved.rt.RequiredEnv)

@@ -161,7 +161,7 @@ func claudeProfile(flags ...string) claudeProfileResolver {
 func TestTheHiddenClaudeResumesTheSameSessionWithTheMacsOwnLogin(t *testing.T) {
 	claudePath := fakeClaudeOnPath(t)
 	manager, execution := voiceTestManager(t, &recordingVoiceGuard{})
-	resolver := claudeProfile("--disallowedTools WebSearch", `--settings '{"theme":"dark"}'`)
+	resolver := claudeProfile("--disallowedTools WebSearch", "--effort high", `--settings '{"theme":"dark"}'`)
 	resolver.profile.AutoApprove = true
 	manager.profileResolver = resolver
 	execution.setRuntimeEnvironment(map[string]string{
@@ -177,6 +177,7 @@ func TestTheHiddenClaudeResumesTheSameSessionWithTheMacsOwnLogin(t *testing.T) {
 	require.Contains(t, argv, "native-session")
 	require.Contains(t, argv, "--disallowedTools=AskUserQuestion,ExitPlanMode,WebSearch")
 	require.Contains(t, argv, "--debug-file /tmp/log")
+	require.Greater(t, strings.Index(argv, "--effort low"), strings.Index(argv, "--effort high"), "the last one counts")
 	require.NotContains(t, argv, "--settings")
 	require.NotContains(t, argv, "--model")
 	require.Equal(t, []string{`{"theme":"dark"}`}, launch.ProfileSettings)

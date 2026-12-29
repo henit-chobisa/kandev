@@ -64,11 +64,6 @@ func (c *call) startClaude(ctx context.Context) error {
 	c.debug = &tail{path: debugPath}
 	c.transcript = tailFromEnd(transcriptPath)
 	command := append(append([]string{}, c.launch.Argv...), "--debug-file", debugPath, "--settings", settings)
-	if c.svc.deps.SystemPrompt != nil {
-		if prompt := c.svc.deps.SystemPrompt(c.taskID); prompt != "" {
-			command = append(command, "--append-system-prompt", prompt)
-		}
-	}
 	info, err := c.svc.terminal().Start(ctx, process.InteractiveStartRequest{
 		ProcessID:            c.launch.ProcessSessionID,
 		SessionID:            c.launch.ProcessSessionID,

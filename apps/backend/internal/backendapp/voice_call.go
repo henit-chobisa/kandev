@@ -53,10 +53,13 @@ func newVoiceCallService(
 		},
 		DataDir: dataDir,
 		HookURL: hookURL,
-		SystemPrompt: func(taskID string) string {
-			return fmt.Sprintf(callRules, taskID) + "\n\n" + board.CallPrompt(taskID)
+		Opening: func(ctx context.Context, taskID string) (string, error) {
+			opening, err := briefing.opening(ctx, taskID)
+			if err != nil {
+				return "", err
+			}
+			return strings.Join([]string{fmt.Sprintf(callRules, taskID), board.CallPrompt(taskID), opening}, "\n\n"), nil
 		},
-		Opening: briefing.opening,
 	}, log)
 	lifecycleMgr.SetVoiceCallGuard(service)
 	orchestratorSvc.SetVoiceCalls(service)

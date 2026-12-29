@@ -410,10 +410,7 @@ func TestTypingIntoACall(t *testing.T) {
 
 func TestClaudeHearsOfTheBoard(t *testing.T) {
 	h := newHarness(t, nil)
-	h.service.deps.SystemPrompt = func(taskID string) string { return "rules for " + taskID }
 	h.startLive()
-	assert.Contains(t, h.read("started.json"), `"--append-system-prompt","rules for `+testTask+`"`)
-
 	require.NoError(t, h.service.TypeIntoCall(context.Background(), testSession, "long job"))
 	h.waitFile("typed", "long job")
 	require.NoError(t, h.service.Tell(context.Background(), testTask, testSession, "I opened it"))
