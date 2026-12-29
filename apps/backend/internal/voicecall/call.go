@@ -206,6 +206,9 @@ func (c *call) finish() {
 	c.setState(stateEnded)
 	c.svc.release(c)
 	if c.dir != "" {
+		if c.rec.Problem != "" {
+			c.svc.keepDebugLog(c.dir, now)
+		}
 		if err := os.RemoveAll(c.dir); err != nil {
 			c.svc.logger.Warn("failed to remove voice call folder", zap.Error(err))
 		}

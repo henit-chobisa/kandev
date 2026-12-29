@@ -137,6 +137,9 @@ func (b Boards) draw(d Drawing) (next Boards, wiped bool, err error) {
 		maps.Copy(next, b)
 	}
 	next[id] = board
+	if d.Replace && !wiped {
+		next.dropLeftovers(id, b.inside(id))
+	}
 	if len(next) > maxBoards {
 		return nil, false, fmt.Errorf("there are already %d boards; start again with replace on \"root\"", maxBoards)
 	}
@@ -396,6 +399,42 @@ func (b Board) cardNotes() []string {
 		out = append(out, `No card has an example. Put real values in "show" so the picture explains itself.`)
 	}
 	return out
+}
+
+// inside lists every board that can be reached through the cards of a board.
+func (b Boards) inside(id string) []string {
+	var found []string
+	queue := []string{id}
+	for len(queue) > 0 {
+		for _, card := range b[queue[0]].Nodes {
+			next := card.text("opens")
+			if _, drawn := b[next]; drawn && next != id && !slices.Contains(found, next) {
+				found = append(found, next)
+				queue = append(queue, next)
+			}
+		}
+		queue = queue[1:]
+	}
+	return found
+}
+
+// dropLeftovers deletes the boards that were inside a board before it was
+// started again, unless a card still leads to them.
+func (b Boards) dropLeftovers(id string, before []string) {
+	keep := map[string]bool{rootID: true}
+	for _, from := range b.ids() {
+		if from != id && slices.Contains(before, from) {
+			continue
+		}
+		for _, board := range b.inside(from) {
+			keep[board] = true
+		}
+	}
+	for _, board := range before {
+		if !keep[board] {
+			delete(b, board)
+		}
+	}
 }
 
 // unreachable lists boards a card opens that are not drawn yet, and drawn

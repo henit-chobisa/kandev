@@ -60,7 +60,7 @@ func (c *call) startClaude(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	debugPath := filepath.Join(dir, "debug.log")
+	debugPath := filepath.Join(dir, debugLogName)
 	c.debug = &tail{path: debugPath}
 	c.transcript = tailFromEnd(transcriptPath)
 	command := append(append([]string{}, c.launch.Argv...), "--debug-file", debugPath, "--settings", settings)

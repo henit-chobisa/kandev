@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -177,6 +178,17 @@ func TestCallProblems(t *testing.T) {
 			assert.Equal(t, row.text, rec.ProblemText)
 			assert.Equal(t, row.endText, rec.EndText)
 			h.gone(t)
+			kept, err := filepath.Glob(filepath.Join(h.dataDir, "voice-call-logs", "*.log"))
+			require.NoError(t, err)
+			switch row.problem {
+			case problemDropped:
+				require.Len(t, kept, 1)
+				why, err := os.ReadFile(kept[0])
+				require.NoError(t, err)
+				assert.Contains(t, string(why), debugLost)
+			case "":
+				assert.Empty(t, kept)
+			}
 		})
 	}
 }

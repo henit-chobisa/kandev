@@ -71,7 +71,7 @@ func (s *Server) registerThinkingBoardTools() {
 			mcp.WithArray("nodes", mcp.Items(card)),
 			mcp.WithArray("edges", mcp.Items(line)),
 			mcp.WithArray("remove", mcp.Items(str("Card or line id.")), mcp.Description("Ids to take away.")),
-			mcp.WithBoolean("replace", mcp.Description("Start this board again. On \"root\" it clears every board, for a new topic.")),
+			mcp.WithBoolean("replace", mcp.Description("Start this board again. Boards inside it go too, unless a card you send opens them. On \"root\" it clears every board, for a new topic.")),
 			mcp.WithString(boardArgFile, mcp.Description("code: path relative to the workspace.")),
 			mcp.WithNumber(boardArgFrom, mcp.Description("code: first line.")),
 			mcp.WithNumber(boardArgTo, mcp.Description("code: last line, at most 120 lines.")),

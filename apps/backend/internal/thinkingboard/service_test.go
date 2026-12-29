@@ -90,6 +90,26 @@ func TestDraw(t *testing.T) {
 	}
 }
 
+func TestStartingABoardAgainTakesWhatWasInsideIt(t *testing.T) {
+	opens := func(id, board string) Item { return card(id, Item{"opens": board}) }
+	service, _ := openBoard(t)
+	for _, d := range []Drawing{
+		{Nodes: []Item{opens("a", "part"), opens("b", "shared")}},
+		{Board: "part", Nodes: []Item{opens("c", "old"), opens("d", "kept"), opens("e", "shared")}},
+		{Board: "old", Nodes: []Item{opens("f", "deep")}},
+		{Board: "deep", Nodes: []Item{opens("g", "old")}},
+		{Board: "kept", Nodes: []Item{card("h")}},
+		{Board: "shared", Nodes: []Item{card("i")}},
+		{Board: "part", Replace: true, Nodes: []Item{opens("j", "kept")}},
+	} {
+		_, err := service.Draw(t.Context(), "task", "session", d)
+		require.NoError(t, err)
+	}
+	boards, err := service.Get("task")
+	require.NoError(t, err)
+	require.Equal(t, []string{"kept", "part", "root", "shared"}, boards.ids())
+}
+
 func TestWalkNamesOnlyWhatIsDrawn(t *testing.T) {
 	service, page := openBoard(t)
 	_, err := service.Draw(t.Context(), "task", "session", Drawing{Nodes: []Item{card("a")}})
