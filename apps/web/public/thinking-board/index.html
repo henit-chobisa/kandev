@@ -746,6 +746,10 @@
       .idea .k {
         color: var(--warn);
       }
+      .outside .f {
+        border-color: color-mix(in srgb, var(--info) 55%, var(--card));
+        background: color-mix(in srgb, var(--info) 7%, var(--card));
+      }
       .state .f {
         border-radius: 99px;
         padding: 20px 28px;
@@ -1134,6 +1138,12 @@
           '<rect x="3.500" y="4" width="17" height="7" rx="2"/><rect x="3.500" y="13.500" width="17" height="7" rx="2"/><path d="M7.500 7.500h.1M7.500 17h.1"/>',
         file: '<path d="M6 3.500h8l4.500 4.500v12.500H6z"/><path d="M9 12.500h6M9 16.500h6"/>',
         folder: '<path d="M3.500 6.500h6l2 2.500h9v10.500h-17z"/>',
+        database:
+          '<ellipse cx="12" cy="6" rx="7.500" ry="3"/><path d="M4.500 6v12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3V6M4.500 12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3"/>',
+        cloud:
+          '<path d="M7 19a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 9.500a4.800 4.800 0 0 1-.8 9.500z"/>',
+        state: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/>',
+        api: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
         link: '<path d="M10 14a4 4 0 0 0 5.700 0l3.300-3.300a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0L5 13.300A4 4 0 0 0 10.700 19l1.300-1.300"/>',
       };
       const KICK = {
@@ -1178,7 +1188,16 @@
             .split("\n")
             .map((l) => l.length),
         );
+      /* These four are drawn as a shape, and a shape only has room for a name.
+         One that says more is a plain card with its sign, so no line meets a curve. */
+      const SHAPES = { state: "", database: "", api: "", cloud: "outside" };
+      const isShape = (n) =>
+        n.type in SHAPES &&
+        !(n.who || n.show || n.text || n.tag || n.rows?.length || n.live || n.opens) &&
+        String(n.title ?? "").length <= 40;
+      const isFull = (n) => n.type in SHAPES && !isShape(n);
       function widthOf(n) {
+        if (isFull(n)) return 280;
         if (n.type == "table")
           return within(Math.max(...n.cells.map((r) => r.length)) * 200 + 40, 360, 1000);
         if (n.type == "code" || n.type == "diff")
@@ -1186,7 +1205,7 @@
         return WIDTH[n.type] || 240;
       }
       /* "code" is also the class of a whole board of code */
-      const classOf = (n) => (n.type == "code" ? "snippet" : n.type);
+      const classOf = (n) => (n.type == "code" ? "snippet" : isFull(n) ? SHAPES[n.type] : n.type);
       const canOpen = (n) => n && (n.task || n.url);
       const row = (tag, cells) =>
         `<tr>${cells.map((c) => `<${tag}>${esc(c)}</${tag}>`).join("")}</tr>`;
@@ -1220,6 +1239,8 @@
           ? `<div class="states">${live.states.map((s) => `<span class="${esc(s.tone)}">${esc(s.text)}</span>`).join("")}</div>`
           : "";
       const CODE = /^[\w./{}*-]+\.\w{1,5}$|[\\/_{}]|\(\)/,
+        /* a sentence that names a file or a table is still a sentence */
+        isCode = (title) => CODE.test(title) && !/\s\S+\s/.test(title),
         MOOD_SIGN = { good: "check", bad: "cross" };
       const CYL =
           '<path class="a" d="M0 15v70c0 8 22 15 50 15s50-7 50-15V15"/><path class="r" d="M0 40c0 8 22 15 50 15s50-7 50-15"/><ellipse class="o" cx="50" cy="15" rx="50" ry="15"/>',
@@ -1230,12 +1251,12 @@
         if (n.live?.title || !n.title) n = { ...n, title: n.live?.title || n.task || "" };
         const ext = n.type == "file" && (n.title.match(/\.(\w{1,5})$/) || [])[1],
           api = n.type == "api" && n.title.match(/^(GET|POST|PUT|PATCH|DELETE|WS)\s+(.+)$/);
-        const icon = LINE[n.type]
+        const icon = LINE[n.type] && !isShape(n)
             ? `<svg class="ic" viewBox="0 0 24 24">${LINE[n.type]}</svg>`
             : "",
           badge = (k) =>
             `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/>${SIGN[k]}</svg>`;
-        const title = `<div class="t">${n.who || ext ? "" : icon}${api ? `<span class="verb">${api[1]}</span>` : ""}${ext ? `<span class="lang">${esc(ext.toUpperCase())}</span>` : ""}<span${n.type == "api" || CODE.test(n.title) ? ' class="m"' : ""}>${name(api ? api[2] : n.title)}</span></div>`;
+        const title = `<div class="t">${n.who || ext ? "" : icon}${api ? `<span class="verb">${api[1]}</span>` : ""}${ext ? `<span class="lang">${esc(ext.toUpperCase())}</span>` : ""}<span${api || isCode(n.title) ? ' class="m"' : ""}>${name(api ? api[2] : n.title)}</span></div>`;
         const sign = MARK[n.type] ? badge(MARK[n.type]) : n.who ? icon : "",
           head = [KICK[n.type], n.live?.place, n.who].filter(Boolean).map(esc).join(" · ");
         const shown = n.show
@@ -1255,7 +1276,7 @@
           (mini || "");
         if (n.type == "folder")
           return `<i class="back"></i><i class="pp"></i><div class="f">${body}</div>`;
-        if (n.type == "database" || n.type == "cloud")
+        if (isShape(n) && (n.type == "database" || n.type == "cloud"))
           return `<div class="f"><svg class="c" viewBox="0 0 100 ${n.type == "cloud" ? 61 : 100}" preserveAspectRatio="none">${n.type == "cloud" ? CLOUD : CYL}</svg><div class="in">${body}</div></div>`;
         return `<div class="f">${body}</div>`;
       }
@@ -1549,7 +1570,8 @@
               }
           });
         } else {
-          const kind = Object.fromEntries(b.nodes.map((n) => [n.id, classOf(n)]));
+          const kind = Object.fromEntries(b.nodes.map((n) => [n.id, n.type]));
+          const pill = new Set(b.nodes.filter((n) => n.type == "state" && isShape(n)).map((n) => n.id));
           g =
             L.zones
               .map(
@@ -1563,7 +1585,7 @@
             Object.entries(L.n)
               .map(
                 ([k, n]) =>
-                  `<rect class="${kind[k] || ""}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${kind[k] == "state" ? n.h / 2 : Math.min(18, n.h / 3)}"/>${n.w > 60 ? `<rect class="ink" x="${n.x + n.w * 0.16}" y="${n.y + n.h / 2 - 6}" width="${n.w * 0.5}" height="12" rx="6"/>` : ""}`,
+                  `<rect class="${kind[k] || ""}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${pill.has(k) ? n.h / 2 : Math.min(18, n.h / 3)}"/>${n.w > 60 ? `<rect class="ink" x="${n.x + n.w * 0.16}" y="${n.y + n.h / 2 - 6}" width="${n.w * 0.5}" height="12" rx="6"/>` : ""}`,
               )
               .join("");
         }
