@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { IconArrowsMaximize, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kandev/ui/button";
+import { cn } from "@/lib/utils";
 
 const EDGE = 12;
-const WIDTH = 440;
-/** The backdrop that shows around the board. */
-const FRAME = 14;
+const WIDTH = 360;
+/** The thin rim around the board. */
+const FRAME = 5;
 /** Starts above the chat box, so it does not cover it. */
 const START = { right: 24, bottom: 148 };
 /** Below this a press is a click, not a drag. */
@@ -48,25 +49,17 @@ export function useSmallWindow() {
   return { tile, board, place: { right, bottom }, setPlace };
 }
 
-const WALLPAPER = [
-  "radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, #ff8a5c 62%, var(--background)), transparent)",
-  "radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, #ff9fbe 58%, var(--background)), transparent)",
-  "color-mix(in oklab, #ffd3a8 60%, var(--background))",
-].join(", ");
-
-/** The soft wallpaper behind the small board, like the frame of a shared screenshot. */
-export function SmallWindowBackdrop({ tile }: { tile: SmallWindow }) {
+/** The card under the small board. Its shadow is what makes it float, so it stays when a theme turns shadows off. */
+export function SmallWindowCard({ tile }: { tile: SmallWindow }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-40 rounded-[20px] shadow-2xl ring-1 ring-foreground/10 animate-in fade-in duration-300"
-      style={{
-        width: tile.width,
-        height: tile.height,
-        left: tile.x,
-        top: tile.y,
-        background: WALLPAPER,
-      }}
+      className={cn(
+        "pointer-events-none fixed z-40 rounded-[16px] bg-white dark:bg-neutral-700",
+        "[box-shadow:0_0_0_1px_rgb(0_0_0/0.06),0_4px_10px_rgb(0_0_0/0.08),0_16px_32px_rgb(0_0_0/0.14),0_36px_72px_rgb(0_0_0/0.20)]!",
+        "dark:[box-shadow:0_0_0_1px_rgb(255_255_255/0.08),0_8px_20px_rgb(0_0_0/0.45),0_32px_72px_rgb(0_0_0/0.65)]!",
+      )}
+      style={{ width: tile.width, height: tile.height, left: tile.x, top: tile.y }}
     />
   );
 }
@@ -126,7 +119,7 @@ export function SmallWindowFrame({ tile, place, onMove, onDragging, onGrow, onCl
         onPointerUp={() => end(true)}
         onPointerCancel={() => end(false)}
       />
-      <div className="absolute right-5 top-5 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+      <div className="absolute right-3 top-3 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <Button
           type="button"
           variant="outline"
