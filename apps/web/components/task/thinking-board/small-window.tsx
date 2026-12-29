@@ -7,7 +7,7 @@ import { Button } from "@kandev/ui/button";
 import { cn } from "@/lib/utils";
 
 const EDGE = 12;
-const WIDTH = 360;
+const WIDTH = 440;
 /** The thin rim around the board. */
 const FRAME = 5;
 /** Starts above the chat box, so it does not cover it. */
