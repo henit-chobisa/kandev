@@ -98,6 +98,9 @@
         -webkit-user-select: none;
         touch-action: none;
       }
+      body.over {
+        cursor: pointer;
+      }
       body.held {
         cursor: grabbing;
       }
@@ -398,6 +401,153 @@
       }
       .folder .f {
         border-radius: 10px 14px 14px 14px;
+      }
+      /* cards that show the thing itself */
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        margin-top: 12px;
+        font-size: 16px;
+        font-weight: 500;
+      }
+      .states span {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--c);
+      }
+      .states span::before {
+        content: "";
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .ok {
+        --c: var(--ok);
+      }
+      .bad {
+        --c: var(--bad);
+      }
+      .warn {
+        --c: var(--warn);
+      }
+      .run {
+        --c: var(--pri);
+      }
+      .calm {
+        --c: var(--mut);
+      }
+      .cells {
+        width: 100%;
+        margin-top: 12px;
+        border-collapse: collapse;
+        font-size: 16px;
+        line-height: 1.36;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      .cells th {
+        color: var(--mut);
+        font-weight: 500;
+      }
+      .cells th,
+      .cells td {
+        padding: 9px 14px 9px 0;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .cells tr:last-child td {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      .points {
+        display: grid;
+        gap: 9px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 16.5px;
+        line-height: 1.36;
+      }
+      .points li {
+        display: flex;
+        gap: 11px;
+        overflow-wrap: anywhere;
+      }
+      .points li::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        margin: 9px 6px 0;
+        border-radius: 50%;
+        background: var(--mut);
+      }
+      .points li.todo::before,
+      .points li.done::before {
+        width: 14px;
+        height: 14px;
+        margin: 4px 2px 0;
+        border: 2px solid var(--mut);
+        border-radius: 5px;
+        background: none;
+      }
+      .points li.done::before {
+        border-color: var(--ok);
+        background: var(--ok);
+      }
+      .points li.done {
+        color: var(--mut);
+      }
+      .src {
+        margin: 12px 0 0;
+        font:
+          15px/23px JB,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .src div {
+        min-height: 23px;
+        margin: 0 -20px;
+        padding: 0 20px;
+      }
+      .src .add {
+        background: color-mix(in srgb, var(--ok) 14%, transparent);
+      }
+      .src .del {
+        background: color-mix(in srgb, var(--bad) 13%, transparent);
+      }
+      .pic {
+        position: relative;
+        height: 400px;
+        margin: 14px -20px -18px;
+        overflow: hidden;
+        border-top: 1px solid var(--line);
+        border-radius: 0 0 13px 13px;
+        color: var(--mut);
+        font-size: 16px;
+        display: grid;
+        place-items: center;
+      }
+      .pic img {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .pic iframe {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1280px;
+        height: 800px;
+        border: 0;
+        background: #fff;
+        transform: scale(0.5);
+        transform-origin: 0 0;
       }
       /* the example, big enough to read without reading */
       .show {
@@ -984,6 +1134,7 @@
           '<rect x="3.500" y="4" width="17" height="7" rx="2"/><rect x="3.500" y="13.500" width="17" height="7" rx="2"/><path d="M7.500 7.500h.1M7.500 17h.1"/>',
         file: '<path d="M6 3.500h8l4.500 4.500v12.500H6z"/><path d="M9 12.500h6M9 16.500h6"/>',
         folder: '<path d="M3.500 6.500h6l2 2.500h9v10.500h-17z"/>',
+        link: '<path d="M10 14a4 4 0 0 0 5.700 0l3.300-3.300a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0L5 13.300A4 4 0 0 0 10.700 19l1.300-1.300"/>',
       };
       const KICK = {
         question: "Question",
@@ -994,6 +1145,8 @@
         open: "Not known yet",
         idea: "Idea",
         risk: "Problem",
+        task: "Task",
+        pr: "Pull request",
       };
       const WIDTH = {
         question: 320,
@@ -1013,7 +1166,59 @@
         process: 280,
         service: 280,
         person: 280,
+        task: 330,
+        pr: 330,
+        link: 300,
+        list: 460,
+        picture: 642,
       };
+      const longest = (code) =>
+        Math.max(
+          ...String(code)
+            .split("\n")
+            .map((l) => l.length),
+        );
+      function widthOf(n) {
+        if (n.type == "table")
+          return within(Math.max(...n.cells.map((r) => r.length)) * 200 + 40, 360, 1000);
+        if (n.type == "code" || n.type == "diff")
+          return within(longest(n.code) * 9.05 + 46, 420, 900);
+        return WIDTH[n.type] || 240;
+      }
+      /* "code" is also the class of a whole board of code */
+      const classOf = (n) => (n.type == "code" ? "snippet" : n.type);
+      const canOpen = (n) => n && (n.task || n.url);
+      const row = (tag, cells) =>
+        `<tr>${cells.map((c) => `<${tag}>${esc(c)}</${tag}>`).join("")}</tr>`;
+      const point = (text) => {
+        const [, mark, rest] = String(text).match(/^\[([ xX])\]\s*(.*)$/s) || [];
+        return mark
+          ? `<li class="${mark == " " ? "todo" : "done"}">${esc(rest)}</li>`
+          : `<li>${esc(text)}</li>`;
+      };
+      const codeLine = (diff) => (l) => {
+        const kind = diff ? { "+": "add", "-": "del" }[l[0]] : "";
+        return `<div class="${kind || ""}">${paint(l.replace(/\t/g, "    "))}</div>`;
+      };
+      const picture = (p) =>
+        p?.src
+          ? `<img alt="" src="${esc(p.src)}">`
+          : p?.html
+            ? `<iframe sandbox="" tabindex="-1" srcdoc="${esc(p.html)}"></iframe>`
+            : esc(p?.failed || "");
+      /* what a card shows of the thing itself */
+      const THING = {
+        table: (n) =>
+          `<table class="cells">${n.head?.length ? row("th", n.head) : ""}${n.cells.map((r) => row("td", r)).join("")}</table>`,
+        list: (n) => `<ul class="points">${n.rows.map(point).join("")}</ul>`,
+        code: (n) => `<div class="src">${n.code.split("\n").map(codeLine(false)).join("")}</div>`,
+        diff: (n) => `<div class="src">${n.code.split("\n").map(codeLine(true)).join("")}</div>`,
+        picture: (n) => `<div class="pic">${picture(n.picture)}</div>`,
+      };
+      const states = (live) =>
+        live?.states.length
+          ? `<div class="states">${live.states.map((s) => `<span class="${esc(s.tone)}">${esc(s.text)}</span>`).join("")}</div>`
+          : "";
       const CODE = /^[\w./{}*-]+\.\w{1,5}$|[\\/_{}]|\(\)/,
         MOOD_SIGN = { good: "check", bad: "cross" };
       const CYL =
@@ -1022,6 +1227,7 @@
           '<path class="a" d="M20 59C8 59 0 49 0 37C0 27 6 19 15 17C19 8 28 2 39 2C49 2 57 7 61 14C65 11 69 10 73 11C79 12 84 15 86 19C95 21 100 28 100 37C100 49 92 59 80 59Z"/>';
       function face(n, mini) {
         if (n.type == "start") return '<div class="f"></div>';
+        if (n.live?.title || !n.title) n = { ...n, title: n.live?.title || n.task || "" };
         const ext = n.type == "file" && (n.title.match(/\.(\w{1,5})$/) || [])[1],
           api = n.type == "api" && n.title.match(/^(GET|POST|PUT|PATCH|DELETE|WS)\s+(.+)$/);
         const icon = LINE[n.type]
@@ -1031,7 +1237,7 @@
             `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/>${SIGN[k]}</svg>`;
         const title = `<div class="t">${n.who || ext ? "" : icon}${api ? `<span class="verb">${api[1]}</span>` : ""}${ext ? `<span class="lang">${esc(ext.toUpperCase())}</span>` : ""}<span${n.type == "api" || CODE.test(n.title) ? ' class="m"' : ""}>${name(api ? api[2] : n.title)}</span></div>`;
         const sign = MARK[n.type] ? badge(MARK[n.type]) : n.who ? icon : "",
-          head = [KICK[n.type], n.who].filter(Boolean).map(esc).join(" · ");
+          head = [KICK[n.type], n.live?.place, n.who].filter(Boolean).map(esc).join(" · ");
         const shown = n.show
           ? `<div class="show ${n.mood || ""}"${String(n.show).length > (n.mood ? 13 : 16) ? " data-long" : ""}><span>${esc(n.show)}</span>${n.mood ? badge(MOOD_SIGN[n.mood]) : ""}</div>`
           : "";
@@ -1040,7 +1246,11 @@
           title +
           shown +
           (n.text ? `<div class="s">${esc(n.text)}</div>` : "") +
-          (n.rows?.length ? `<div class="rows">${n.rows.map(name).join("<br>")}</div>` : "") +
+          states(n.live) +
+          (THING[n.type]?.(n) || "") +
+          (n.rows?.length && n.type != "list"
+            ? `<div class="rows">${n.rows.map(name).join("<br>")}</div>`
+            : "") +
           (n.tag ? `<div class="tag">${esc(n.tag)}</div>` : "") +
           (mini || "");
         if (n.type == "folder")
@@ -1095,7 +1305,16 @@
         "elk.spacing.componentComponent": "60",
         "elk.padding": "[top=30,left=30,bottom=30,right=30]",
       };
+      /* cards that no arrow joins fill the screen in rows, not one long line */
+      const LOOSE = {
+        "elk.hierarchyHandling": "SEPARATE_CHILDREN",
+        "elk.separateConnectedComponents": "true",
+        "elk.aspectRatio": "1.7",
+      };
       async function layMap(b, size, dir) {
+        /* arrows may cross groups, so with both everything is laid out as one */
+        const loose = !b.edges.length || !b.nodes.some((n) => n.group);
+        const opts = loose ? { ...ELK_OPTS, ...LOOSE } : ELK_OPTS;
         const groups = {},
           kids = [];
         for (const n of b.nodes) {
@@ -1109,6 +1328,7 @@
               id: "g:" + n.group,
               children: [],
               layoutOptions: {
+                ...(loose ? opts : {}),
                 "elk.padding": "[top=64,left=28,bottom=30,right=28]",
                 "elk.nodeSize.constraints": "MINIMUM_SIZE",
                 "elk.nodeSize.minimum": `(${textW(n.group) + 50},60)`,
@@ -1118,9 +1338,14 @@
           }
           groups[n.group].children.push(c);
         }
+        /* loose parts go in the order they were drawn: each outweighs all the later ones together */
+        if (loose)
+          kids.slice(0, 30).forEach((k, i) => {
+            k.layoutOptions = { ...k.layoutOptions, "elk.priority": String(2 ** (29 - i)) };
+          });
         const g = await elk.layout({
           id: "r",
-          layoutOptions: { ...ELK_OPTS, "elk.direction": dir },
+          layoutOptions: { ...opts, "elk.direction": dir },
           children: kids,
           edges: b.edges.map((e) => ({
             id: "e:" + eid(e),
@@ -1324,7 +1549,7 @@
               }
           });
         } else {
-          const kind = Object.fromEntries(b.nodes.map((n) => [n.id, n.type]));
+          const kind = Object.fromEntries(b.nodes.map((n) => [n.id, classOf(n)]));
           g =
             L.zones
               .map(
@@ -1389,7 +1614,8 @@
             dim = e.classList.contains("dim");
           e.className =
             "n " +
-            n.type +
+            classOf(n) +
+            (canOpen(n) ? " can-open" : "") +
             (d.kind == "sequence" ? " actor" : "") +
             (hot ? " hot" : "") +
             (dim ? " dim" : "");
@@ -1404,10 +1630,10 @@
               n.type == "start"
                 ? 22
                 : inner
-                  ? Math.max(340, WIDTH[n.type] || 240)
+                  ? Math.max(340, widthOf(n))
                   : d.kind == "sequence"
                     ? 220
-                    : WIDTH[n.type] || 240;
+                    : widthOf(n);
           e.style.cssText = `left:0;top:0;width:${w}px;height:${n.type == "start" ? "22px" : "auto"}`;
           size[n.id] = { w, h: Math.ceil(e.offsetHeight) };
           const win = e.querySelector(".win");
@@ -1547,7 +1773,7 @@
               duration: 800,
             });
       }
-      async function show(data) {
+      async function show(data, live) {
         for (const id in B)
           if (!data[id]) {
             B[id].el.remove();
@@ -1589,6 +1815,8 @@
           rest();
           return;
         }
+        /* a new state on a card is no reason to move what the person looks at */
+        if (live) return;
         if (B[cur].key != before && !walking) {
           clear();
           aim = () => home(cur);
@@ -1764,14 +1992,28 @@
           y = f.reduce((a, p) => a + p.y, 0) / f.length;
         return { x, y, r: f.length > 1 ? Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y) : 0 };
       };
+      /* a click on a card that stands for a task or a page opens it; a drag does not */
+      let press = null;
+      const cardAt = (x, y) =>
+        B[cur]?.nodes?.find((n) => {
+          const r = canOpen(n) && B[cur].ne[n.id]?.getBoundingClientRect();
+          return r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        });
+      const SLIP = 5;
       addEventListener("pointerdown", (e) => {
         if (e.button) return;
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        press = fingers.size == 1 ? { x: e.clientX, y: e.clientY } : null;
         document.body.setPointerCapture(e.pointerId);
         document.body.classList.add("held");
       });
       addEventListener("pointermove", (e) => {
-        if (!fingers.has(e.pointerId)) return;
+        if (!fingers.has(e.pointerId)) {
+          document.body.classList.toggle("over", !!cardAt(e.clientX, e.clientY));
+          return;
+        }
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLIP) press = null;
+        if (press) return;
         const a = grip();
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const b = grip();
@@ -1780,6 +2022,11 @@
       for (const end of ["pointerup", "pointercancel"])
         addEventListener(end, (e) => {
           fingers.delete(e.pointerId);
+          const n = end == "pointerup" && press && cardAt(press.x, press.y);
+          press = null;
+          if (n) {
+            parent.postMessage({ type: "open", task: n.task, url: n.url }, location.origin);
+          }
           document.body.classList.toggle("held", fingers.size > 0);
         });
       /* the ask field in Kandev keeps the keyboard */
@@ -2177,7 +2424,7 @@
           }
           return turn(async () => {
             const st = $("stage");
-            if (!m.wiped) return show(m.boards);
+            if (!m.wiped) return show(m.boards, m.live);
             st.style.opacity = 0;
             await wait(700);
             for (const id in B) {

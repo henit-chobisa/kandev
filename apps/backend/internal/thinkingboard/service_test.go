@@ -57,6 +57,9 @@ func TestDraw(t *testing.T) {
 		{name: "code names on cards are named", drawing: Drawing{Nodes: []Item{card("a", Item{"title": "server.go"})}}, says: "Code names on cards"},
 		{name: "a line to nowhere", drawing: Drawing{Edges: []Item{{"from": "a", "to": "gone"}}}, says: `points at "gone"`, refused: true},
 		{name: "a card without a known picture", drawing: Drawing{Nodes: []Item{{"id": "x", "title": "X", "type": "blob"}}}, says: "needs a type", refused: true},
+		{name: "a live task needs no title", drawing: Drawing{Nodes: []Item{{"id": "t", "type": "task", "task": "current"}}}, says: "3 nodes"},
+		{name: "a table without cells", drawing: Drawing{Nodes: []Item{{"id": "t", "type": "table", "title": "Compared"}}}, says: `needs "cells"`, refused: true},
+		{name: "a link that is not a web page", drawing: Drawing{Nodes: []Item{{"id": "l", "type": "link", "title": "Click", "url": "javascript:alert(1)"}}}, says: "url starts with https://", refused: true},
 		{name: "a code board without a file", drawing: Drawing{Board: "c", Kind: "code"}, says: "needs file", refused: true},
 	}
 	for _, tc := range cases {

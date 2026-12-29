@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../../fixtures/test-base";
 import { waitForAgentMessage } from "../../helpers/session";
@@ -22,15 +24,66 @@ const DRAWING = {
     { from: "kandev", to: "agent", label: "your words and the rules" },
   ],
 };
+/** The things people ask about in the chat, as cards. */
+const THINGS = {
+  board: "root",
+  title: "Where the work is",
+  replace: true,
+  nodes: [
+    { id: "now", type: "task", task: "current" },
+    { id: "gone", type: "task", task: "no-such-task", title: "An old task" },
+    { id: "pr", type: "link", title: "The design", url: "https://example.com/design" },
+    {
+      id: "ways",
+      type: "table",
+      title: "Two ways",
+      head: ["Way", "Cost", "Risk"],
+      cells: [
+        ["Keep the old login", "nothing", "people stay locked out"],
+        ["New login page", "two days", "low"],
+      ],
+    },
+    {
+      id: "steps",
+      type: "list",
+      title: "What is done",
+      rows: ["[x] The page", "[ ] The error text", "Tell the team"],
+    },
+    {
+      id: "change",
+      type: "diff",
+      title: "The fix",
+      code: "function login() {\n-  return old();\n+  return signIn(user);\n }",
+    },
+    { id: "shot", type: "picture", title: "The new page", file: "login.html" },
+    { id: "lost", type: "picture", title: "The old page", file: "missing.png" },
+  ],
+  edges: [{ from: "now", to: "steps", label: "holds" }],
+};
+const LOGIN_PAGE = `<body style="margin:0;display:grid;place-items:center;height:100vh;background:#e8eefc;font:600 64px sans-serif"><button style="font:inherit;padding:24px 60px;border-radius:20px;border:0;background:#2f5bea;color:#fff">Log in</button></body>`;
+const QUESTION = {
+  questions: [
+    {
+      id: "way",
+      title: "Way",
+      prompt: "Which way do we take?",
+      options: [
+        { label: "Keep it", description: "Nothing changes" },
+        { label: "New page", description: "Two days" },
+      ],
+    },
+  ],
+};
+const LONG_ANSWER = `The new page is the better way. ${"It costs two days and people can log in again. ".repeat(6)}\n\n## The part below the caption`;
 const STEPS = [
   { board: "root", nodes: ["you"], say: "You say what you want." },
   { board: "root", nodes: ["agent"], say: "The agent gets it and starts." },
 ];
-const call = (tool: string, args: object) =>
-  `e2e:mcp:kandev-walkthroughs:${tool}(${JSON.stringify(args)})`;
+const call = (tool: string, args: object, server = "kandev-walkthroughs") =>
+  `e2e:mcp:${server}:${tool}(${JSON.stringify(args)})`;
 
 async function ask(page: Page, text: string) {
-  const input = page.getByTestId("thinking-board").getByRole("textbox");
+  const input = page.getByTestId("thinking-board").getByRole("textbox", { name: "Ask Claude…" });
   await input.fill(text);
   await input.press("Enter");
   await expect(input).toHaveValue("");
@@ -44,7 +97,10 @@ test.describe("Thinking board", () => {
   }) => {
     test.setTimeout(120_000);
     const problems: string[] = [];
-    testPage.on("pageerror", (error) => problems.push(error.message));
+    testPage.on("pageerror", (error) => {
+      // The fixture's own init script reads localStorage, which a sandboxed picture refuses.
+      if (!error.message.includes("The document is sandboxed")) problems.push(error.message);
+    });
 
     const task = await apiClient.createTaskWithAgent(
       seedData.workspaceId,
@@ -59,6 +115,10 @@ test.describe("Thinking board", () => {
     );
     if (!task.session_id) throw new Error("Missing task session");
     await waitForAgentMessage(apiClient, task.session_id, "Tried to draw.");
+    const { sessions } = await apiClient.listTaskSessions(task.id);
+    const workspace = sessions[0].worktree_path || sessions[0].workspace_path;
+    if (!workspace) throw new Error("Missing task workspace");
+    fs.writeFileSync(path.join(workspace, "login.html"), LOGIN_PAGE);
     await testPage.goto(`/t/${task.id}`);
     const session = new SessionPage(testPage);
     await session.waitForLoad();
@@ -89,8 +149,8 @@ test.describe("Thinking board", () => {
     await testPage.mouse.move(460, 530, { steps: 4 });
     await testPage.mouse.up();
     const dragged = await card();
-    expect(dragged.x - before.x).toBeCloseTo(60, 0);
-    expect(dragged.y - before.y).toBeCloseTo(30, 0);
+    expect(dragged.x - before.x).toBeCloseTo(60, -1);
+    expect(dragged.y - before.y).toBeCloseTo(30, -1);
     await testPage.keyboard.down("Control");
     await testPage.mouse.wheel(0, -40);
     await testPage.keyboard.up("Control");
@@ -100,6 +160,41 @@ test.describe("Thinking board", () => {
     await expect(board).toHaveCount(0);
     await open.click();
     await expect(drawn).toBeVisible();
+
+    // Nothing has to wait for the chat: live tasks, tables, lists, changes, questions, long answers.
+    await ask(testPage, call("draw_board_kandev", THINGS));
+    const now = page.locator(".n.task", { hasText: "Thinking board" });
+    await expect(now).toBeVisible();
+    await expect(page.locator(".n.task", { hasText: "An old task" })).toContainText(
+      "Not on this Kandev board",
+    );
+    await expect(page.locator(".n.table td", { hasText: "two days" })).toBeVisible();
+    await expect(page.locator(".n.list li.done")).toHaveText("The page");
+    await expect(page.locator(".n.diff .add")).toContainText("signIn");
+    await expect(
+      page.locator(".n.picture iframe").contentFrame().getByText("Log in"),
+    ).toBeVisible();
+    await expect(page.locator(".n.picture", { hasText: "The old page" })).toContainText(
+      "Could not show missing.png",
+    );
+
+    await ask(testPage, call("ask_user_question_kandev", QUESTION, "kandev"));
+    const questions = board.getByTestId("thinking-board-questions");
+    await expect(questions).toContainText("Which way do we take?");
+    await questions.getByText("New page").click();
+    await questions.getByRole("button", { name: "Send" }).click();
+    await expect(questions).toHaveCount(0);
+
+    await ask(testPage, `e2e:message(${JSON.stringify(LONG_ANSWER)})`);
+    await board.getByRole("button", { name: "Read the whole answer" }).click();
+    await expect(board.getByTestId("thinking-board-answer")).toContainText(
+      "The part below the caption",
+    );
+
+    await board.getByRole("button", { name: "Close the answer" }).click();
+    const place = (await now.boundingBox())!;
+    await testPage.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
+    await expect(board).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 });

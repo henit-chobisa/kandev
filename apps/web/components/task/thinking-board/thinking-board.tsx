@@ -1,31 +1,29 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { IconArrowUp, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kandev/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@kandev/ui/dialog";
 import { Input } from "@kandev/ui/input";
-import { VoiceCallApproval } from "@/components/task/chat/voice-call/voice-call-block";
 import { VoiceCallButton } from "@/components/task/chat/voice-call/voice-call-button";
 import { VoiceCallStrip } from "@/components/task/chat/voice-call/voice-call-strip";
-import {
-  useSendVoiceCall,
-  useSessionMessages,
-  useVoiceCall,
-} from "@/components/task/chat/voice-call/use-voice-call";
+import { useSessionMessages, useVoiceCall } from "@/components/task/chat/voice-call/use-voice-call";
 import { useMessageHandler } from "@/hooks/use-message-handler";
-import {
-  hasPendingClarification,
-  hasPendingPermissionRequest,
-} from "@/lib/utils/pending-clarification";
+import { hasPendingClarification } from "@/lib/utils/pending-clarification";
+import { openExternalLink } from "@/lib/desktop/external-links";
+import { linkToTask } from "@/lib/links";
+import { useRouter } from "@/lib/routing/client-router";
+import { currentTaskId } from "./live-cards";
+import { NeedsYou } from "./needs-you";
 import { useOpenBoard } from "./open-board";
-import { useBoardPage } from "./use-board-page";
+import { useBoardPage, type OpenedCard } from "./use-board-page";
+import { WrittenAnswer } from "./written-answer";
 
 type Ids = { taskId: string; sessionId: string };
 
-// The first release let browsers keep this page for a year; "?v=2" gets past that copy.
-const PAGE = `${import.meta.env.BASE_URL}thinking-board/index.html?v=2`;
+// The first release let browsers keep this page for a year; "?v=3" gets past that copy.
+const PAGE = `${import.meta.env.BASE_URL}thinking-board/index.html?v=3`;
 
 function AskForm({ taskId, sessionId, onAsked }: Ids & { onAsked: (text: string) => void }) {
   const { t } = useTranslation();
@@ -84,39 +82,27 @@ function AskForm({ taskId, sessionId, onAsked }: Ids & { onAsked: (text: string)
   );
 }
 
-/** The agent waits for a yes or an answer that the board alone cannot show. */
-function NeedsYou({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const messages = useSessionMessages(sessionId);
-  const { record, isOnCall } = useVoiceCall(sessionId);
-  const send = useSendVoiceCall(sessionId);
-  const approval = isOnCall
-    ? record?.entries.findLast((entry) => entry.who === "approval" && !entry.decision)
-    : undefined;
-  if (approval) {
-    return (
-      <div className="w-96 max-w-full rounded-lg bg-background shadow-md">
-        <VoiceCallApproval entry={approval} send={send} />
-      </div>
-    );
-  }
-  if (!hasPendingPermissionRequest(messages) && !hasPendingClarification(messages)) return null;
-  return (
-    <div
-      role="status"
-      className="flex items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-sm shadow-md"
-    >
-      {t("task:thinkingBoardNeedsYou")}
-      <Button type="button" size="sm" className="h-7 cursor-pointer" onClick={onClose}>
-        {t("task:thinkingBoardAnswerInChat")}
-      </Button>
-    </div>
+/** A click on a card that stands for something opens it. */
+function useOpenCard(taskId: string, onClose: () => void) {
+  const router = useRouter();
+  return useCallback(
+    ({ task, url }: OpenedCard) => {
+      if (url && /^https?:\/\//.test(url)) void openExternalLink(url).catch(() => undefined);
+      if (!task) return;
+      onClose();
+      const id = currentTaskId(task, taskId);
+      if (id !== taskId) router.push(linkToTask(id));
+    },
+    [router, taskId, onClose],
   );
 }
 
 function BoardScreen({ taskId, sessionId, onClose }: Ids & { onClose: () => void }) {
   const { t } = useTranslation();
-  const { frame, look, hasFailed, showAsked } = useBoardPage({ taskId, sessionId });
+  const { frame, look, hasFailed, showAsked } = useBoardPage(
+    { taskId, sessionId },
+    useOpenCard(taskId, onClose),
+  );
   // The page changes its own look later; a new address would load it again.
   const [src] = useState(`${PAGE}#${look}`);
   const { isOnCall } = useVoiceCall(sessionId);
@@ -151,7 +137,8 @@ function BoardScreen({ taskId, sessionId, onClose }: Ids & { onClose: () => void
             {t("task:thinkingBoardFailed")}
           </p>
         )}
-        <NeedsYou sessionId={sessionId} onClose={onClose} />
+        <NeedsYou sessionId={sessionId} />
+        <WrittenAnswer taskId={taskId} sessionId={sessionId} />
       </div>
     </>
   );

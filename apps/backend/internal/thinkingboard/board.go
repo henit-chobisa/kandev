@@ -17,6 +17,7 @@ const (
 	kindMap      = "map"
 	kindSequence = "sequence"
 	kindCode     = "code"
+	kindTask     = "task"
 
 	maxBoards    = 60
 	maxItems     = 60
@@ -28,6 +29,14 @@ const (
 var CardTypes = []string{
 	"service", "file", "folder", "process", "api", "database", "cloud", "screen", "person", "state", "start",
 	"question", "option", "picked", "dropped", "decision", "open", "idea", "risk",
+	kindTask, "pr", "link", "table", "list", kindCode, "diff", "picture",
+}
+
+// needs is the field a card is empty without. These cards show the thing itself,
+// so they need no example, and several of them are easy to take in.
+var needs = map[string]string{
+	kindTask: kindTask, "pr": "url", "link": "url", "table": "cells", "list": "rows", kindCode: kindCode, "diff": kindCode,
+	"picture": "file",
 }
 
 // Item is a card or a line. The page owns the optional fields, so an item stays
@@ -47,6 +56,21 @@ func (i Item) lineID() string {
 }
 
 func (i Item) cardID() string { return i.text("id") }
+
+func (i Item) isWithout(field string) bool {
+	switch value := i[field].(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(value) == ""
+	case []any:
+		return len(value) == 0
+	default:
+		return false
+	}
+}
+
+func (i Item) showsItself() bool { return needs[i.text("type")] != "" }
 
 // Code is a piece of a real file on a code board.
 type Code struct {
@@ -150,11 +174,18 @@ func (b Board) check(id string) error {
 		return fmt.Errorf("a board holds at most %d cards and %d lines", maxItems, maxItems)
 	}
 	for _, card := range b.Nodes {
-		if card.cardID() == "" || card.text("title") == "" {
+		// Kandev knows the title of its own task, also after it changes.
+		if card.cardID() == "" || (card.text("title") == "" && card.text("type") != kindTask) {
 			return errors.New("every node needs an id and a title")
 		}
 		if !slices.Contains(CardTypes, card.text("type")) {
 			return fmt.Errorf("node %q needs a type, one of: %s", card.cardID(), strings.Join(CardTypes, ", "))
+		}
+		if field := needs[card.text("type")]; field != "" && card.isWithout(field) {
+			return fmt.Errorf("node %q is a %s and needs %q", card.cardID(), card.text("type"), field)
+		}
+		if url := card.text("url"); url != "" && !webAddress.MatchString(url) {
+			return fmt.Errorf("node %q: url starts with https://", card.cardID())
 		}
 	}
 	for _, line := range b.Edges {
@@ -225,6 +256,8 @@ func (b Boards) checkWalk(steps []Step) error {
 	return nil
 }
 
+var webAddress = regexp.MustCompile(`^https?://`)
+
 var codeName = regexp.MustCompile(`\.\w{1,5}$|[_/]|\(\)|[a-z][A-Z]`)
 
 // notes tells the agent what it drew and what would make the picture clearer.
@@ -238,7 +271,7 @@ func (b Boards) notes(id string) string {
 	if len(lost) > 0 {
 		out = append(out, "Nobody can reach: "+strings.Join(lost, ", ")+`. Set "opens" on a node of the board above.`)
 	}
-	if len(board.Nodes) > easyCards {
+	if board.boxes() > easyCards {
 		out = append(out, "More than 7 boxes is hard to take in. Take some away, or move a part inside one box.")
 	}
 	if board.Kind == kindMap {
@@ -250,10 +283,24 @@ func (b Boards) notes(id string) string {
 	return strings.Join(out, " ")
 }
 
+func (b Board) boxes() int {
+	count := 0
+	for _, card := range b.Nodes {
+		if !card.showsItself() {
+			count++
+		}
+	}
+	return count
+}
+
 func (b Board) cardNotes() []string {
 	var out, names []string
 	shown := false
 	for _, card := range b.Nodes {
+		if card.showsItself() {
+			shown = true
+			continue
+		}
 		if title := card.text("title"); codeName.MatchString(title) {
 			names = append(names, fmt.Sprintf("%q", title))
 		}
@@ -295,7 +342,9 @@ func (b Boards) unreachable() (closed, lost []string) {
 func (b Boards) drawnTwice(id string) []string {
 	titles := map[string]bool{}
 	for _, card := range b[id].Nodes {
-		titles[strings.ToLower(card.text("title"))] = true
+		if !card.showsItself() {
+			titles[strings.ToLower(card.text("title"))] = true
+		}
 	}
 	var out []string
 	for _, other := range b.ids() {

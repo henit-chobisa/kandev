@@ -21,7 +21,7 @@ import (
 // closed laptop or tab then never leaves the agent drawing for nobody.
 const openFor = 150 * time.Second
 
-const reminder = "The thinking board is still open and fills the person's screen. Answer on it: draw_board_kandev for what is new, then walk_board_kandev, then reply with the same sentences. If you no longer have its rules, call read_board_kandev first."
+const reminder = "The thinking board is still open and fills the person's screen. Answer on it: draw_board_kandev for what is new, then walk_board_kandev, then reply with the same sentences. Tasks, pull requests, tables, lists, code and pictures are cards too. If you no longer have its rules, call read_board_kandev first."
 
 //go:embed text/rules.md
 var rules string

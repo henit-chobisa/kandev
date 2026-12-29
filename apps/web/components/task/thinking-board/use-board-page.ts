@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "@/components/state-provider";
 import { useTheme } from "@/components/theme/app-theme";
@@ -10,11 +10,14 @@ import { onThinkingBoardUpdate } from "@/lib/thinking-board/updates";
 import type { ThinkingBoards } from "@/lib/types/thinking-board";
 import { getWebSocketClient } from "@/lib/ws/connection";
 import { createBoardFeed, type BoardPageMessage } from "./board-feed";
+import { useLiveCards } from "./use-live-cards";
 
 /** The server forgets an open board after 150 s, so a closed laptop does not leave it open. */
 const RENEW_MS = 45_000;
 
 type Ids = { taskId: string; sessionId: string };
+/** A card the person clicked: a task of Kandev or a web page. */
+export type OpenedCard = { task?: string; url?: string };
 
 function setBoardOpen({ taskId, sessionId }: Ids, open: boolean) {
   return getWebSocketClient()?.request("thinking_board.set_open", {
@@ -70,26 +73,62 @@ function useServerBoard(
   return hasFailed;
 }
 
+/** Posts to the page. Boards go out with live cards, and again when what they show changes. */
+function usePost({ taskId, sessionId }: Ids, frame: RefObject<HTMLIFrameElement | null>) {
+  const [boards, setBoards] = useState<ThinkingBoards | null>(null);
+  const withLive = useLiveCards({ taskId, sessionId }, boards);
+  const latestWithLive = useRef(withLive);
+  const sent = useRef("");
+  const send = useCallback(
+    (message: BoardPageMessage) => {
+      frame.current?.contentWindow?.postMessage(message, window.location.origin);
+    },
+    [frame],
+  );
+  const sendBoards = useCallback(
+    (boards: ThinkingBoards, how: { wiped?: boolean; live?: boolean }) => {
+      sent.current = JSON.stringify(boards);
+      send({ type: "boards", boards, ...how });
+    },
+    [send],
+  );
+  useEffect(() => {
+    latestWithLive.current = withLive;
+    if (!boards) return;
+    const live = withLive(boards);
+    if (JSON.stringify(live) !== sent.current) sendBoards(live, { live: true });
+  }, [boards, withLive, sendBoards]);
+  return useCallback(
+    (message: BoardPageMessage) => {
+      if (message.type !== "boards") return send(message);
+      // Sent at once: the steps of a walk come right behind it.
+      sendBoards(latestWithLive.current(message.boards), { wiped: message.wiped });
+      setBoards(message.boards);
+    },
+    [send, sendBoards],
+  );
+}
+
 /** Connects the board page in the frame to the session. */
-export function useBoardPage({ taskId, sessionId }: Ids) {
+export function useBoardPage({ taskId, sessionId }: Ids, onOpen: (card: OpenedCard) => void) {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
   const look = resolvedTheme === "dark" ? "dark" : "light";
   const frame = useRef<HTMLIFrameElement>(null);
   const [isReady, setIsReady] = useState(false);
-  const post = useCallback((message: BoardPageMessage) => {
-    frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, []);
+  const post = usePost({ taskId, sessionId }, frame);
   const feed = useMemo(() => createBoardFeed(post), [post]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      if (event.origin === window.location.origin && event.data?.type === "ready") setIsReady(true);
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === "ready") setIsReady(true);
+      if (event.data?.type === "open") onOpen(event.data);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [onOpen]);
 
   useEffect(() => {
     if (!isReady) return;

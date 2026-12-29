@@ -21,6 +21,7 @@ import (
 const (
 	boardArgBoard   = "board"
 	boardArgFile    = "file"
+	boardArgTask    = "task"
 	boardArgFrom    = "from_line"
 	boardArgTo      = "to_line"
 	boardArgSteps   = "steps"
@@ -47,8 +48,14 @@ func (s *Server) registerThinkingBoardTools() {
 		"type": map[string]any{"type": "string", "enum": thinkingboard.CardTypes, "description": "The picture on the card."},
 		"who":  str("Who acts."), "show": str("A real example of what is inside, with real values."),
 		"mood": map[string]any{"type": "string", "enum": []string{"good", "bad"}}, "text": str("One short line."),
-		"tag": str("One or two words."), "rows": list(str("One short row.")), "group": str("The box it sits in."),
-		"opens": str("Id of the board inside this card."),
+		"tag": str("One or two words."), "rows": list(str("One short row. In a list, \"[x] \" is done and \"[ ] \" is not.")), "group": str("The box it sits in."),
+		"opens":      str("Id of the board inside this card."),
+		boardArgTask: str("task: a Kandev task id, or \"current\". Kandev keeps its title, step, state and pull requests up to date on the card."),
+		"url":        str("pr, link: the web address. A click opens it."),
+		"head":       list(str("table: a column name.")),
+		"cells":      list(list(str("table: one cell; one list per row."))),
+		"code":       str("code, diff: the lines. In a diff they start with + or -."),
+		boardArgFile: str("picture: an image or an .html page, path relative to the workspace."),
 	})
 	line := object([]string{"from", "to"}, map[string]any{
 		"id": str("Defaults to from>to."), "from": str("Card id."), "to": str("Card id."),
@@ -56,7 +63,7 @@ func (s *Server) registerThinkingBoardTools() {
 	})
 	s.mcpServer.AddTool(
 		mcp.NewTool("draw_board_kandev",
-			mcp.WithDescription("Draw on the thinking board the person opened over the task. Merges by id: send only what is new or changed. Boards nest: a card's \"opens\" names the board inside it. kind=code shows real lines of a file. Works only on a task within your reach and only while the person has the board open; otherwise answer in chat. read_board_kandev returns the rules for clear pictures."),
+			mcp.WithDescription("Draw on the thinking board the person opened over the task. Merges by id: send only what is new or changed. Boards nest: a card's \"opens\" names the board inside it. kind=code shows real lines of a file. Cards can also be live Kandev tasks and pull requests, links, tables, lists, code, diffs and pictures, so nothing has to wait for the chat. Works only on a task within your reach and only while the person has the board open; otherwise answer in chat. read_board_kandev returns the rules for clear pictures."),
 			mcp.WithString(mcpKeyTaskID, mcp.Description(boardTaskIDHelp)),
 			mcp.WithString(boardArgBoard, mcp.Description("Board id. \"root\" is the first one.")),
 			mcp.WithString("title", mcp.Description("The board's title.")),

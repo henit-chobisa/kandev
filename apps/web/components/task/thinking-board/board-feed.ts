@@ -15,7 +15,7 @@ export type BoardWords = Record<
 export type BoardPageMessage =
   | { type: "words"; words: BoardWords }
   | { type: "look"; look: "light" | "dark" }
-  | { type: "boards"; boards: ThinkingBoards; wiped?: boolean }
+  | { type: "boards"; boards: ThinkingBoards; wiped?: boolean; live?: boolean }
   | { type: "walk"; steps: ThinkingBoardStep[] }
   | { type: "call"; live: boolean }
   | { type: "heard" | "spoken" | "asked" | "told"; text: string }
@@ -40,6 +40,10 @@ export function captionOf(markdown: string): string {
     .trim();
   const sentences = plain.match(/.+?(?:[.!?]+(?=\s|$)|$)/g) ?? [];
   return sentences.slice(0, MAX_TOLD_SENTENCES).join("").trim();
+}
+
+export function lastAnswer(messages: readonly Message[]) {
+  return lastOf(messages, "agent");
 }
 
 function lastOf(messages: readonly Message[], author: Message["author_type"]) {
