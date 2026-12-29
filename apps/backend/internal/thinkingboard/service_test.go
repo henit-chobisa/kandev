@@ -95,7 +95,7 @@ func TestWalkNamesOnlyWhatIsDrawn(t *testing.T) {
 	_, err := service.Draw(t.Context(), "task", "session", Drawing{Nodes: []Item{card("a")}})
 	require.NoError(t, err)
 	for want, steps := range map[string][]Step{
-		"1 to 8 steps":   nil,
+		"1 to 12 steps":  nil,
 		`no board "x"`:   {{Board: "x", Say: "Look."}},
 		`no node "gone"`: {{Board: "root", Nodes: []string{"gone"}, Say: "Look."}},
 		`no line "a>b"`:  {{Board: "root", Edges: []string{"a>b"}, Say: "Look."}},
@@ -104,10 +104,49 @@ func TestWalkNamesOnlyWhatIsDrawn(t *testing.T) {
 		_, err := service.Walk(t.Context(), "task", "session", steps)
 		require.ErrorContains(t, err, want)
 	}
-	reply, err := service.Walk(t.Context(), "task", "session", []Step{{Board: "root", Nodes: []string{"a"}, Say: "Look."}})
+	reply, err := service.Walk(t.Context(), "task", "session", introduction("root", "a"))
 	require.NoError(t, err)
 	require.Contains(t, reply, "captions")
-	require.Len(t, page.updates[1].Steps, 1)
+	require.Len(t, page.updates[1].Steps, 2)
+}
+
+func introduction(board string, cards ...string) []Step {
+	steps := []Step{{Board: board, Say: "This is the picture."}}
+	for _, id := range cards {
+		steps = append(steps, Step{Board: board, Nodes: []string{id}, Say: "This is " + id + "."})
+	}
+	return steps
+}
+
+func TestANewBoardIsIntroducedFirst(t *testing.T) {
+	service, _ := openBoard(t)
+	explain := []Step{{Board: "root", Nodes: []string{"a", "b", "c"}, Say: "So this is why it fails."}}
+	draw := func(d Drawing) string {
+		reply, err := service.Draw(t.Context(), "task", "session", d)
+		require.NoError(t, err)
+		return reply
+	}
+	walk := func(steps []Step) error {
+		_, err := service.Walk(t.Context(), "task", "session", steps)
+		return err
+	}
+	require.Contains(t, draw(Drawing{Nodes: []Item{card("a"), card("b"), card("c")}}), "not seen this board yet")
+	for want, steps := range map[string][]Step{
+		"must name no nodes": explain,
+		"lights 3 boxes":     append(introduction("root"), explain...),
+		"boxes are too":      introduction("root", "a", "b"),
+	} {
+		require.ErrorContains(t, walk(steps), want)
+	}
+	require.NoError(t, walk(introduction("root", "a", "b", "c")))
+	require.NoError(t, walk(explain), "a board they know needs no introduction")
+
+	require.NotContains(t, draw(Drawing{Nodes: []Item{card("a", Item{"opens": "in"})}}), "not seen this board yet")
+	draw(Drawing{Board: "in", Nodes: []Item{card("x", Item{"opens": "deep"})}})
+	require.ErrorContains(t, walk([]Step{{Board: "in", Nodes: []string{"x"}, Say: "Look."}}), "must name no nodes")
+	require.Contains(t, draw(Drawing{Board: "deep", Nodes: []Item{card("y")}}), "picture inside a picture")
+	draw(Drawing{Replace: true, Nodes: []Item{card("a"), card("b"), card("c")}})
+	require.ErrorContains(t, walk(explain), "must name no nodes", "a new topic is new to them")
 }
 
 func TestOnlyAnOpenBoardIsDrawnOn(t *testing.T) {

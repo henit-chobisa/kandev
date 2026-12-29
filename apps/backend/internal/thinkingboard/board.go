@@ -21,7 +21,8 @@ const (
 
 	maxBoards    = 60
 	maxItems     = 60
-	maxWalkSteps = 8
+	maxWalkSteps = 12
+	introCards   = 2
 	easyCards    = 7
 )
 
@@ -86,6 +87,8 @@ type Board struct {
 	Nodes []Item `json:"nodes"`
 	Edges []Item `json:"edges"`
 	Code  *Code  `json:"code,omitempty"`
+	// Met is set once the person was walked through the board.
+	Met bool `json:"met,omitempty"`
 }
 
 // Boards is every board of one task by id. "root" is the first one.
@@ -256,6 +259,80 @@ func (b Boards) checkWalk(steps []Step) error {
 	return nil
 }
 
+// checkIntroductions makes sure a board the person has never been shown is
+// introduced before it is explained: first the whole picture, then every box.
+func (b Boards) checkIntroductions(steps []Step) error {
+	for _, id := range b.unmet(steps) {
+		if err := b[id].checkIntroduction(id, steps); err != nil {
+			return fmt.Errorf("they see board %q for the first time, so introduce it: %w", id, err)
+		}
+	}
+	return nil
+}
+
+func (b Board) checkIntroduction(id string, steps []Step) error {
+	named := map[string]bool{}
+	first := true
+	for i, step := range steps {
+		if step.Board != id {
+			continue
+		}
+		if first && len(step.Nodes)+len(step.Edges) > 0 {
+			return fmt.Errorf("step %d must name no nodes or edges and say what this picture is and why we look at it", i+1)
+		}
+		first = false
+		if len(step.Nodes) > introCards {
+			return fmt.Errorf("step %d lights %d boxes; give each box its own step", i+1, len(step.Nodes))
+		}
+		for _, card := range step.Nodes {
+			named[card] = true
+		}
+	}
+	if b.boxes() > easyCards {
+		return nil // too many to name one by one; the drawing already said so
+	}
+	var missing []string
+	for _, card := range b.Nodes {
+		if !card.showsItself() && !named[card.cardID()] {
+			missing = append(missing, card.cardID())
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("say what these boxes are too, one step each: %s", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// unmet lists the walked boards the person has not been taken through before.
+// Lines of code need no introduction of boxes.
+func (b Boards) unmet(steps []Step) []string {
+	var out []string
+	for _, step := range steps {
+		board := b[step.Board]
+		if !board.Met && board.Kind != kindCode && !slices.Contains(out, step.Board) {
+			out = append(out, step.Board)
+		}
+	}
+	return out
+}
+
+// depth is how many boxes the person went into to reach a board.
+func (b Boards) depth(id string) int {
+	for level := 0; level < len(b); level++ {
+		if id == rootID {
+			return level
+		}
+		up := slices.IndexFunc(b.ids(), func(other string) bool {
+			return slices.ContainsFunc(b[other].Nodes, func(card Item) bool { return card.text("opens") == id })
+		})
+		if up < 0 {
+			return level
+		}
+		id = b.ids()[up]
+	}
+	return 0
+}
+
 var webAddress = regexp.MustCompile(`^https?://`)
 
 var codeName = regexp.MustCompile(`\.\w{1,5}$|[_/]|\(\)|[a-z][A-Z]`)
@@ -264,6 +341,9 @@ var codeName = regexp.MustCompile(`\.\w{1,5}$|[_/]|\(\)|[a-z][A-Z]`)
 func (b Boards) notes(id string) string {
 	board := b[id]
 	out := []string{fmt.Sprintf("Drawn on %q: %d nodes, %d lines.", id, len(board.Nodes), len(board.Edges))}
+	if !board.Met && board.Kind != kindCode {
+		out = append(out, "They have not seen this board yet: introduce it before you explain anything on it.")
+	}
 	closed, lost := b.unreachable()
 	if len(closed) > 0 {
 		out = append(out, "Still closed: "+strings.Join(closed, ", ")+". Draw one only when the talk gets there, never all at once.")
@@ -273,6 +353,9 @@ func (b Boards) notes(id string) string {
 	}
 	if board.boxes() > easyCards {
 		out = append(out, "More than 7 boxes is hard to take in. Take some away, or move a part inside one box.")
+	}
+	if b.depth(id) > 1 && board.Kind != kindCode {
+		out = append(out, "This is a picture inside a picture inside a picture, which is hard to follow. Unless they asked to go in, show it on the board above.")
 	}
 	if board.Kind == kindMap {
 		out = append(out, board.cardNotes()...)

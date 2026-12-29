@@ -2249,6 +2249,9 @@
       }
 
       /* ---------- a walk: the camera follows the sentences ---------- */
+      /* boards the person has been taken through; a new one is first shown whole, in silence */
+      const met = new Set(),
+        LOOK = 2600;
       let walking = null,
         run = 0;
       async function step(s, alive) {
@@ -2328,7 +2331,16 @@
         walking = { steps, alive, begun: false };
         /* a new explanation: Claude leads again */
         held = false;
-        const w = walking;
+        const w = walking,
+          fresh = (s) => !met.has(s.board);
+        /* on a call the voice starts later: go to the new board now, so it is there to look at */
+        if (call)
+          turn(() => {
+            const s = steps[0];
+            if (w.begun || !alive() || !B[s.board] || !fresh(s)) return;
+            met.add(s.board);
+            return goTo(s.board);
+          });
         setTimeout(
           async () => {
             if (w.begun || !alive()) return;
@@ -2336,12 +2348,19 @@
             for (const s of steps) {
               if (!alive()) return;
               const moving = step(s, alive);
+              if (fresh(s)) {
+                met.add(s.board);
+                $("say").innerHTML = "";
+                await moving;
+                await wait(LOOK);
+                if (!alive()) return;
+              }
               if (!call) caption(s.say, alive);
-              await Promise.all([moving, wait(words(s.say).length * WORD + 700)]);
+              await Promise.all([moving, wait(Math.max(4400, words(s.say).length * WORD + 700))]);
             }
             if (alive()) finish();
           },
-          call ? 9000 : 0,
+          call ? 15000 : 0,
         );
       }
       function finish() {
@@ -2418,7 +2437,9 @@
           mood(orb.dataset.s);
         },
         boards: (m) => {
+          if (!m.live) for (const id in m.boards) met[m.boards[id].met ? "add" : "delete"](id);
           if (m.wiped) {
+            met.clear();
             run++;
             walking = null;
           }

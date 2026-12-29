@@ -21,13 +21,17 @@ import (
 // closed laptop or tab then never leaves the agent drawing for nobody.
 const openFor = 150 * time.Second
 
-const reminder = "The thinking board is still open and fills the person's screen. Answer on it: draw_board_kandev for what is new, then walk_board_kandev, then reply with the same sentences. Tasks, pull requests, tables, lists, code and pictures are cards too. If you no longer have its rules, call read_board_kandev first."
+const reminder = "The thinking board is still open and fills the person's screen. Answer on it: draw_board_kandev for what is new, then walk_board_kandev, then reply with the same sentences. A case or a \"what if\" goes on the board they already know, not on a new one. A board they see for the first time is introduced first: what the picture is, each box, how they connect. Tasks, pull requests, tables, lists, code and pictures are cards too. If you no longer have its rules, call read_board_kandev first."
 
 //go:embed text/rules.md
 var rules string
 
 // Opened is what a person says on a call by opening the board.
 const Opened = "I opened the thinking board."
+
+// lookFor is the silence on a call in which the person looks at a new board
+// before the agent, which speaks as soon as it has its answer, starts talking.
+const lookFor = 3 * time.Second
 
 const callNote = "In Kandev the person can open a thinking board, a full-screen drawing you share. When they say they opened it, call read_board_kandev first: it holds the rules. Until then, do not mention or use it."
 
@@ -63,13 +67,14 @@ type Service struct {
 	mu     sync.Mutex
 	open   map[string]*opening
 	onCall func(sessionID string) bool
+	look   time.Duration
 }
 
 // NewService stores boards under dataDir.
 func NewService(dataDir string, publisher Publisher) *Service {
 	return &Service{
 		dir: filepath.Join(dataDir, "thinking-boards"), bus: publisher, now: time.Now,
-		open: map[string]*opening{}, onCall: func(string) bool { return false },
+		open: map[string]*opening{}, onCall: func(string) bool { return false }, look: lookFor,
 	}
 }
 
@@ -205,26 +210,51 @@ func (s *Service) Draw(ctx context.Context, taskID, sessionID string, d Drawing)
 
 // Walk moves the person through the board, one sentence for each step.
 func (s *Service) Walk(ctx context.Context, taskID, sessionID string, steps []Step) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current(taskID) == nil {
-		return "", ErrNotOpen
-	}
-	boards, err := s.load(taskID)
+	isNew, err := s.startWalk(ctx, taskID, sessionID, steps)
 	if err != nil {
 		return "", err
 	}
-	if err := boards.checkWalk(steps); err != nil {
-		return "", err
-	}
-	s.markUsed(taskID, sessionID)
-	if err := s.publish(ctx, Update{TaskID: taskID, Steps: steps}); err != nil {
-		return "", err
-	}
 	if s.onCall(sessionID) {
+		if isNew {
+			select {
+			case <-time.After(s.look):
+			case <-ctx.Done():
+			}
+		}
 		return "The board is ready. Now reply with the same sentences, in the same order, and nothing else.", nil
 	}
 	return "The board is showing it, with your sentences as captions. Now reply with the same sentences, and nothing else.", nil
+}
+
+// startWalk shows the walk. It reports whether the walk opens on a board the
+// person has not seen before.
+func (s *Service) startWalk(ctx context.Context, taskID, sessionID string, steps []Step) (isNew bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current(taskID) == nil {
+		return false, ErrNotOpen
+	}
+	boards, err := s.load(taskID)
+	if err != nil {
+		return false, err
+	}
+	if err := boards.checkWalk(steps); err != nil {
+		return false, err
+	}
+	if err := boards.checkIntroductions(steps); err != nil {
+		return false, err
+	}
+	isNew = !boards[steps[0].Board].Met
+	for _, step := range steps {
+		board := boards[step.Board]
+		board.Met = true
+		boards[step.Board] = board
+	}
+	if err := s.save(taskID, boards); err != nil {
+		return false, err
+	}
+	s.markUsed(taskID, sessionID)
+	return isNew, s.publish(ctx, Update{TaskID: taskID, Steps: steps})
 }
 
 func (s *Service) publish(ctx context.Context, update Update) error {

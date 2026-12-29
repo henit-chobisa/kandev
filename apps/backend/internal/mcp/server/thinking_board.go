@@ -66,7 +66,7 @@ func (s *Server) registerThinkingBoardTools() {
 			mcp.WithDescription("Draw on the thinking board the person opened over the task. Merges by id: send only what is new or changed. Boards nest: a card's \"opens\" names the board inside it. kind=code shows real lines of a file. Cards can also be live Kandev tasks and pull requests, links, tables, lists, code, diffs and pictures, so nothing has to wait for the chat. Works only on a task within your reach and only while the person has the board open; otherwise answer in chat. read_board_kandev returns the rules for clear pictures."),
 			mcp.WithString(mcpKeyTaskID, mcp.Description(boardTaskIDHelp)),
 			mcp.WithString(boardArgBoard, mcp.Description("Board id. \"root\" is the first one.")),
-			mcp.WithString("title", mcp.Description("The board's title.")),
+			mcp.WithString("title", mcp.Description("What the picture is of, in plain words.")),
 			mcp.WithString("kind", mcp.Enum("map", "sequence", "code")),
 			mcp.WithArray("nodes", mcp.Items(card)),
 			mcp.WithArray("edges", mcp.Items(line)),
@@ -85,7 +85,7 @@ func (s *Server) registerThinkingBoardTools() {
 	})
 	s.mcpServer.AddTool(
 		mcp.NewTool("walk_board_kandev",
-			mcp.WithDescription("Take the person through the open thinking board, 1 to 8 steps. The camera moves to each step's cards and lines while its sentence is said. Draw first, then walk, then reply with the same sentences. Works only on a task within your reach and only while the person has the board open."),
+			mcp.WithDescription("Take the person through the open thinking board, 1 to 12 steps. A board they see for the first time is introduced: the first step names no nodes and says what the picture is, then each box gets its own step, then the lines between them. The camera moves to each step's cards and lines while its sentence is said. Draw first, then walk, then reply with the same sentences. Works only on a task within your reach and only while the person has the board open."),
 			mcp.WithString(mcpKeyTaskID, mcp.Description(boardTaskIDHelp)),
 			mcp.WithArray(boardArgSteps, mcp.Required(), mcp.Items(step)),
 		),

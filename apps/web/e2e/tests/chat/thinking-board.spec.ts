@@ -76,7 +76,9 @@ const QUESTION = {
 };
 const LONG_ANSWER = `The new page is the better way. ${"It costs two days and people can log in again. ".repeat(6)}\n\n## The part below the caption`;
 const STEPS = [
+  { board: "root", say: "This is how a wish becomes work, in three boxes." },
   { board: "root", nodes: ["you"], say: "You say what you want." },
+  { board: "root", nodes: ["kandev"], say: "Kandev keeps it." },
   { board: "root", nodes: ["agent"], say: "The agent gets it and starts." },
 ];
 const call = (tool: string, args: object, server = "kandev-walkthroughs") =>
@@ -139,7 +141,11 @@ test.describe("Thinking board", () => {
     await expect(drawn).toBeVisible();
 
     await ask(testPage, call("walk_board_kandev", { steps: STEPS }));
+    // A new board is first shown whole, in silence; then its boxes, one at a time.
     await expect(page.locator("#say", { hasText: STEPS[0].say })).toBeVisible();
+    await expect(page.locator(".n.dim")).toHaveCount(0);
+    await expect(page.locator("#say", { hasText: STEPS[1].say })).toBeVisible();
+    await expect(page.locator(".n.dim")).not.toHaveCount(0);
 
     // The person can take the board: drag it, zoom it, and the keyboard stays with Kandev.
     const card = async () => (await drawn.boundingBox())!;
