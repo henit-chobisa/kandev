@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/kandev/kandev/internal/system/storage/workspaces"
 	"github.com/kandev/kandev/internal/thinkingboard"
 	ws "github.com/kandev/kandev/pkg/websocket"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -57,7 +58,7 @@ func (s *Server) registerThinkingBoardTools() {
 		"head":       list(str("table: a column name.")),
 		"cells":      list(list(str("table: one cell; one list per row."))),
 		"code":       str("code, diff: the lines. In a diff they start with + or -."),
-		boardArgFile: str("picture: an image or an .html page, path relative to the workspace."),
+		boardArgFile: str("picture: an image or an .html page that is already saved, best as its full path."),
 	})
 	line := object([]string{"from", "to"}, map[string]any{
 		"id": str("Defaults to from>to."), "from": str("Card id."), "to": str("Card id."),
@@ -150,6 +151,9 @@ func (s *Server) drawingPayload(req mcp.CallToolRequest) (string, any, error) {
 			drawing[key] = value
 		}
 	}
+	if err := findPictures(s.workspaceDir, drawing["nodes"]); err != nil {
+		return "", nil, err
+	}
 	if file := req.GetString(boardArgFile, ""); file != "" {
 		from := req.GetInt(boardArgFrom, 1)
 		code, err := readBoardCode(s.workspaceDir, file, from, req.GetInt(boardArgTo, from+boardMaxLines-1))
@@ -159,6 +163,49 @@ func (s *Server) drawingPayload(req mcp.CallToolRequest) (string, any, error) {
 		drawing["code"] = code
 	}
 	return "drawing", drawing, nil
+}
+
+// findPictures gives every picture card the full path of its file, which the
+// page reads as it is. An agent saves pictures next to the repository as often
+// as in it, and a path that leads nowhere would be a blank card.
+func findPictures(workspace string, nodes any) error {
+	items, _ := nodes.([]any)
+	if workspace == "" {
+		return nil
+	}
+	for _, item := range items {
+		node, _ := item.(map[string]any)
+		file, _ := node[boardArgFile].(string)
+		if file == "" {
+			continue
+		}
+		path, ok := findPicture(workspace, file)
+		if !ok {
+			return fmt.Errorf("nothing was drawn: there is no picture %q. Save it first, or give its full path", file)
+		}
+		node[boardArgFile] = path
+	}
+	return nil
+}
+
+func findPicture(workspace, file string) (string, bool) {
+	places := []string{filepath.Join(workspace, file)}
+	if filepath.IsAbs(file) {
+		places = []string{filepath.Clean(file)}
+	} else if taskDir := filepath.Dir(workspace); isFile(filepath.Join(taskDir, workspaces.OwnershipMarkerFilename)) {
+		places = append(places, filepath.Join(taskDir, file))
+	}
+	for _, path := range places {
+		if isFile(path) {
+			return path, true
+		}
+	}
+	return "", false
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 // readBoardCode reads lines of a file inside the workspace. A link that leaves

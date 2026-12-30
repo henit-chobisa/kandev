@@ -52,3 +52,34 @@ func TestReadBoardCode(t *testing.T) {
 		})
 	}
 }
+
+func TestFindPicture(t *testing.T) {
+	task := t.TempDir()
+	repo := filepath.Join(task, "repo")
+	write := func(path string) string {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("x"), 0o600))
+		return path
+	}
+	write(filepath.Join(task, ".kandev-workspace.json"))
+	inRepo := write(filepath.Join(repo, "in.png"))
+	beside := write(filepath.Join(task, "shots", "page.png"))
+
+	for name, tc := range map[string]struct{ file, want string }{
+		"in the repository":     {"in.png", inRepo},
+		"beside the repository": {"shots/page.png", beside},
+		"by its full path":      {beside, beside},
+		"nowhere":               {"gone.png", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			node := map[string]any{"file": tc.file}
+			err := findPictures(repo, []any{node})
+			if tc.want == "" {
+				require.ErrorContains(t, err, "there is no picture")
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, node["file"])
+		})
+	}
+}

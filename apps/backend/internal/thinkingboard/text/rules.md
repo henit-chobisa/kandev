@@ -12,7 +12,7 @@ Show the thing itself when they ask for it, never "see the chat":
 - A pull request is "pr", a page on the web is "link"; both open with a click.
 - Several things compared on the same points: "table", 6 rows at most. Steps, findings or what is done: "list", with "[x] " or "[ ] " before each row.
 - They ask for code: "code", or "diff" for a change, about 20 lines. A long file is a kind=code board.
-- A mockup, a screenshot, a design: save it in the workspace, then "picture" with its path. An .html file shows without its scripts; if it needs them, take a screenshot and show that.
+- A mockup, a screenshot, a design: save it in the workspace, then "picture" with its full path. An .html file shows without its scripts; if it needs them, take a screenshot and show that.
 - The 7-box limit does not count these cards.
 - To ask them to decide, use your question tool: they answer it on the board.
 - They can open your full written reply on the board, so the reply may hold detail that the cards leave out.

@@ -71,7 +71,6 @@ const THINGS = {
       code: "function login() {\n-  return old();\n+  return signIn(user);\n }",
     },
     { id: "shot", type: "picture", title: "The new page", file: "login.html" },
-    { id: "lost", type: "picture", title: "The old page", file: "missing.png" },
   ],
   edges: [{ from: "now", to: "steps", label: "holds" }],
 };
@@ -220,9 +219,6 @@ test.describe("Thinking board", () => {
     await expect(
       page.locator(".n.picture iframe").contentFrame().getByText("Log in"),
     ).toBeVisible();
-    await expect(page.locator(".n.picture", { hasText: "The old page" })).toContainText(
-      "Could not show missing.png",
-    );
 
     await ask(testPage, call("ask_user_question_kandev", QUESTION, "kandev"));
     const questions = board.getByTestId("thinking-board-questions");
